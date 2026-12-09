@@ -1,0 +1,15 @@
+# 玻尔 AI 产品挑战赛作品
+
+这里收录已公开的参赛 Skill。按赛期、赛道和官方题号归档。
+
+## 作品
+
+| 赛期 | 赛道 | 题目 | 作品 |
+| --- | --- | --- | --- |
+| 2026 年 12 月 | 文献检索 | 文献筛选与智能排序 | [v1.8.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-2dd1f64c-v1.8.0/challenges/2026-12/search/challenge-2dd1f64c/submission) |
+
+## 目录约定
+
+- 每道题使用 `challenges/<赛期>/<赛道>/<官方题号>/`，目录内的 `README.md` 记录题目与版本。
+- `submission/` 存放完整可提交作品。使用说明和最小示例放在该题自己的目录内。
+- 发布标签采用 `<赛期>-<题号>-v<版本>`。同题更新沿用原目录，历史标签保留，正式链接指向对应标签下的 `submission/`。

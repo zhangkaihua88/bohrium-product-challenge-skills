@@ -1,0 +1,25 @@
+{
+  "case_id": "synthetic-coating-demo",
+  "top_k": 1,
+  "question": "Find controlled tests of ribbed coatings on heat-exchanger tubes that report a measured pressure drop.",
+  "output_contract": {
+    "required_fields": [
+      "case_id",
+      "status",
+      "selected_keys",
+      "ledger"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "demo-01",
+      "title": "Ribbed coatings and heat-exchanger pressure drop",
+      "abstract": "This review surveys tube coatings and reports no new experiments."
+    },
+    {
+      "id": "demo-02",
+      "title": "Flow resistance across textured tubes",
+      "abstract": "We tested ribbed coatings on heat-exchanger tubes against smooth controls and measured the pressure drop."
+    }
+  ]
+}

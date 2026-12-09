@@ -1,0 +1,80 @@
+{
+  "case_id": "synthetic-coating-demo",
+  "criteria": [
+    {
+      "id": "object",
+      "role": "required",
+      "description": "Ribbed coatings on heat-exchanger tubes"
+    },
+    {
+      "id": "design",
+      "role": "required",
+      "description": "Original comparative test using controls"
+    },
+    {
+      "id": "outcome",
+      "role": "required",
+      "description": "Measured pressure drop"
+    }
+  ],
+  "assessments": [
+    {
+      "key": "r0001",
+      "relevance": "indirect",
+      "reason": "Topical review without an original controlled pressure-drop measurement.",
+      "checks": {
+        "object": {
+          "state": "unclear",
+          "note": "The abstract does not establish the scope of individual coating systems."
+        },
+        "design": {
+          "state": "mismatch",
+          "evidence": [
+            {
+              "pointer": "/abstract",
+              "quote": "This review surveys tube coatings and reports no new experiments."
+            }
+          ]
+        },
+        "outcome": {
+          "state": "unclear",
+          "note": "No original measurement is named."
+        }
+      }
+    },
+    {
+      "key": "r0002",
+      "relevance": "direct",
+      "reason": "Reports a controlled tube experiment with the required coating and pressure-drop outcome.",
+      "checks": {
+        "object": {
+          "state": "match",
+          "evidence": [
+            {
+              "pointer": "/abstract",
+              "quote": "ribbed coatings on heat-exchanger tubes"
+            }
+          ]
+        },
+        "design": {
+          "state": "match",
+          "evidence": [
+            {
+              "pointer": "/abstract",
+              "quote": "against smooth controls"
+            }
+          ]
+        },
+        "outcome": {
+          "state": "match",
+          "evidence": [
+            {
+              "pointer": "/abstract",
+              "quote": "measured the pressure drop"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
