@@ -6,11 +6,9 @@ from textwrap import fill as wrap
 
 import numpy as np
 import pandas as pd
-from matplotlib import cbook, rcParams
-from matplotlib.colors import to_rgb
+from matplotlib import cbook
 
 from case_io import CaseError, _date_values
-from contrasts import compare_means, comparison_spec, pair_positions
 
 
 COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#333333", "#F0E442")
@@ -35,7 +33,7 @@ def measurement_columns(frame, dictionary):
     ]
 
 
-def infer_panels(case, text, frame, dictionary):
+def infer_panels(case, text, frame, dictionary, *, strict=False):
     """Descriptive fallback; a task-specific plan controls axes and requested figures."""
     numeric = measurement_columns(frame, dictionary)
     group = next(
@@ -52,19 +50,20 @@ def infer_panels(case, text, frame, dictionary):
     def mentions(columns, fragment):
         locations = []
         for column in columns:
-            for key in {column, dictionary[column]["label"]}:
+            for key in (column, dictionary[column]["label"]):
                 token = key.lower().replace("_", " ")
-                if len(token) < 2:
+                if not token:
                     continue
                 found = re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", fragment)
                 if found:
                     locations.append((found.start(), -len(token), column))
         return list(dict.fromkeys(column for _, _, column in sorted(locations)))
 
-    grouped_by = re.search(r"\b(?:by|across|per)\s+([^.;\n]{1,72})", low)
-    named_groups = mentions(frame.columns, grouped_by.group(1)) if grouped_by else []
-    if named_groups and 2 <= frame[named_groups[0]].nunique() <= 16:
-        group = named_groups[0]
+    by = re.search(r"\b(?:by|across|per)\s+([^.;:\n]{1,70})", low)
+    if by:
+        named_groups = mentions([name for name in frame if 2 <= frame[name].nunique() <= 16], by.group(1))
+        if named_groups:
+            group = named_groups[0]
     explicit_y = next(
         (case[key] for key in ("key_measure", "value_column", "y", "measure")
          if isinstance(case.get(key), str) and case[key] in numeric and case[key] != group),
@@ -72,48 +71,57 @@ def infer_panels(case, text, frame, dictionary):
     )
     chosen = mentions(numeric, low)
     response = explicit_y or next((column for column in chosen if column != group), None)
-    if response is None:
+    if response is None and not strict:
         response = next((column for column in numeric if "strength" in column.lower()), None)
-    if response is None:
+    if response is None and not strict:
         response = next((column for column in numeric if column != group), None)
+
+    intents = []
+    panels = []
+
+    def add(match, panel):
+        if match:
+            intents.append(match)
+            if panel:
+                panels.append((match.start(), panel))
 
     pairs = re.search(r"(?:relationship|correlation|association) (?:between|of) ([^;\n]{1,90}?) and ([^.;\n]{1,90})", low)
     versus = re.search(r"([^.;\n]{1,90}?) (?:vs\.?|versus|against) ([^.;\n]{1,90})", low)
+    scatter = re.search(r"\bscatter\b|散点", low)
     axes = {}
-    for match in re.finditer(r"([^.;,\n]{1,100}?)\s+on\s+(?:the\s+)?([xy])(?:[ -]+axis)?\b", low):
-        fields = mentions(numeric, match.group(1))
-        if fields:
-            axes[match.group(2)] = fields[-1]
-    panels = []
-    xy = None
-    if set(axes) == {"x", "y"} and axes["x"] != axes["y"]:
-        xy = (axes["x"], axes["y"])
-    elif pairs or versus:
+    for match in re.finditer(r"([^.;!?\n]{1,90}?)\s+(?:on\s+(?:the\s+)?|as\s+)([xy])(?:[- ]axis)?\b", low):
+        columns = mentions(numeric, match.group(1))
+        if columns:
+            axes[match.group(2)] = columns[-1]
+    if len(axes) < 2 and (pairs or versus):
         match = pairs or versus
         a, b = (mentions(numeric, part) for part in match.groups())
-        if a and b and a[0] != b[0]:
-            xy = (a[0], b[0]) if pairs else (b[0], a[0])
-    if xy:
-        panel = {"type": "scatter", "x": xy[0], "y": xy[1], "group": group}
-        if re.search(r"\bspearman\b|斯皮尔曼", low):
-            panel["correlation"] = "spearman"
-        if group and re.search(r"\bpooled\b|合并|整体", low):
-            panel["correlation_scope"] = "both" if re.search(r"\bwithin[- ]|分组|组内", low) else "pooled"
-        panels.append(panel)
-    if re.search(r"correlation matrix|heat\s*map|相关矩阵|热图", low) and len(numeric) >= 2:
-        panels.append({"type": "corr_heatmap", "columns": numeric})
-    if group and re.search(r"proportion|count by|composition|占比|构成|计数", low):
-        panels.append({"type": "bar_count", "x": group,
-                       "normalize": bool(re.search(r"proportion|share|比例|占比", low))})
-    explicit_mean = re.search(r"\b(means?|averages?)\b[^.;\n]{1,85}\b(by|across|per)\b|均值|平均值", low)
-    explicit_box = re.search(r"\bbox[ -]?(?:plots?|and[- ]whisker)\b|箱线图|箱形图", low)
-    explicit_hist = re.search(r"\bhistogram\b|直方图", low)
-    if explicit_box and response and group:
-        panels.append({"type": "box_strip", "x": group, "y": response})
-    if explicit_hist and response:
-        bins = re.search(r"\b(\d{1,3})[- ](?:bins?|bin histogram)\b", low)
-        panels.append({"type": "hist", "y": response, **({"bins": int(bins.group(1))} if bins else {})})
-    if response and group and explicit_mean and not explicit_box:
+        if a and b:
+            x, y = (a[0], b[0]) if pairs else (b[0], a[0])
+            axes = {"x": x, "y": y}
+    method = "spearman" if re.search(r"\bspearman\b", low) else "pearson"
+    scatter_panel = None
+    if len(axes) == 2 and axes["x"] != axes["y"]:
+        scatter_panel = {"type": "scatter", **axes, "group": group if group not in axes.values() else None}
+        if scatter_panel["group"] and re.search(r"\bpooled\b|合并", low):
+            scatter_panel["correlation_scope"] = "both" if re.search(r"within|组内", low) else "pooled"
+        if method == "spearman":
+            scatter_panel["correlation"] = method
+    add(scatter or pairs or versus, scatter_panel)
+
+    matrix = re.search(r"correlation matrix|heat\s*map|相关矩阵|热图", low)
+    if matrix and len(numeric) >= 2:
+        variables = mentions(numeric, re.split(r"[.;\n]", low[matrix.end():], maxsplit=1)[0])
+        panel = {"type": "corr_heatmap", "columns": variables if len(variables) >= 2 else numeric, "method": method}
+        if re.search(r"cell\s+n\b|(?:n|counts?)\s+(?:in|per)\s+(?:each\s+)?cell|每格样本", low):
+            panel["annotate_n"] = True
+        add(matrix, panel)
+    count = re.search(r"proportion|count by|composition|占比|构成|计数", low)
+    add(count, {"type": "bar_count", "x": group,
+                "normalize": bool(re.search(r"proportion|share|比例|占比", low))} if group else None)
+
+    mean = re.search(r"\b(?:means?|averages?)\b|均值|平均值", low)
+    if mean and response and group:
         err = "none"
         if re.search(r"\b(sd|standard deviation)\b|标准差", low):
             err = "sd"
@@ -121,18 +129,22 @@ def infer_panels(case, text, frame, dictionary):
             err = "sem"
         if re.search(r"95\s*%\s*(ci|confidence)|95\s*%\s*置信", low):
             err = "ci95"
-        panels.append({"type": "bar_mean_err", "x": group, "y": response, "error": err})
-    elif not explicit_box and not explicit_hist and response and group and (
-        not panels or re.search(r"distribution|compare|by group|分布|比较|对比", low)
-    ):
-        panels.append({"type": "box_strip", "x": group, "y": response})
-    elif not explicit_box and not explicit_hist and response and (
-        not panels or re.search(r"distribution|分布", low)
-    ):
-        panels.append({"type": "hist", "y": response})
-    elif not panels and group:
-        panels.append({"type": "bar_count", "x": group})
-    return panels
+        mean_columns = mentions(numeric, low[mean.end():].split(".", 1)[0])
+        mean_y = explicit_y or next((name for name in mean_columns if name != group), response)
+        add(mean, {"type": "bar_mean_err", "x": group, "y": mean_y, "error": err})
+    box = re.search(r"\bbox(?:[ -]?plot|[ -]and[ -]whisker)|箱[线形]图", low)
+    add(box, {"type": "box_strip", "x": group, "y": response} if response and group else None)
+    histogram = re.search(r"\bhistogram\b|直方图", low)
+    add(histogram, {"type": "hist", "y": response} if response and not (by and group) else None)
+    if panels:
+        return [panel for _, panel in sorted(panels, key=lambda item: item[0])]
+    if intents or strict and not response:
+        return []
+    if response and group:
+        return [{"type": "box_strip", "x": group, "y": response}]
+    if response:
+        return [{"type": "hist", "y": response}]
+    return [{"type": "bar_count", "x": group}] if group else []
 
 
 def _axis_label(column, dictionary):
@@ -192,11 +204,18 @@ def _fit(ax, x, y, color):
 
 def _series_legend(ax, title):
     handles, labels = ax.get_legend_handles_labels()
-    ax.legend(handles, [wrap(label, 20) for label in labels], title=wrap(title, 20), frameon=False,
-              loc="center left", bbox_to_anchor=(1.02, 0.5), borderaxespad=0.25)
+    labels = [wrap(label, 34, break_long_words=False, break_on_hyphens=False) for label in labels]
+    width = ax.get_window_extent().width
+    for columns in range(min(3, len(labels)), 0, -1):
+        legend = ax.legend(handles, labels, title=title, loc="lower center", bbox_to_anchor=(0.5, 1.02),
+                           ncols=columns, frameon=False, borderaxespad=0, handlelength=1.4,
+                           columnspacing=1.1, handletextpad=0.5)
+        if legend.get_window_extent().width <= width:
+            break
+    return legend
 
 
-def _scatter(ax, panel, view, x, y, group, dictionary):
+def _scatter(ax, panel, view, x, y, group):
     correlation = panel.get("correlation", "pearson")
     fit_mode = panel.get("fit", "none")
     scope = panel.get("correlation_scope", "groups")
@@ -219,8 +238,6 @@ def _scatter(ax, panel, view, x, y, group, dictionary):
                        "marker": MARKERS[index]})
     pooled_fit = _fit(ax, view[x].to_numpy(), view[y].to_numpy(), "#303030") if fit_mode == "pooled" else None
     pooled_r = _r(view[x].to_numpy(), view[y].to_numpy(), correlation) if group and scope in {"pooled", "both"} else None
-    if group:
-        _series_legend(ax, dictionary[group]["label"])
     summary = ", ".join(f"{entry['label'] + ': ' if entry['label'] else ''}n={entry['n']}"
                         + (f", r={entry['r']:.3f}" if entry["r"] is not None else "")
                         for entry in groups)
@@ -275,35 +292,9 @@ def _error_bounds(values, method):
     raise CaseError("Error bars must be none, sd, sem or ci95")
 
 
-def _compare(ax, kind, panel, view, x, y, measurement_unit=""):
-    comparison = None
-    if "comparison" in panel:
-        method, ordered_groups, pair = comparison_spec(panel["comparison"])
-        comparison = {"method": method, "groups": ordered_groups, "pair": pair, "difference_unit": measurement_unit}
-        if pair:
-            rows = [(int(index), str(group), str(identity)) for index, group, identity
-                    in view[[x, pair]].itertuples()]
-            pair_ids, matched, unmatched = pair_positions(rows, ordered_groups)
-            if not pair_ids:
-                raise CaseError("No complete pairs were found for the requested two levels")
-            matched_values = [view.loc[positions, y].astype(float).tolist() for positions in matched]
-            pair_values = [
-                {"id": identity, "reference_source_row": source_a, "target_source_row": source_b,
-                 "reference_value": value_a, "target_value": value_b, "difference": value_b - value_a}
-                for identity, source_a, source_b, value_a, value_b in zip(pair_ids, *matched, *matched_values)
-            ]
-            unmatched_values = [
-                {"id": str(view.at[index, pair]), "group": str(view.at[index, x]),
-                 "value": float(view.at[index, y]), "source_row": index}
-                for index in unmatched
-            ]
-            comparison.update(pair_ids=pair_ids, pair_source_rows=matched, unmatched_source_rows=unmatched,
-                              pair_values=pair_values, unmatched_observations=unmatched_values,
-                              **compare_means(method, *matched_values))
-            view = view.loc[sorted(matched[0] + matched[1])]
+def _compare(ax, kind, panel, view, x, y):
     groups = _groups(view, x, panel.get("order"), limit=16)
     entries, verified = [], True
-    values_by_group = {}
     unit = panel.get("unit")
     show_log = panel.get("yscale") == "log"
     error = panel.get("error", "sd" if kind in {"bar_mean_err", "point_interval"} else "none")
@@ -316,7 +307,6 @@ def _compare(ax, kind, panel, view, x, y, measurement_unit=""):
             for label_unit, rows in sub.groupby(unit, sort=False):
                 units.append({"label": str(label_unit), "source_rows": _row_ids(rows), "mean": float(rows[y].mean())})
             vals = np.asarray([item["mean"] for item in units], dtype=float)
-        values_by_group[label] = vals.tolist()
         stats = cbook.boxplot_stats(vals, whis=1.5)[0]
         entry = {"label": label, "source_rows": _row_ids(sub), "n": len(vals),
                  "mean": float(np.mean(vals)), "sd": float(np.std(vals, ddof=1)) if len(vals) > 1 else None,
@@ -341,8 +331,7 @@ def _compare(ax, kind, panel, view, x, y, measurement_unit=""):
             if kind == "point_interval":
                 bars = ax.errorbar([index], [mean], yerr=asymmetric, fmt=MARKERS[index % len(MARKERS)],
                                    capsize=3, color=color, markeredgecolor="#303030", markersize=5)
-                drawn = np.asarray(bars.lines[0].get_ydata(orig=False), dtype=float)
-                verified &= bool(np.allclose(drawn, [mean]))
+                verified &= bool(np.allclose(bars.lines[0].get_ydata(), [mean]))
             else:
                 bars = ax.bar(index, mean, color=color, alpha=0.82, width=0.66, edgecolor="#303030",
                               linewidth=0.5, hatch=("/", "", "\\", ".", "o")[index % 5],
@@ -353,7 +342,6 @@ def _compare(ax, kind, panel, view, x, y, measurement_unit=""):
                 endpoints = bars.lines[2][0].get_segments()[0][:, 1]
                 verified &= bool(np.allclose(endpoints, bounds))
         entries.append(entry)
-    ax.set_xlim(-0.55, len(entries) - 0.45)
     if unit:
         count_labels = panel.get("count_labels", {})
         if not isinstance(count_labels, dict) or any(
@@ -398,40 +386,10 @@ def _compare(ax, kind, panel, view, x, y, measurement_unit=""):
     else:
         counts = [f"{entry['label']} n={entry['n']} records" for entry in entries]
         if kind != "box_strip" and error in {"sem", "ci95"}:
-            note += ". Group intervals use only complete matched pairs" if comparison and comparison["pair"] else (
-                ". The calculation assumes independent records"
-            )
+            note += ". The calculation assumes independent records"
     note += ". " + ", ".join(counts)
-    result = {"groups": entries, "unit": unit, "error_definition": error if kind != "box_strip" else None,
-              "artist_ok": bool(verified), "note": note, "source_rows": _row_ids(view), "n": len(view)}
-    if comparison:
-        a, b = comparison["groups"]
-        if not comparison["pair"]:
-            if a not in values_by_group or b not in values_by_group:
-                raise CaseError("Both comparison groups need usable observations")
-            comparison.update(compare_means(comparison["method"], values_by_group[a], values_by_group[b]))
-        method_name = "Paired t" if comparison["pair"] else "Welch t"
-        if comparison["pair"]:
-            unmatched = comparison["unmatched_observations"]
-            result["note"] += f". {comparison['n_pairs']} matched pairs"
-            if 0 < len(unmatched) <= 5:
-                labels = ", ".join(f"{item['id']} ({item['group']}, source row {item['source_row']})" for item in unmatched)
-                result["note"] += f". Unmatched records excluded from the comparison: {labels}"
-            elif unmatched:
-                result["note"] += f". {len(unmatched)} unmatched records are identified in the paired evidence"
-        if comparison["status"] == "complete":
-            low, high = comparison["ci95"]
-            suffix = f" {measurement_unit}" if measurement_unit else ""
-            result["note"] += (
-                f". {method_name} for {b} minus {a}, difference {comparison['difference']:.5g}{suffix}, "
-                f"95% CI [{low:.5g}, {high:.5g}]{suffix}, two-sided p={comparison['p_value']:.5g}. "
-                + comparison["assumptions"].rstrip(".")
-            )
-            result["comparison_label"] = f"{method_name}, p={comparison['p_value']:.3g}"
-        else:
-            result["note"] += f". {method_name} comparison unavailable. {comparison['reason']}"
-        result["comparison"] = comparison
-    return result
+    return {"groups": entries, "unit": unit, "error_definition": error if kind != "box_strip" else None,
+            "artist_ok": bool(verified), "note": note}
 
 
 def _counts(ax, panel, view, x):
@@ -451,7 +409,7 @@ def _counts(ax, panel, view, x):
             "note": f"{'Group proportions' if normalized else 'Group counts'} among {len(view)} rows with a group label"}
 
 
-def _trend(ax, panel, view, x, y, group, dictionary):
+def _trend(ax, panel, view, x, y, group):
     if not pd.api.types.is_numeric_dtype(view[x]):
         view = view.assign(**{x: _date_values(view[x])}).dropna(subset=[x])
     if view.empty:
@@ -464,15 +422,13 @@ def _trend(ax, panel, view, x, y, group, dictionary):
         ordered = sub.sort_values(x, kind="stable")
         if ordered[x].duplicated().any():
             raise CaseError(f"Repeated x values in {x!r}. Use scatter or an explicitly aggregated query.")
-        line, = ax.plot(ordered[x], ordered[y], marker=MARKERS[index], linestyle=LINESTYLES[index],
-                       linewidth=1.0, markersize=3.5, color=COLORS[index], label=label)
-        checked &= bool(np.array_equal(line.get_ydata(), ordered[y].to_numpy(dtype=float), equal_nan=True))
         valid = ordered[ordered[y].notna()]
+        line, = ax.plot(ordered[x], ordered[y], marker=MARKERS[index], linestyle=LINESTYLES[index],
+                       linewidth=1.0, markersize=3.5, color=COLORS[index], label=f"{label} (n={len(valid)})" if group else None)
+        checked &= bool(np.array_equal(line.get_ydata(), ordered[y].to_numpy(dtype=float), equal_nan=True))
         groups.append({"label": label, "source_rows": _row_ids(valid), "n": len(valid),
                        "gap_source_rows": _row_ids(ordered[ordered[y].isna()]),
                        "x_values": [str(value) for value in valid[x]], "y_values": valid[y].tolist()})
-    if group:
-        _series_legend(ax, dictionary[group]["label"])
     if pd.api.types.is_datetime64_any_dtype(view[x]):
         from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 
@@ -487,23 +443,9 @@ def _trend(ax, panel, view, x, y, group, dictionary):
             "ordered_positions": len(view), "date_axis": pd.api.types.is_datetime64_any_dtype(view[x]), "note": note}
 
 
-def _luminance(color):
-    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in to_rgb(color)]
-    return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+def _heatmap(ax, panel, frame, dictionary):
+    from matplotlib import colormaps
 
-
-def text_contrast(foreground, background):
-    low, high = sorted((_luminance(foreground), _luminance(background)))
-    return (high + 0.05) / (low + 0.05)
-
-
-def correlation_label(value):
-    if value is None:
-        return "NA"
-    return f"{value:+.2f}" if abs(value) >= 0.005 else "0.00"
-
-
-def _heatmap(ax, panel, frame, dictionary, letter):
     columns = panel.get("columns") or measurement_columns(frame, dictionary)
     if not 2 <= len(columns) <= 16 or len(set(columns)) != len(columns):
         raise CaseError("A correlation panel requires 2–16 distinct columns; split larger matrices")
@@ -512,8 +454,6 @@ def _heatmap(ax, panel, frame, dictionary, letter):
     if method not in {"pearson", "spearman"} or missing not in {"pairwise", "listwise"}:
         raise CaseError("Use pearson or spearman, with pairwise or listwise missingness")
     data = frame[columns] if missing == "pairwise" else frame[columns].dropna()
-    membership = {column: _row_ids(data[column].dropna()) for column in columns}
-    plotted_rows = sorted({position for members in membership.values() for position in members})
     matrix, ns = [], []
     for a in columns:
         values, counts = [], []
@@ -524,47 +464,38 @@ def _heatmap(ax, panel, frame, dictionary, letter):
         matrix.append(values)
         ns.append(counts)
     as_array = np.asarray(matrix, dtype=float)
-    cmap = panel.get("cmap", "cividis")
-    if cmap not in {"cividis", "coolwarm"}:
-        raise CaseError("Correlation cmap must be cividis or coolwarm")
-    edges = np.arange(len(columns) + 1) - 0.5
-    plotted = ax.pcolormesh(edges, edges, np.ma.masked_invalid(as_array), cmap=cmap,
-                            vmin=-1, vmax=1, shading="flat", rasterized=False)
-    plotted.set_gid(f"viz-{letter}-heatmap-cells")
-    plotted.cmap.set_bad("#e2e2e2")
+    cmap = colormaps["coolwarm"].with_extremes(bad="#e2e2e2")
+    plotted = ax.pcolormesh(as_array, cmap=cmap, vmin=-1, vmax=1, shading="flat",
+                            edgecolors="white", linewidth=0.4)
+    plotted.set_gid(f"correlation-cells-{panel['id']}")
     ax.set_aspect("equal")
     ax.invert_yaxis()
     labels = [dictionary[column]["label"] for column in columns]
-    ax.set_xticks(range(len(columns)), [wrap(label, 20) for label in labels], rotation=48, ha="right")
-    ax.set_yticks(range(len(columns)), [wrap(label, 20) for label in labels])
+    centers = np.arange(len(columns)) + 0.5
+    ax.set_xticks(centers, [wrap(label, 20) for label in labels], rotation=45, ha="right", rotation_mode="anchor")
+    ax.set_yticks(centers, [wrap(label, 20) for label in labels])
     bar = ax.figure.colorbar(plotted, ax=ax, fraction=0.045, pad=0.04, ticks=[-1, -0.5, 0, 0.5, 1])
     bar.set_label(f"{method.capitalize()} r")
-    if bar.solids is not None:
-        bar.solids.set_rasterized(False)
-        bar.solids.set_edgecolor("face")
-    annotate = panel.get("annotate", len(columns) <= 10 or cmap == "coolwarm")
-    if not isinstance(annotate, bool):
-        raise CaseError("Heatmap annotate must be a boolean")
-    if cmap == "coolwarm" and not annotate:
-        raise CaseError("Use numeric annotations with a diverging heatmap so grayscale retains the sign")
-    annotation_pt = float(rcParams["font.size"])
-    contrast_values = []
+    annotate_n = panel.get("annotate_n", len(columns) <= 6)
+    if not isinstance(annotate_n, bool):
+        raise CaseError("annotate_n is a boolean")
     for i, row in enumerate(matrix):
         for j, value in enumerate(row):
-            if annotate or value is None:
-                background = plotted.cmap(plotted.norm(value)) if value is not None else "#e2e2e2"
-                color = max(("black", "white"), key=lambda text: text_contrast(text, background))
-                artist = ax.text(j, i, correlation_label(value), color=color, ha="center", va="center", fontsize=annotation_pt)
-                artist.set_gid(f"viz-{letter}-cell-{i}-{j}")
-                contrast_values.append(text_contrast(color, background))
+            if annotate_n or len(columns) <= 10 or value is None:
+                label = f"{value:+.2f}".replace("-", "−") if value is not None else "NA"
+                if annotate_n:
+                    label += f"\nn={ns[i][j]}"
+                rgb = cmap((value + 1) / 2 if value is not None else np.nan)[:3]
+                linear = [item / 12.92 if item <= 0.04045 else ((item + 0.055) / 1.055) ** 2.4 for item in rgb]
+                luminance = sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+                ax.text(j + 0.5, i + 0.5, label, color="white" if luminance <= 0.179 else "#151515",
+                        ha="center", va="center", fontsize=6.5,
+                        gid=f"correlation-label-{panel['id']}-{i}-{j}")
     all_n = [value for row in ns for value in row]
-    return {"columns": columns, "matrix": matrix, "pairwise_n": ns, "method": method, "cmap": cmap,
-            "column_source_rows": membership, "source_rows": plotted_rows, "n": len(plotted_rows),
-            "annotation_font_pt": annotation_pt, "annotate": annotate,
-            "minimum_annotation_contrast": min(contrast_values) if contrast_values else None,
-            "missing_policy": missing, "color_limits": list(plotted.get_clim()),
-            "artist_ok": bool(np.allclose(plotted.get_array().filled(np.nan).reshape(as_array.shape),
-                                          as_array, equal_nan=True)),
+    return {"columns": columns, "matrix": matrix, "pairwise_n": ns, "method": method,
+            "missing_policy": missing, "annotate_n": annotate_n, "color_limits": list(plotted.get_clim()),
+            "source_rows_by_column": {column: _row_ids(data[column].dropna()) for column in columns},
+            "artist_ok": bool(np.allclose(plotted.get_array().filled(np.nan).reshape(as_array.shape), as_array, equal_nan=True)),
             "note": f"{method.capitalize()} r, {missing} valid observations, n={min(all_n)}–{max(all_n)} per cell. "
                     "NA indicates fewer than three pairs or a constant variable. The color range is −1 to 1"}
 
@@ -582,14 +513,6 @@ def render_panel(ax, panel, frame, dictionary, letter):
     if unit and kind not in {"box_strip", "bar_mean_err", "point_interval"}:
         raise CaseError("Within-unit aggregation applies to distribution and mean comparison panels")
     columns = list(expected) + ([group] if group and kind in {"scatter", "line"} else []) + ([unit] if unit else [])
-    if "comparison" in panel:
-        if kind not in {"bar_mean_err", "point_interval", "box_strip"}:
-            raise CaseError("Explicit contrasts need a distribution or mean comparison panel")
-        _, _, pair = comparison_spec(panel["comparison"])
-        if pair in expected or pair and unit and pair != unit:
-            raise CaseError("A paired contrast needs a separate identifier that matches any declared statistical unit")
-        if pair and pair not in columns:
-            columns.append(pair)
     if any(column not in frame for column in columns) or len(columns) != len(set(columns)):
         raise CaseError(f"{kind} requires distinct columns from the input: {columns}")
     log_columns = [column for axis, column in (("x", x), ("y", y)) if panel.get(axis + "scale") == "log"]
@@ -614,30 +537,33 @@ def render_panel(ax, panel, frame, dictionary, letter):
         "corr_heatmap": "Correlation matrix",
     }[kind]
     if kind == "scatter":
-        result = _scatter(ax, panel, view, x, y, group, dictionary)
+        result = _scatter(ax, panel, view, x, y, group)
     elif kind == "hist":
         result = _histogram(ax, panel, view, y)
         ax.set_xlabel(_axis_label(y, dictionary))
         ax.set_ylabel("Count")
     elif kind in {"bar_mean_err", "box_strip", "point_interval"}:
-        result = _compare(ax, kind, panel, view, x, y, dictionary[y]["unit"])
+        result = _compare(ax, kind, panel, view, x, y)
     elif kind == "bar_count":
         result = _counts(ax, panel, view, x)
         ax.set_ylabel(_axis_label(x, dictionary))
     elif kind == "line":
-        result = _trend(ax, panel, view, x, y, group, dictionary)
+        result = _trend(ax, panel, view, x, y, group)
     else:
-        result = _heatmap(ax, panel, frame, dictionary, letter)
+        result = _heatmap(ax, panel, frame, dictionary)
     if kind in {"line", "scatter", "bar_mean_err", "point_interval", "box_strip"}:
         ax.set_xlabel(_axis_label(x, dictionary))
         ax.set_ylabel(_axis_label(y, dictionary))
     for axis, column in (("x", x), ("y", y)):
         if column in log_columns:
             (ax.set_xscale if axis == "x" else ax.set_yscale)("log")
-    title = f"{letter}  {panel.get('title') or default_title}"
-    if result.get("comparison_label"):
-        title += "\n" + result["comparison_label"]
-    ax.set_title(title, loc="left", fontweight="bold", wrap=True)
+    title_pad = 6
+    if group and kind in {"scatter", "line"}:
+        legend = _series_legend(ax, _axis_label(group, dictionary))
+        legend.set_gid(f"series-legend-{letter}")
+        title_pad += legend.get_window_extent().height * 72 / ax.figure.dpi
+    ax.set_title(f"{letter}  {panel.get('title') or default_title}", loc="left",
+                 fontweight="bold", wrap=True, pad=title_pad)
     result.setdefault("source_rows", _row_ids(view) if columns else [])
     result.setdefault("n", len(view))
     if columns and result["n"] < len(frame):

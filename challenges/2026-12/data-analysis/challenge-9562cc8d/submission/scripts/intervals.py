@@ -1,4 +1,4 @@
-"""Numerical Student t probabilities and two-sided 95% critical values."""
+"""Numerical Student t critical values for two-sided 95% mean intervals."""
 from functools import lru_cache
 import math
 from statistics import NormalDist
@@ -39,14 +39,6 @@ def _regularized_beta(x, a, b):
     if x <= (a + 1) / (a + b + 2):
         return factor * _beta_fraction(a, b, x) / a
     return 1 - factor * _beta_fraction(b, a, 1 - x) / b
-
-
-def two_sided_t_probability(statistic, degrees):
-    if degrees < 1 or not math.isfinite(degrees) or math.isnan(statistic):
-        raise ValueError("Student t requires positive degrees of freedom and a real statistic")
-    if degrees >= 1e7:
-        return math.erfc(abs(statistic) / math.sqrt(2))
-    return _regularized_beta(degrees / (degrees + statistic * statistic), degrees / 2, 0.5)
 
 
 @lru_cache(maxsize=128)

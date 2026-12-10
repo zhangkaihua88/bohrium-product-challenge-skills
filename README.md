@@ -10,7 +10,7 @@
 | 2026 年 12 月 | 文献检索 | 多数据库联合检索 | [v1.2.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-5c918ff0-v1.2.0/challenges/2026-12/search/challenge-5c918ff0/submission) |
 | 2026 年 12 月 | 文献检索 | 检索覆盖率与遗漏分析 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-0467f5db-v1.0.0/challenges/2026-12/search/challenge-0467f5db/submission) |
 | 2026 年 12 月 | 文献检索 | 最新文献发现与追踪 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-1e85736f-v1.0.0/challenges/2026-12/search/challenge-1e85736f/submission) |
-| 2026 年 12 月 | 科研数据分析 | 科研数据可视化 | [v1.3.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-9562cc8d-v1.3.0/challenges/2026-12/data-analysis/challenge-9562cc8d/submission) |
+| 2026 年 12 月 | 科研数据分析 | 科研数据可视化 | [v1.4.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-9562cc8d-v1.4.0/challenges/2026-12/data-analysis/challenge-9562cc8d/submission) |
 
 ## 目录约定
 

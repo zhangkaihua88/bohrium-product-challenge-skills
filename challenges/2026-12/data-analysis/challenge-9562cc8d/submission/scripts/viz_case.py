@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib.metadata
 import json
 import math
@@ -15,10 +14,10 @@ import warnings
 from pathlib import Path
 
 from case_io import CaseError, data_dictionary, input_path, inventory, json_value, load_table, prepare_table, read_object, sha256_file
-from contract import closed_properties, fields_of, load_contract, resolve_result, result_document
+from contract import fields_of, load_contract, resolve_result, slug
 
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 JOURNALS = {
     "nature": (89, 183, 7, 450),
     "science": (89, 183, 7, 450),
@@ -45,33 +44,6 @@ def _case_text(case, task_path):
     keys = ("task", "task_md", "question", "request", "instruction", "instructions", "prompt", "objective", "description")
     parts = [case[key] for key in keys if isinstance(case.get(key), str)]
     return "\n".join([*parts, _text(task_path)])
-
-
-def _supplied_plan(case, override):
-    fields = ("cleaning", "layout", "journal", "title", "field_map", "panels")
-    plan = {key: case[key] for key in fields if key in case}
-    registered = case.get("analysis_plan", {})
-    if not isinstance(registered, dict):
-        raise CaseError("case.analysis_plan must be an object")
-    for layer in (registered, override):
-        for key, value in layer.items():
-            current = plan.get(key)
-            if key in {"cleaning", "layout", "field_map"} and isinstance(current, dict) and isinstance(value, dict):
-                value = {**current, **value}
-            plan[key] = value
-    return plan
-
-
-def _required_exports(plan, contract):
-    tiff_names = {"figure_tiff", "figure_tif", "tiff", "tif", "tiff_path", "tiff_file"}
-    tiff_formats = {"tiff", "tif"}
-    if any(spec.get("required") and (str(spec.get("format", "")).lower().lstrip(".") in tiff_formats
-                                     or name.casefold() in tiff_names)
-           for name, spec in fields_of(contract).items()):
-        layout = plan.get("layout", {})
-        if not isinstance(layout, dict) or not isinstance(layout.get("formats", []), list):
-            raise CaseError("layout.formats must be a list of requested export formats")
-        plan["layout"] = {**layout, "formats": list(dict.fromkeys([*layout.get("formats", []), "tiff"]))}
 
 
 def _snapshot_file(path, root, target):
@@ -140,20 +112,17 @@ def _layout(plan, journal, n):
     rows = math.ceil(n / columns) if columns > 0 else 0
     height = float(layout.get("height_mm", max(67, min(175, 64 * rows + 12))))
     dpi = int(layout.get("dpi", default_dpi))
-    minimum_text = float(layout.get("min_text_pt", 6.5))
     formats = layout.get("formats", [])
     if not isinstance(formats, list) or any(value not in ("png", "pdf", "svg", "tiff", "tif") for value in formats):
         raise CaseError("layout.formats supports PNG, PDF, SVG and optional TIFF, in lowercase")
     if not 55 <= width <= 250 or not 42 <= height <= 270 or not 1 <= columns <= min(3, n) or not 300 <= dpi <= 1200:
         raise CaseError("Invalid layout width, height, columns or DPI")
-    if not 5 <= minimum_text <= 16:
-        raise CaseError("layout.min_text_pt must be between 5 and 16")
     return {"span": span, "width_mm": width, "height_mm": height, "columns": columns,
-            "rows": rows, "dpi": dpi, "font_size_pt": max(font, minimum_text), "min_text_pt": minimum_text,
+            "rows": rows, "dpi": dpi, "font_size_pt": font,
             "tiff": bool({"tiff", "tif"}.intersection(formats))}
 
 
-def _configure_matplotlib(font_size, minimum_text, text_space, lang):
+def _configure_matplotlib(font_size, text_space, lang):
     import matplotlib
 
     from matplotlib import font_manager
@@ -168,7 +137,7 @@ def _configure_matplotlib(font_size, minimum_text, text_space, lang):
         "font.family": font_names, "font.size": font_size,
         "axes.titlesize": font_size + 1, "axes.labelsize": font_size, "axes.linewidth": 0.65,
         "axes.spines.top": False, "axes.spines.right": False,
-        "xtick.major.width": 0.65, "ytick.major.width": 0.65, "legend.fontsize": max(minimum_text, font_size - 0.5),
+        "xtick.major.width": 0.65, "ytick.major.width": 0.65, "legend.fontsize": font_size - 0.5,
         "pdf.fonttype": 42, "svg.fonttype": "none", "svg.hashsalt": "research-data-visualization",
         "axes.unicode_minus": not needs_cjk, "savefig.facecolor": "white",
     })
@@ -228,65 +197,44 @@ def _export(fig, base, settings):
     return artifacts, evidence, issues
 
 
-def _layout_readback(fig, axes, elements):
-    def x_overlap(axis, renderer, rotated=False):
-        low, high = sorted(axis.get_xlim())
-        labels = [tick.label1 for tick in axis.xaxis.get_major_ticks()
-                  if low <= tick.get_loc() <= high and tick.label1.get_visible() and tick.label1.get_text()]
-        boxes = sorted((label.get_window_extent(renderer) for label in labels if rotated or not label.get_rotation()),
-                       key=lambda box: box.x0)
-        return any(left.overlaps(right) for left, right in zip(boxes, boxes[1:]))
+def _layout_readback(fig, axes):
+    from matplotlib.text import Text
+    from matplotlib.transforms import Bbox
 
-    from textwrap import fill
-
-    from matplotlib.lines import Line2D
-
-    fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
-    rotated, keyed = [], []
-    groups = {record["panel"]: record for record in elements
-              if record["type"] in {"bar_mean_err", "point_interval", "box_strip"}}
-    for label, axis in axes.items():
-        if label in groups and x_overlap(axis, renderer, rotated=True):
-            panel = groups[label]
-            entries = panel["groups"]
-            keys = [str(index) for index in range(1, len(entries) + 1)]
-            labels = [" ".join(item.get_text().splitlines()) for item in axis.get_xticklabels()]
-            axis.set_xticks(range(len(entries)), keys, rotation=0, ha="center")
-            axis.legend([Line2D([], [], alpha=0) for _ in entries],
-                        [fill(f"{key}  {text}", 23) for key, text in zip(keys, labels)], title="Group key", frameon=False,
-                        loc="center left", bbox_to_anchor=(1.02, 0.5), handlelength=0, handletextpad=0)
-            panel["tick_key"] = [{"code": key, "label": entry["label"], "n": entry["n"]}
-                                 for key, entry in zip(keys, entries)]
-            keyed.append(label)
-        elif x_overlap(axis, renderer):
-            for text in axis.get_xticklabels():
-                text.set_rotation(38)
-                text.set_ha("right")
-                text.set_rotation_mode("anchor")
-            rotated.append(label)
-    if rotated or keyed:
-        fig.canvas.draw()
-        renderer = fig.canvas.get_renderer()
-    collisions, legend_coverage, cramped_cells = [], [], []
-    for label, axis in axes.items():
-        if x_overlap(axis, renderer, rotated=label in groups):
-            collisions.append(label)
-        legend = axis.get_legend()
-        if legend is not None and legend.get_window_extent(renderer).overlaps(axis.bbox):
-            legend_coverage.append(label)
-        annotations = [artist for artist in axis.texts if (artist.get_gid() or "").startswith(f"viz-{label}-cell-")]
-        if annotations:
-            width, height = abs(axis.transData.transform((1, 1)) - axis.transData.transform((0, 0)))
-            for artist in annotations:
-                box = artist.get_window_extent(renderer)
-                if box.width > width or box.height > height:
-                    cramped_cells.append(artist.get_gid())
-    return {"rotated_tick_panels": rotated, "group_key_panels": keyed, "unresolved_tick_overlaps": collisions,
-            "legends_over_data": legend_coverage, "cramped_cell_labels": cramped_cells}
+    to_pt = 72 / fig.dpi
+    report = {}
+    for ax in axes:
+        letter = ax.get_gid()
+        if letter is None:
+            continue
+        box = ax.get_window_extent(renderer)
+        item = {"plot_width_mm": round(box.width / fig.dpi * 25.4, 2)}
+        legend = ax.get_legend()
+        if legend:
+            legend_box = legend.get_window_extent(renderer)
+            overlap = Bbox.intersection(box, legend_box)
+            margin = min(legend_box.x0, legend_box.y0, fig.bbox.x1 - legend_box.x1, fig.bbox.y1 - legend_box.y1)
+            title = next((text for text in ax.get_children()
+                          if isinstance(text, Text) and text.get_text() == ax.get_title(loc="left")), None)
+            title_box = Bbox.intersection(legend_box, title.get_window_extent(renderer)) if title else None
+            item.update({
+                "legend_axis_overlap_pt2": round(overlap.width * overlap.height * to_pt**2, 2) if overlap else 0,
+                "legend_page_margin_pt": round(margin * to_pt, 2),
+                "legend_title_overlap_pt2": round(title_box.width * title_box.height * to_pt**2, 2) if title_box else 0,
+            })
+        row = [text.get_window_extent(renderer) for text in ax.get_xticklabels()
+               if text.get_visible() and text.get_text() and text.get_rotation() == 0]
+        row = sorted(row, key=lambda label: label.x0)
+        item["horizontal_tick_overlaps"] = sum(
+            (left.x1 - right.x0) * to_pt > 1 and min(left.y1, right.y1) > max(left.y0, right.y0)
+            for left, right in zip(row, row[1:])
+        )
+        report[letter] = item
+    return report
 
 
-def _figures(frame, dictionary, panels, plan, source, cleaning, out, journal, lang):
+def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
     layout = plan.get("layout", {})
     text = " ".join(
         [str(plan.get("title", "")), str(panels), *(item["label"] + item["unit"] for item in dictionary.values()),
@@ -304,52 +252,48 @@ def _figures(frame, dictionary, panels, plan, source, cleaning, out, journal, la
     out_dir.mkdir(parents=True, exist_ok=True)
     for index, group in enumerate(sets, 1):
         settings = _layout(plan, journal, len(group))
-        font_info = _configure_matplotlib(settings["font_size_pt"], settings["min_text_pt"], text, lang)
-        size = (settings["width_mm"] / 25.4, settings["height_mm"] / 25.4)
-        if len(group) > 1:
-            fig = plt.figure(layout="constrained", figsize=size)
-            cells = fig.subfigures(settings["rows"], settings["columns"], squeeze=False, wspace=0.025, hspace=0.035)
-            axes = [cell.subplots() for cell in cells.flat]
-        else:
-            fig, axis = plt.subplots(layout="constrained", figsize=size)
-            axes = [axis]
-        elements, captions, rendered_axes = [], [], {}
+        font_info = _configure_matplotlib(settings["font_size_pt"], text, lang)
+        fig, axes = plt.subplots(settings["rows"], settings["columns"], squeeze=False, layout="constrained",
+                                 dpi=settings["dpi"],
+                                 figsize=(settings["width_mm"] / 25.4, settings["height_mm"] / 25.4))
+        elements, captions = [], []
         with warnings.catch_warnings(record=True) as seen:
             warnings.simplefilter("always")
-            for axis, panel in zip(axes, group):
+            for axis, panel in zip(axes.flat, group):
                 letter = panel["id"]
                 try:
                     element = render_panel(axis, panel, frame, dictionary, letter)
+                    axis.set_gid(letter)
                     variables = [item for item in (element["y_label"], element["x_label"]) if item and item != "Count"]
                     caption = f"({letter}) " + (" / ".join(variables) + ". " if variables else "") + element["note"] + "."
                     captions.append(caption)
                     elements.append(element)
-                    rendered_axes[letter] = axis
                     if not element["artist_ok"]:
                         issues.append({"kind": "artist_check_failed", "panel": letter})
-                    if element.get("comparison", {}).get("status") == "not_estimable":
-                        issues.append({"kind": "comparison_unavailable", "panel": letter,
-                                       "detail": element["comparison"]["reason"]})
                 except (CaseError, KeyError, TypeError, ValueError, OverflowError) as error:
                     axis.clear()
                     axis.set_axis_off()
                     axis.text(0.05, 0.6, f"{letter}  Panel unavailable", transform=axis.transAxes)
                     captions.append(f"({letter}) Panel unavailable. {error}")
                     issues.append({"kind": "panel_failed", "panel": letter, "request": panel, "detail": str(error)})
-            for axis in axes[len(group):]:
+            for axis in list(axes.flat)[len(group):]:
                 axis.set_axis_off()
             if plan.get("title"):
                 fig.suptitle(str(plan["title"]), fontsize=settings["font_size_pt"] + 1, fontweight="bold")
             if not elements:
                 plt.close(fig)
                 continue
-            geometry = _layout_readback(fig, rendered_axes, elements)
-            if any(geometry[key] for key in ("unresolved_tick_overlaps", "legends_over_data", "cramped_cell_labels")):
-                issues.append({"kind": "figure_readability", "figure": index, "detail": geometry})
+            fig.canvas.draw()
             tight = fig.get_tightbbox(fig.canvas.get_renderer())
             width, height = fig.get_size_inches()
             if tight.x0 < -0.015 or tight.y0 < -0.015 or tight.x1 > width + 0.015 or tight.y1 > height + 0.015:
                 issues.append({"kind": "clipping_detected", "figure": index, "detail": "Increase width or height or split panels"})
+            layout_checks = _layout_readback(fig, axes.flat)
+            for letter, entry in layout_checks.items():
+                if (entry.get("legend_axis_overlap_pt2", 0) > 0.1 or entry.get("legend_title_overlap_pt2", 0) > 0.1
+                        or entry.get("legend_page_margin_pt", 0) < -0.5 or entry["horizontal_tick_overlaps"]):
+                    issues.append({"kind": "layout_collision", "figure": index, "panel": letter,
+                                   "detail": "Figure labels overlap or exceed the page. Increase size or split crowded panels."})
             files, checks, export_issues = _export(fig, out_dir / f"fig{index}", settings)
             issues.extend({"figure": index, **item} for item in export_issues)
             warning_messages = sorted(set(str(warning.message) for warning in seen))
@@ -358,16 +302,12 @@ def _figures(frame, dictionary, panels, plan, source, cleaning, out, journal, la
             if font_warnings or canvas_warnings:
                 issues.append({"kind": "render_warning", "figure": index, "detail": (font_warnings + canvas_warnings)[:10]})
             checks["font_coverage_warnings"] = len(font_warnings)
-            checks["rendered_layout"] = geometry
+            checks["rendered_layout"] = layout_checks
         plt.close(fig)
         if not files:
             continue
         source_label = source["path"] if "table" not in source else f"{source['path']} ({source.get('table') or 'recorded query'})"
-        population = f"Source is {source_label}. The cleaned table retains {len(frame)} of {source['rows']} selected-source rows."
-        if cleaning.get("where"):
-            predicates = ", ".join(f"{rule['column']} {rule['op']} {rule['value']}" for rule in cleaning["where"])
-            population += f" Applied filters ({predicates})."
-        caption = "\n".join(captions + [population])
+        caption = "\n".join(captions + [f"Source is {source_label}."])
         cap_path = out_dir / f"fig{index}_caption.txt"
         cap_path.write_text(caption + "\n", encoding="utf-8")
         files["caption_path"] = cap_path
@@ -392,7 +332,7 @@ def _write_replay(out, root, case_path, task_path, source, dictionary_path, plan
     if dictionary_path:
         snapshots.add(_snapshot_file(dictionary_path, root, snapshot))
     bundled = set(snapshots)
-    for name in ("viz_case.py", "case_io.py", "charts.py", "contract.py", "check_result.py", "intervals.py", "contrasts.py"):
+    for name in ("viz_case.py", "case_io.py", "charts.py", "contract.py", "check_result.py", "intervals.py"):
         bundled.add(Path(shutil.copy2(Path(__file__).with_name(name), code / name)))
     _dump(code / "plan.json", plan)
     runtime = _runtime()
@@ -427,8 +367,7 @@ def _emit(out, case, canonical, plan, contract):
     if not isinstance(mapping, dict):
         mapping = {}
     canonical["anomalies"] = [item for item in canonical["anomalies"]
-                              if item["kind"] not in {"contract_required_unresolved", "contract_schema_unrecognized",
-                                                       "contract_case_id_not_declared"}]
+                              if item["kind"] not in {"contract_required_unresolved", "contract_schema_unrecognized"}]
     result = resolve_result(case, canonical, mapping, contract)
     missing = result["output_contract_echo"]["missing_required"]
     recognized = result["output_contract_echo"]["schema_recognized"]
@@ -437,18 +376,11 @@ def _emit(out, case, canonical, plan, contract):
                                        "detail": "Provide a structured schema or an explicit mapping to declared fields."})
     if missing:
         canonical["anomalies"].append({"kind": "contract_required_unresolved", "fields": missing})
-    closed = closed_properties(contract)
-    missing_id = closed is not None and "case_id" not in closed
-    if missing_id:
-        canonical["anomalies"].append({"kind": "contract_case_id_not_declared",
-                                       "detail": "The closed result schema must declare the platform's case_id."})
-    if missing or not recognized or missing_id:
+    if missing or not recognized:
         if canonical["status"] == "complete":
             canonical["status"] = "partial"
         result = resolve_result(case, canonical, mapping, contract)
-    if closed is not None:
-        _dump(out / "run-evidence.json", result)
-    _dump(out / "result.json", result_document(result, contract))
+    _dump(out / "result.json", result)
     return result
 
 
@@ -497,16 +429,7 @@ def _task_unit(case, text, dictionary):
             r"\b([\w-]+)\s+as\s+(?:the\s+)?(?:independent\s+)?(?:experimental|analysis)\s+units?\b",
             text, re.I,
         )
-        if match:
-            name = match.group(1)
-        else:
-            for column, info in dictionary.items():
-                tokens = {column, info["label"]}
-                if any(re.search(r"(?:以|用|将)?\s*" + re.escape(token) + r"\s*(?:为|作为|是)\s*(?:独立)?(?:实验|统计|分析)单位",
-                                 text, re.I) for token in tokens if token):
-                    return column, True
-            match = re.search(r"(?:以|用|将)\s*([\w.-]{1,24}?)\s*(?:为|作为)\s*(?:独立)?(?:实验|统计|分析)单位", text)
-            name = match.group(1) if match else None
+        name = match.group(1) if match else None
     if not name:
         return None, False
     key = name.casefold()
@@ -522,12 +445,11 @@ def _task_unit(case, text, dictionary):
 def _candidate_plan(case, text, frame, dictionary, plan):
     from charts import infer_panels
 
-    panel_marker = r"(?<![A-Za-z])(?:panel\s+|面板\s*)(?:[（(]\s*)?([a-h])\s*(?:[）)]\s*|[:：、.]\s*|[-–—]\s+)"
-    matches = list(re.finditer(panel_marker, text, re.I))
+    matches = list(re.finditer(r"(?:\bpanel\s*|面板\s*)(?:\(([a-h])\)|([a-h]))\s*[:：–—-]", text, re.I))
     clauses = {}
     for index, match in enumerate(matches):
         stop = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        clauses.setdefault(match.group(1).lower(), text[match.end():stop])
+        clauses.setdefault((match.group(1) or match.group(2)).lower(), text[match.end():stop])
     declared = case.get("required_panels", [])
     required_ids = set(clauses)
     if isinstance(declared, list):
@@ -536,20 +458,14 @@ def _candidate_plan(case, text, frame, dictionary, plan):
             if isinstance(label, str) and re.fullmatch("[A-Ha-h]", label):
                 required_ids.add(label.lower())
     known = plan.get("panels", case.get("panels"))
-    if known is None and isinstance(declared, list) and declared and all(
-        isinstance(item, dict) and "id" in item and "type" in item for item in declared
-    ):
-        known = declared
     if known is not None:
-        if not isinstance(known, list) or not 1 <= len(known) <= 8 or not all(
-            isinstance(item, dict) and isinstance(item.get("type"), str) for item in known
-        ):
-            raise CaseError("panels must be a list of 1–8 panel objects with an explicit type")
+        if not isinstance(known, list) or not 1 <= len(known) <= 8 or not all(isinstance(item, dict) for item in known):
+            raise CaseError("panels must be a list of 1–8 panel objects")
         panels = [dict(item) for item in known]
     elif clauses:
         panels = []
         for label, fragment in clauses.items():
-            suggestions = infer_panels(case, fragment, frame, dictionary)
+            suggestions = infer_panels(case, fragment, frame, dictionary, strict=True)
             if suggestions:
                 panels.append({"id": label, **suggestions[0]})
     else:
@@ -561,7 +477,7 @@ def _candidate_plan(case, text, frame, dictionary, plan):
     issues = []
     for panel, label in zip(panels, ids):
         panel["id"] = label
-        if panel["type"] not in {"box_strip", "bar_mean_err", "point_interval"} or not unit_required:
+        if panel.get("type") not in {"box_strip", "bar_mean_err", "point_interval"} or not unit_required:
             continue
         if unit and not panel.get("unit"):
             panel["unit"] = unit
@@ -574,20 +490,35 @@ def _candidate_plan(case, text, frame, dictionary, plan):
         issues.append({"kind": "incomplete_panel_count", "requested": count, "planned": len(ids)})
     if isinstance(declared, list):
         by_id = {panel["id"]: panel for panel in panels}
-        scientific_fields = ("type", "x", "y", "group", "unit", "columns", "bins", "error", "method",
-                             "missing", "correlation", "correlation_scope", "fit", "xscale", "yscale", "comparison")
         for required in declared:
             if not isinstance(required, dict) or str(required.get("id", "")).lower() not in by_id:
                 continue
             actual = by_id[str(required["id"]).lower()]
-            defaults = {"method": "pearson", "missing": "pairwise", "correlation": "pearson", "correlation_scope": "groups",
-                        "xscale": "linear", "yscale": "linear", "fit": "none",
-                        "error": "sd" if actual["type"] in {"bar_mean_err", "point_interval"} else "none"}
-            different = [key for key in scientific_fields
-                         if key in required and actual.get(key, defaults.get(key)) != required[key]]
+            different = [key for key in ("type", "x", "y", "group") if key in required and actual.get(key) != required[key]]
             if different:
                 issues.append({"kind": "panel_spec_mismatch", "panel": actual["id"], "fields": different})
     return {**plan, "panels": panels}, sorted(required_ids), issues
+
+
+def _initial_plan(case, plan_path, contract):
+    plan = {key: case[key] for key in ("cleaning", "layout", "journal", "title", "field_map") if key in case}
+    if plan_path:
+        override = read_object(plan_path)
+        for key in ("cleaning", "layout", "field_map"):
+            if isinstance(plan.get(key), dict) and isinstance(override.get(key), dict):
+                override[key] = {**plan[key], **override[key]}
+        plan.update(override)
+    tiff = any(spec.get("required", True) and (
+        spec.get("format", "").lower() in {"tif", "tiff"}
+        or slug(key) in {"figure_tiff", "tiff", "tif", "tiff_path", "tiff_file"}
+    ) for key, spec in fields_of(contract).items() if isinstance(spec.get("format", ""), str))
+    if tiff:
+        layout = plan.setdefault("layout", {})
+        if not isinstance(layout, dict) or not isinstance(layout.get("formats", []), list):
+            raise CaseError("layout must be an object and layout.formats must be a list")
+        if not any(fmt in ("tif", "tiff") for fmt in layout.get("formats", [])):
+            layout["formats"] = [*layout.get("formats", []), "tiff"]
+    return plan
 
 
 def _panel_summaries(elements):
@@ -601,57 +532,26 @@ def _panel_summaries(elements):
             item["groups"] = [{key: value for key, value in group.items()
                                if key not in {"source_rows", "gap_source_rows", "units", "x_values", "y_values", "artist_ok"}}
                               for group in element["groups"]]
-        if "comparison" in element:
-            item["comparison"] = {key: value for key, value in element["comparison"].items()
-                                  if key not in {"pair_source_rows", "pair_values", "unmatched_source_rows", "unmatched_observations"}}
-            if element["comparison"].get("pair"):
-                item["comparison"]["unmatched_count"] = len(element["comparison"]["unmatched_source_rows"])
         result[element["panel"]] = item
     return result
 
 
-def _pair_tables(elements, data_dir, out):
-    from contrasts import PAIR_EVIDENCE
-
-    files = set()
-    for element in elements:
-        comparison = element.get("comparison") or {}
-        if not comparison.get("pair"):
-            continue
-        for field, (filename, columns) in PAIR_EVIDENCE.items():
-            path = data_dir / filename.format(panel=element["panel"])
-            with path.open("w", encoding="utf-8", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
-                writer.writeheader()
-                writer.writerows(comparison[field])
-            relative = _relative(path, out)
-            comparison[field + "_path"] = relative
-            files.add(relative)
-    return files
-
-
-def inspect_case(args, root, case_path, task_path, case, plan):
+def inspect_case(args, root, case_path, task_path, case):
     items = inventory(root)
     report = {"case_id": case.get("case_id") or case.get("id"), "data_files": items}
     try:
         contract, _ = load_contract(case, root)
         report["expected_fields"] = fields_of(contract)
-        _required_exports(plan, contract)
-        raw, source, selected = load_table(case, plan, root, case_path)
+        plan = _initial_plan(case, args.plan, contract)
+        raw, source, _ = load_table(case, plan, root, case_path)
         dictionary, _ = data_dictionary(case, plan, root, raw)
-        typed, _ = prepare_table(raw, dictionary, {}, [])
-        suggestion, required, issues = _candidate_plan(case, _case_text(case, task_path), typed, dictionary, plan)
-        if selected:
-            suggestion["source"] = selected
-        if suggestion["panels"]:
-            journal = args.journal or suggestion.get("journal") or "nature"
-            count = 1 if suggestion.get("layout", {}).get("separate") else len(suggestion["panels"])
-            report["export_specification"] = _layout(suggestion, journal, count)
-        cleaned, _ = prepare_table(raw, dictionary, suggestion.get("cleaning", {}), suggestion["panels"])
+        typed, _ = prepare_table(raw, dictionary, plan.get("cleaning", {}), plan.get("panels", []))
         report.update({"selected_source": source, "dictionary": dictionary,
-                       "head": cleaned.head(3).to_dict(orient="records"), "rows_after_cleaning": len(cleaned),
-                       "required_panels": required, "planning_issues": issues, "suggested_plan": suggestion})
-    except (OSError, ValueError, ImportError, KeyError, TypeError) as error:
+                       "head": typed.head(3).to_dict(orient="records")})
+        text = _case_text(case, task_path)
+        suggested, _required, issues = _candidate_plan(case, text, typed, dictionary, plan)
+        report.update({"suggested_plan": suggested, "planning_issues": issues})
+    except (OSError, ValueError, ImportError, KeyError) as error:
         report["selection_issue"] = str(error)
     print(json.dumps(json_value(report), indent=2, ensure_ascii=False, default=str, allow_nan=False))
     return 0
@@ -669,13 +569,12 @@ def run(args):
         case = read_object(case_path)
         canonical["case_id"] = next((case[key] for key in ("case_id", "caseId", "id", "task_id")
                                      if isinstance(case.get(key), (str, int))), case_path.stem)
-        plan = _supplied_plan(case, read_object(args.plan) if args.plan else {})
         if args.inspect:
-            return inspect_case(args, root, case_path, task_path, case, plan)
+            return inspect_case(args, root, case_path, task_path, case)
         if not case_path.is_relative_to(root):
             raise CaseError("case.json must be under the input directory")
         contract, contract_path = load_contract(case, root)
-        _required_exports(plan, contract)
+        plan = _initial_plan(case, args.plan, contract)
         journal = args.journal or plan.get("journal") or "nature"
         if journal not in JOURNALS:
             raise CaseError(f"Unknown export preset {journal!r}")
@@ -686,7 +585,7 @@ def run(args):
         if not isinstance(cleaning_config, dict):
             raise CaseError("cleaning must be an object")
         plan_source = "explicit panel plan" if "panels" in plan or "panels" in case else "inferred from source fields and case task"
-        preview, _ = prepare_table(raw, dictionary, {}, [])
+        preview, _ = prepare_table(raw, dictionary, cleaning_config, [])
         plan, required_panels, planning_issues = _candidate_plan(case, _case_text(case, task_path), preview, dictionary, plan)
         panels = plan["panels"]
         frame, cleaning = prepare_table(raw, dictionary, cleaning_config, panels)
@@ -738,31 +637,19 @@ def run(args):
         canonical["anomalies"] = [item for item in canonical["anomalies"] if item["kind"] != "contract_required_unresolved"]
         if not panels:
             raise CaseError("No data panel was identified; inspect fields and provide a panel plan")
-        figures, elements, render_issues = _figures(frame, dictionary, panels, plan, source, cleaning, out, journal, args.lang)
+        figures, elements, render_issues = _figures(frame, dictionary, panels, plan, source, out, journal, args.lang)
         render_issues = [*planning_issues, *render_issues]
         canonical["anomalies"].extend(render_issues)
-        pair_files = _pair_tables(elements, data_dir, out)
         _dump(data_dir / "panel-values.json", elements)
         run_manifest = {"version": VERSION, "source": source, "plan": code["plan"], "code": code,
                         "figures": figures, "cleaned_data": canonical["cleaned_data"],
                         "runtime": code["runtime"], "figure_data": "data/panel-values.json"}
-        paths = set(code["bundle_files"]) | {"data/cleaned.csv", "data/panel-values.json"} | pair_files
+        paths = set(code["bundle_files"]) | {"data/cleaned.csv", "data/panel-values.json"}
         for figure in figures:
             paths.update(figure[kind] for kind in ("png", "pdf", "svg", "tiff", "grayscale_preview", "caption_path") if kind in figure)
         run_manifest["sha256"] = {path: sha256_file(out / path) for path in sorted(paths)}
         _dump(out / "run-manifest.json", run_manifest)
         stats["panels"] = _panel_summaries(elements)
-        for element in elements:
-            comparison = element.get("comparison")
-            if not comparison:
-                continue
-            context = {"panel": element["panel"], "method": comparison["method"], "groups": comparison["groups"]}
-            if comparison.get("pair"):
-                canonical["change_records"].append({"step": "pair", **context, "id_column": comparison["pair"],
-                                                    "complete_pairs": comparison["n_pairs"],
-                                                    "unmatched_records": len(comparison["unmatched_source_rows"])})
-            canonical["change_records"].append({"step": "contrast", **context, "status": comparison["status"]})
-            canonical["uncertainty"].append(comparison["assumptions"])
         canonical.update({
             "status": "complete" if figures and len(elements) == len(panels) and not render_issues else "partial",
             "figure": figures[0] if figures else None, "figures": figures,
@@ -798,6 +685,8 @@ def run(args):
         if args.inspect:
             print(json.dumps({"selection_issue": str(error)}, ensure_ascii=False))
             return 2
+        if canonical["status"] == "complete":
+            canonical["status"] = "partial"
         canonical["anomalies"].append({"kind": "execution_failure", "detail": f"{type(error).__name__}: {error}"})
         if not canonical["uncertainty"]:
             canonical["uncertainty"].append("A required input or execution step could not be completed.")

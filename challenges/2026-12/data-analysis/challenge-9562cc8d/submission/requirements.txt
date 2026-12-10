@@ -3,4 +3,4 @@ pandas>=2.0
 matplotlib>=3.7
 Pillow>=10.0
 
-# xlrd and openpyxl provide optional Excel input support.
+# For Excel inputs, also install requirements-excel.txt.

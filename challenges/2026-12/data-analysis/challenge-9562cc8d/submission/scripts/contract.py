@@ -1,9 +1,8 @@
 """Resolve explicit output fields using concrete artefacts and declared JSON types."""
 from __future__ import annotations
 
-import json
-import math
 import re
+import json
 from pathlib import PurePosixPath
 
 from case_io import input_path
@@ -39,7 +38,7 @@ ALIASES = {
     "figure_png": ("png", "png_path", "png_file", "preview", "figure_preview"),
     "figure_pdf": ("pdf", "pdf_path", "pdf_file", "vector_figure"),
     "figure_svg": ("svg", "svg_path", "svg_file"),
-    "figure_tiff": ("figure_tif", "tiff", "tif", "tiff_path", "tiff_file"),
+    "figure_tiff": ("tiff", "tif", "tiff_path", "tiff_file"),
     "grayscale_preview": ("grayscale", "gray_preview"),
     "caption_path": ("caption_file", "figure_caption_file"),
     "audit": ("audit_report", "verification_report", "validation_report"),
@@ -48,7 +47,6 @@ WRAPPERS = ("fields", "required_fields", "outputs", "artifacts", "items", "prope
 SCHEMA_KEYS = {"$schema", "title", "description", "version", "notes", "format", "type", "required", "additionalProperties"}
 CONTRACT_KEYS = ("output_contract", "outputContract", "contract", "deliverables")
 PATH_FORMATS = ("pdf", "svg", "png", "csv", "json", "txt", "py", "tiff", "eps")
-MISSING = object()
 STATUS_LABELS = {
     "complete": ("success", "ok", "completed", "succeeded"),
     "partial": ("incomplete", "partial_success", "partial_result"),
@@ -117,43 +115,21 @@ def fields_of(contract):
     return fields
 
 
-def closed_properties(contract):
-    if not isinstance(contract, dict):
-        return None
-    if isinstance(contract.get("properties"), dict):
-        return set(contract["properties"]) if contract.get("additionalProperties") is False else None
-    for key in ("schema", "result_json", "result.json"):
-        if key in contract:
-            return closed_properties(contract[key])
-    return None
-
-
-def result_document(result, contract):
-    allowed = closed_properties(contract)
-    if allowed is None:
-        return result
-    declarations = result["output_contract_echo"]
-    optional_missing = set(declarations["unresolved"]) - set(declarations["missing_required"])
-    return {key: value for key, value in result.items() if (key in allowed and key not in optional_missing) or key == "case_id"}
-
-
-def _select(root, expression, missing=None):
+def _select(root, expression):
     if isinstance(expression, dict):
         return {key: _select(root, child) for key, child in expression.items()}
     if not isinstance(expression, str):
-        return missing
+        return None
     if re.match(r"^panel_values\.\d+(?:\.|$)", expression):
         expression = "elements." + expression.removeprefix("panel_values.")
     value = root
     for part in expression.split("."):
         if isinstance(value, dict):
-            if part not in value:
-                return missing
-            value = value[part]
+            value = value.get(part)
         elif isinstance(value, list) and part.isdigit() and int(part) < len(value):
             value = value[int(part)]
         else:
-            return missing
+            return None
     return value
 
 
@@ -191,11 +167,6 @@ def _path_value(value, spec):
     return fmt is None or path.suffix.lower() == "." + fmt
 
 
-def _nullable(spec):
-    kind = spec.get("type")
-    return kind == "null" or isinstance(kind, list) and "null" in kind
-
-
 def _typed(value, spec):
     if value is None:
         return None
@@ -211,22 +182,16 @@ def _typed(value, spec):
         value = _to_string(value, spec)
         if value is None or (kind in {"path", "file"} or _file_format(spec)) and not _path_value(value, spec):
             return None
-        if len(value) < spec.get("minLength", 0) or (
-            "maxLength" in spec and len(value) > spec["maxLength"]
-        ):
-            return None
-        if "pattern" in spec and not re.search(spec["pattern"], value):
+        if len(value) < spec.get("minLength", 0):
             return None
     elif kind in {"array", "list"}:
         if not isinstance(value, list):
             return None
         if isinstance(spec.get("items"), dict):
-            typed = [_typed(item, spec["items"]) for item in value]
-            if any(result is None and (item is not None or not _nullable(spec["items"]))
-                   for item, result in zip(value, typed)):
+            value = [_typed(item, spec["items"]) for item in value]
+            if any(item is None for item in value):
                 return None
-            value = typed
-        if len(value) < spec.get("minItems", 0) or ("maxItems" in spec and len(value) > spec["maxItems"]):
+        if len(value) < spec.get("minItems", 0):
             return None
     elif kind in {"object", "dict"}:
         if not isinstance(value, dict):
@@ -235,10 +200,9 @@ def _typed(value, spec):
             children = {} if spec.get("additionalProperties") is False else dict(value)
             for key, child_spec in fields_of(spec).items():
                 child = _typed(value.get(key), child_spec)
-                accepted_null = key in value and value[key] is None and _nullable(child_spec)
-                if child is None and not accepted_null and child_spec["required"]:
+                if child is None and child_spec["required"]:
                     return None
-                if child is not None or accepted_null:
+                if child is not None:
                     children[key] = child
                 else:
                     children.pop(key, None)
@@ -249,17 +213,6 @@ def _typed(value, spec):
         wanted = {"integer": (int,), "number": (float, int), "boolean": (bool,)}[kind]
         if type(value) not in wanted:
             return None
-        if type(value) is float and not math.isfinite(value):
-            return None
-        if kind != "boolean":
-            if ("minimum" in spec and value < spec["minimum"]) or ("maximum" in spec and value > spec["maximum"]):
-                return None
-            if ("exclusiveMinimum" in spec and value <= spec["exclusiveMinimum"]) or (
-                "exclusiveMaximum" in spec and value >= spec["exclusiveMaximum"]
-            ):
-                return None
-    elif kind == "null":
-        return None
     if "const" in spec and value != spec["const"]:
         return None
     enum = spec.get("enum")
@@ -302,11 +255,10 @@ def resolve_result(case, canonical, field_map, contract=None):
         if isinstance(expression, str) and expression in paths:
             if value is None:
                 value = _select(canonical, paths[expression])
-        accepted_null = value is None and _nullable(spec) and _select(canonical, expression, MISSING) is None
         value = _typed(value, spec)
         if expression == "query_result" and not _select(canonical, "sources.0.query"):
             value = None
-        if value is None and not accepted_null:
+        if value is None:
             unresolved.append(key)
             if spec.get("required", True):
                 required_missing.append(key)
