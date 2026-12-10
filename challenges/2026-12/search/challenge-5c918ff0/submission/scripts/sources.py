@@ -75,8 +75,7 @@ STRONG_STATUS_POINTERS = (
     "/error/statusCode", "/errorResponse/code",
 )
 WEAK_STATUS_POINTERS = ("/status", "/code", "/response/status", "/response/code", "/meta/status")
-ERROR_STATUS = {"error", "failed", "failure", "unauthorized", "forbidden", "timeout", "rate_limited",
-                "permission_denied", "unavailable", "not_provided", "not_run"}
+ERROR_STATUS = {"error", "failed", "failure", "unauthorized", "forbidden", "timeout", "rate_limited"}
 ROW_HINTS = {"doi", "DOI", "pmid", "PMID", "title", "author", "authors", "items",
              "resultList", "referenceList", "members"}
 
@@ -302,28 +301,6 @@ def adapt_source(name):
             "publisher": "publisher"}.get(key, "generic")
 
 
-def embedded_query(fetch, adapter):
-    """Find an executed query in the saved response, with its original pointer."""
-    if adapter == "crossref":
-        query = fetch("/message/query")
-        if isinstance(query, dict):
-            keys = ("search-terms", "bibliographic", "title", "author", "container-title",
-                    "query.bibliographic", "query.title", "query.author", "query.container-title")
-            terms = {key: query[key] for key in keys
-                     if isinstance(query.get(key), str) and query[key].strip()}
-            if set(terms) == {"search-terms"}:
-                return {"query": terms["search-terms"]}, "/message/query"
-            if terms:
-                return {"params": terms}, "/message/query"
-    if adapter == "europe_pmc":
-        for where in ("/request/queryString", "/searchRequest/queryString"):
-            query = fetch(where)
-            if isinstance(query, str) and query.strip():
-                return {"query": query}, where
-    query = fetch("/request/query")
-    return ({"query": query}, "/request/query") if isinstance(query, str) and query.strip() else (None, None)
-
-
 def read_rows(root, spec, adapter="generic"):
     """Return rows with original coordinates, transport evidence, and unreadable lines."""
     path = local_path(root, spec["file"])
@@ -345,7 +322,6 @@ def read_rows(root, spec, adapter="generic"):
             # leave the row count genuinely unknown instead of counting it as 1.
             if status is not None:
                 metadata["observed_response"]["/http_status"] = status
-            metadata["response_unavailable"] = True
             metadata["selector"] = spec.get("pointer")
             rows = []
         else:

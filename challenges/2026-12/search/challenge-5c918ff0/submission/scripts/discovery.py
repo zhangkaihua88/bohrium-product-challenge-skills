@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from sources import embedded_query, error_only, escape, get, load_json, response_http_status
+from sources import error_only, escape, get, load_json, response_http_status
 
 
 SKIP_NAMES = {"case.json", "task.md", "plan.json", "result.json", "ledger.json",
@@ -146,9 +146,31 @@ def _search_request(url):
         values = value if isinstance(value, list) else [value]
         return any(isinstance(item, str) and item.strip() for item in values)
 
-    return parsed if any(supplied(params[key]) for key in ("query", "query.bibliographic", "query.title",
-                                                          "query.author", "query.container-title")
+    return parsed if any(supplied(params[key]) for key in ("query", "query.bibliographic", "query.title")
                          if key in params) else None
+
+
+def _embedded_search(payload, adapter):
+    """Read a query the provider actually recorded inside its response body.
+
+    A saved response can carry the executed request when no manifest does.  The
+    returned pointer is the original locator of that receipt so the ledger can
+    cite it; unknown identifiers, single-work details and reference pages are
+    deliberately excluded by the caller's shape check.
+    """
+    if not isinstance(payload, dict):
+        return None, None
+    if adapter == "crossref":
+        terms = get(payload, "/message/query/search-terms")
+        if isinstance(terms, str) and terms.strip():
+            return {"query": terms}, "/message/query"
+        return None, None
+    if adapter == "europe_pmc":
+        for pointer in ("/request/queryString", "/searchRequest/queryString"):
+            query = get(payload, pointer)
+            if isinstance(query, str) and query.strip():
+                return {"query": query}, pointer
+    return None, None
 
 
 def _publisher_name(url):
@@ -445,8 +467,8 @@ def discover(root, case_path=None):
         if request is None and isinstance(entry.get("query"), str) and entry["query"].strip():
             request = {"query": entry["query"]}
         embedded_evidence = None
-        if request is None and kind in {"works_list", "search_list", "error_response"}:
-            request, embedded_evidence = embedded_query(lambda where: get(payload, where), adapter)
+        if request is None and kind in {"works_list", "search_list"}:
+            request, embedded_evidence = _embedded_search(payload, adapter)
         role = "search" if request else "metadata"
         if kind in {"reference_list", "work_detail"}:
             role = "metadata"

@@ -8,10 +8,10 @@ from itertools import islice
 from pathlib import Path
 
 from assemble import build_bundle, judgment_template, merge_judgments, project, write_outputs
-from contract import check_anchors, check_artifacts, check_result, get_contract, materialize_linked_tables
+from contract import check_anchors, check_artifacts, check_result, get_contract
 from discovery import discover, find_case, write_plan
 from identity import Resolver, coverage, merge
-from sources import adapt_source, embedded_query, escape, load_json, map_row, read_rows, write_json
+from sources import adapt_source, escape, load_json, map_row, read_rows, write_json
 from workflows import compare_imports, expand, quality, queries, read_graph, screen
 
 
@@ -93,84 +93,13 @@ def brief_anchor(selected):
     return evidence
 
 
-def query_summary(item, doi_by_work):
-    keys = ("id", "state", "mode", "predicate", "batches", "works_in_response_order", "iteration",
-            "bounded_batches", "error", "scope_states", "raw_occurrences", "unique_editions", "match_unit",
-            "incomplete_batches", "unknown_editions", "hard_exclusions")
-    view = {key: item[key] for key in keys if key in item}
-    view["hits"] = len(item["hits"])
-    if "works_in_response_order" in item:
-        view["dois_in_response_order"] = [doi_by_work.get(work) for work in item["works_in_response_order"]]
-    if item.get("source_stats"):
-        view["source_stats"] = [
-            {key: source[key] for key in ("source", "state", "status", "retained_rows", "reported_total",
-                                         "observed_totals", "unique_editions", "edition_ids", "repeated_editions", "states")}
-            | {"repeated_dois": [doi_by_work[work] for work in source["repeated_editions"] if doi_by_work.get(work)]}
-            for source in item["source_stats"]
-        ]
-    if item.get("mode") == "local":
-        found = set(item.get("works_in_response_order", []))
-        view["unknown_editions"] = list(dict.fromkeys(row["work"] for row in item["outcomes"]
-                                                     if row["state"] == "unknown" and row["work"] and row["work"] not in found))
-        if item.get("match_unit") == "edition":
-            view["term_evidence"] = {row["work"]: [{"term": match["term"], "quote": match["quote"],
-                                                   **terminal_anchor(brief_anchor(match))}
-                                                  for match in row["matched_terms"]]
-                                     for row in item["outcomes"] if row["state"] == "match"}
-    if item.get("iteration") and "added_hits" in item["iteration"]:
-        view["iteration"] = dict(item["iteration"])
-        view["iteration"]["dois"] = {key: [doi_by_work.get(work) for work in item["iteration"][key]]
-                                     for key in ("added_hits", "retained_hits", "no_longer_hits")}
-    return view
-
-
-def reference_summary(item, graphs):
-    graph_states = item.get("graph_states", {})
-    result = {key: item[key] for key in ("id", "state", "max_depth", "seeds", "comparison", "error") if key in item}
-    result["graph_gaps"] = {key: {"state": state, "file": graphs[key].get("file"), "issues": graphs[key].get("issues", []),
-                                  "error": graphs[key].get("error")} for key, state in graph_states.items() if state != "read"}
-    groups = item.get("paths_by_seed", {}).values()
-    if not groups and len(item.get("seeds", [])) == 1:
-        groups = [{"seed": item["seeds"][0], "paths_by_direction": item.get("paths_by_direction", {}),
-                   "unresolved": item.get("unresolved_edge_evidence", [])}]
-    result["paths"], result["boundaries"] = [], []
-    for group in groups:
-        seed = group["seed"]["input"]
-        for direction, rows in group["paths_by_direction"].items():
-            for row in sorted(rows, key=lambda path: (path["hops"], path["work"])):
-                steps = [{"id": edge["source_edge_id"] if edge["source_edge_id"] is not None else edge["edge"],
-                          "file": edge["file"], "pointer": edge["locator"], "from": edge["from_work"], "to": edge["to_work"]}
-                         for edge in row["path"]]
-                result["paths"].append({"seed": seed, "direction": direction, "target": row["work"],
-                                        "hops": row["hops"], "steps": steps})
-        result["boundaries"].extend({"seed": seed, "direction": gap["direction"], "target": gap["endpoint"]["input"],
-                                     "from_work": gap["from_work"], "id": gap["source_edge_id"] if gap["source_edge_id"] is not None else gap["edge"],
-                                     "file": gap["file"], "pointer": gap["locator"]} for gap in group["unresolved"])
-    return result
-
-
-def import_summary(item, doi_by_work):
-    view = {key: item[key] for key in ("id", "state", "present_in_both", "only_observed_in_previous",
-                                       "only_observed_in_current", "reason", "error", "observed_field_differences",
-                                       "works_with_metadata_on_both_sides") if key in item}
-    for name in ("previous", "current"):
-        if name in item:
-            state = item[name]
-            entries = []
-            for row in state["observed_entries"]:
-                entries.append({key: row[key] for key in ("work", "input", "state", "candidates") if key in row}
-                               | {"doi": doi_by_work.get(row["work"])} | terminal_anchor(brief_anchor(row)))
-            view[name] = state | {"entries": entries}
-    return view
-
-
 def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_dir=None, plan_path=None):
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     plan, discovery = discover_case(root, case_path)
     if plan_path:
         supplied = load_json(plan_path)
-        if discovery.get("case_file") and supplied.get("case_id") != plan["case_id"]:
+        if supplied.get("case_id") != plan["case_id"]:
             raise ValueError("The supplied plan has a different case_id")
         plan = supplied
     ledger = run(root, plan)
@@ -211,43 +140,22 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                 if field != "abstract":
                     conflicts[field] = [{"value": item["value"], **brief_anchor(item)}
                                         for item in choices["observations"] if item["state"] == "present"]
-        observed_fields = {}
-        for field in ("doi", "title", "year", "venue", "indexed_date"):
-            observations = edition["fields"].get(field, {}).get("observations", [])
-            present = [{"value": item["value"], **brief_anchor(item), "source": batches[item["batch"]]["source_label"]}
-                       for item in observations if item["state"] == "present"]
-            if present:
-                observed_fields[field] = present
-        source_records = [{"source": batches[raw[member]["batch"]]["source_label"],
-                           "file": raw[member]["file"], "locator": raw[member]["locator"]}
-                          for member in edition["members"]]
         records.append({"id": edition["id"], "sources": edition["sources"], "members": edition["members"],
                         "scope": scopes[edition["id"]],
-                        "source_records": source_records,
-                        "source_labels": list(dict.fromkeys(item["source"] for item in source_records)),
+                        "source_records": [{"source": batches[raw[member]["batch"]]["source_label"],
+                                            "file": raw[member]["file"], "locator": raw[member]["locator"]}
+                                           for member in edition["members"]],
                         "aliases": sorted({str(alias["value"]) for member in edition["members"]
                                            for alias in raw[member]["aliases"]}),
                         "fields": {field: selected.get("value") if selected else None
                                    for field, selected in fields.items() if field != "abstract"},
-                        "evidence": evidence, "field_observations": observed_fields,
-                        **({"field_conflicts": conflicts} if conflicts else {})})
-    doi_by_work = {record["id"]: record["fields"]["doi"] for record in records}
+                        "evidence": evidence, **({"field_conflicts": conflicts} if conflicts else {})})
     preview = None
     if get_contract(case)[0] is not None:
-        try:
-            draft, gaps = project(bundle, case)
-            write_json(work / "result.preview.json", {"result": draft, "unmapped": gaps})
-            preview = {"file": "result.preview.json", "blocking_fields": [gap["path"] for gap in gaps if gap.get("blocking")]}
-        except (TypeError, ValueError, KeyError) as exc:
-            preview = {"issue": f"Build the native result from the case contract. Mechanical projection failed: {exc}"}
+        draft, gaps = project(bundle, case)
+        write_json(work / "result.preview.json", {"result": draft, "unmapped": gaps})
+        preview = {"file": "result.preview.json", "blocking_fields": [gap["path"] for gap in gaps if gap.get("blocking")]}
     topic_sources = ledger["topic_coverage"]["per_source"]
-    labels = {batch["source"]: batch["source_label"] for batch in reversed(ledger["batches"])}
-    shared = []
-    for pair in ledger["topic_coverage"]["overlaps"]:
-        left, right = pair["sources"]
-        editions = sorted(set(topic_sources[left]["works"]) & set(topic_sources[right]["works"]))
-        shared.append({"sources": pair["sources"], "editions": editions,
-                       "dois": [doi_by_work[work] for work in editions]})
     summary = {
         "case_id": ledger.get("case_id"),
         "ledger_state": ledger.get("ledger_state"),
@@ -259,16 +167,16 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                    "unique_editions": ledger["coverage"].get("unique_editions"),
                    "topic_raw_occurrences": ledger.get("topic_coverage", {}).get("raw_occurrences"),
                    "topic_unique_editions": ledger.get("topic_coverage", {}).get("unique_editions")},
-        "topic_coverage": {key: {"source_label": labels.get(key, key), "editions": value["works"],
-                                 "only_here": value["exclusive_in_inputs"],
-                                 "dois": [doi_by_work[work] for work in value["works"]],
-                                 "only_here_dois": [doi_by_work[work] for work in value["exclusive_in_inputs"]]}
+        "topic_coverage": {key: {"editions": value["works"], "only_here": value["exclusive_in_inputs"]}
                            for key, value in topic_sources.items()},
-        "topic_shared": shared,
+        "topic_shared": [{"sources": item["sources"],
+                          "editions": sorted(set(topic_sources[item["sources"][0]]["works"]) &
+                                             set(topic_sources[item["sources"][1]]["works"]))}
+                         for item in ledger["topic_coverage"]["overlaps"]],
         "outside_topic": [item["id"] for item in records if "topic_search" not in item["scope"]],
-        "outside_topic_dois": [item["fields"]["doi"] for item in records
-                               if "topic_search" not in item["scope"] and item["fields"]["doi"]],
-        "queries": [query_summary(item, doi_by_work) for item in ledger["queries"]],
+        "queries": [{key: item[key] for key in ("id", "state", "mode", "predicate", "batches",
+                                               "works_in_response_order", "iteration", "bounded_batches", "error")
+                     if key in item} | {"hits": len(item["hits"])} for item in ledger["queries"]],
         "source_gaps": ledger.get("source_gaps", []),
         "bounded_pages": ledger.get("bounded_pages", []),
         "identity_review": len(ledger.get("identity_review", [])),
@@ -282,11 +190,11 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
         "reference_edges": [{key: edge[key] for key in ("id", "source_edge_id", "file", "locator", "observed_relation", "from", "to", "is_citation")}
                             for edge in ledger["reference_edges"]],
         "reference_expansions": ledger["reference_expansions"],
-        "reference_paths": [reference_summary(item, ledger["graphs"]) for item in ledger["reference_expansions"]],
-        "import_comparisons": [import_summary(item, doi_by_work) for item in ledger["local_import_comparisons"]],
-        "quality_claims": [claim | {"evidence": claim["evidence"] | brief_anchor(claim["evidence"])}
-                           for claim in ledger["quality"]["observed_claims"]
-                           if claim.get("target") or claim.get("claim") in {"type", "publication_status"}],
+        "import_comparisons": [{key: item[key] for key in ("id", "state", "present_in_both", "only_observed_in_previous",
+                                                         "only_observed_in_current", "previous", "current") if key in item}
+                               for item in ledger["local_import_comparisons"]],
+        "quality_claims": [claim for claim in ledger["quality"]["observed_claims"] if claim.get("target") or claim.get("claim") in
+                           {"type", "publication_status"}],
     }
     write_json(work / "summary.json", summary)
     lines = ["# Prepared federation run", "",
@@ -328,72 +236,13 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
     return plan, discovery, ledger, template, summary
 
 
-def terminal_anchor(anchor):
-    value = dict(anchor)
-    if "json_pointer" in value:
-        value["pointer"] = value.pop("json_pointer")
-        value.pop("locator", None)
-    value.pop("raw_excerpt", None)
-    return value
-
-
-def terminal_record(record):
-    if not isinstance(record, dict):
-        return record
-    row = {key: record[key] for key in ("id", "fields", "scope", "sources", "source_labels", "aliases")}
-    row["evidence"] = {field: terminal_anchor(anchor) for field, anchor in record["evidence"].items()}
-    if index_dates := record.get("field_observations", {}).get("indexed_date"):
-        row["index_dates"] = [terminal_anchor(anchor) for anchor in index_dates]
-    if record.get("field_conflicts"):
-        row["field_conflicts"] = {field: [terminal_anchor(anchor) for anchor in anchors[:4]]
-                                  for field, anchors in record["field_conflicts"].items()}
-    return row
-
-
 def terminal_summary(summary):
     """Bound terminal size while keeping the complete evidence packet on disk."""
-    limits = {"works": 16, "reference_edges": 24, "quality_claims": 12, "queries": 12, "batches": 24}
-    result = {key: value[:limits[key]] if key in limits else value for key, value in summary.items()
-              if key not in {"judgments_filled", "judgments_unassessed"}}
-    omitted = {}
-    if result.get("reference_paths"):
-        for key in ("reference_expansions", "reference_edges"):
-            if result.get(key):
-                omitted[key] = len(summary[key])
-                result.pop(key)
-    if result["works"] and isinstance(result["works"][0], dict):
-        topic = [item for item in summary["works"] if "topic_search" in item["scope"]]
-        supplemental = [item for item in summary["works"] if "topic_search" not in item["scope"]]
-        selected = topic[:limits["works"] - min(2, len(supplemental))]
-        selected += supplemental[:limits["works"] - len(selected)]
-        result["works"] = [terminal_record(record) for record in selected]
-    if "import_comparisons" in result:
-        result["import_comparisons"] = [dict(item) for item in result["import_comparisons"]]
-        for item in result["import_comparisons"]:
-            for name in ("previous", "current"):
-                if name in item:
-                    item[name] = {key: item[name][key] for key in ("state", "entries", "unavailable_or_partial_batches")}
-    omitted.update({key: len(summary[key]) - len(result[key]) for key in limits
-                    if key in result and len(summary[key]) > len(result[key])})
-
-    def over_budget():
-        return len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 18000
-
-    if (result["works"] and isinstance(result["works"][0], dict)
-            and over_budget()):
-        for record in result["works"]:
-            record["evidence"] = {field: anchor for field, anchor in record["evidence"].items()
-                                  if field in {"title", "year", "venue"}}
-        omitted["work_field_details"] = len(result["works"])
-        while len(result["works"]) > 8 and over_budget():
-            result["works"].pop(-3 if len(supplemental) >= 2 and topic else -1)
-            omitted["works"] = len(summary["works"]) - len(result["works"])
-    if over_budget():
-        for key in ("reference_expansions", "reference_edges", "quality_claims",
-                    "reference_paths", "import_comparisons", "queries", "batches"):
-            if result.get(key) and over_budget():
-                omitted[key] = len(summary[key])
-                result.pop(key)
+    limits = {"works": 16, "reference_edges": 24, "quality_claims": 24}
+    result = {key: value[:limits[key]] if key in limits else value for key, value in summary.items()}
+    if summary["reference_expansions"]:
+        result["reference_edges"] = []
+    omitted = {key: len(summary[key]) - len(result[key]) for key in limits if len(summary[key]) > len(result[key])}
     if omitted:
         result["additional_in_summary_json"] = omitted
     return result
@@ -476,10 +325,12 @@ def source_batch(root, spec):
         info["unassigned_rows"] = sum(bool(row["issues"]) for row in mapped)
         receipts = info.get("observed_response", {})
         if role == "search" and info["request"] is None:
-            request, pointer = embedded_query(receipts.get, adapter)
-            if request is not None:
-                info["request"] = request
-                info["request_evidence"] = f"{info['file']}#{pointer}"
+            for pointer in ("/request/query", "/request/queryString", "/searchRequest/queryString"):
+                query = receipts.get(pointer)
+                if isinstance(query, str) and query.strip():
+                    info["request"] = {"query": query}
+                    info["request_evidence"] = f"{info['file']}#{pointer}"
+                    break
         http_status = receipts.get("/http_status", receipts.get("/status_code"))
         response_state = receipts.get("/status")
         response_state = response_state.strip().casefold() if isinstance(response_state, str) else None
@@ -579,7 +430,6 @@ def main():
     verifier.add_argument("--case", type=Path)
     verifier.add_argument("--result", type=Path)
     verifier.add_argument("--evidence-root", type=Path, help="Verify supported evidence anchors against the case input")
-    verifier.add_argument("--materialize-tables", action="store_true", help="Create missing, explicitly linked CSV/TSV after result.json exists")
     discoverer = commands.add_parser("discover", help="Recognise supplied responses and draft a replay plan")
     discoverer.add_argument("--input", type=Path, required=True)
     discoverer.add_argument("--out", type=Path, required=True)
@@ -687,21 +537,6 @@ def main():
             case, result = load_json(args.case), load_json(args.result)
             contract_errors, unchecked = check_result(case, result)
             errors.extend(contract_errors)
-            if args.materialize_tables:
-                output_dir = args.result.parent.resolve()
-                if args.result.name != "result.json":
-                    parser.error("--materialize-tables requires the native output result.json")
-                if output_dir.is_relative_to((args.evidence_root or args.case.parent).resolve()):
-                    parser.error("Linked tables must be written outside the supplied evidence root")
-                if not contract_errors:
-                    created, diagnostics = materialize_linked_tables(case, result, output_dir)
-                    for name in created:
-                        print("WROTE", name)
-                    for issue in diagnostics:
-                        if ": created from " in issue or ": existing file left untouched" in issue:
-                            print("TABLE", issue)
-                        else:
-                            unchecked.append(issue)
             artifact_errors, artifact_manual = check_artifacts(case, result, args.result.parent)
             errors.extend(artifact_errors)
             unchecked.extend(artifact_manual)
@@ -709,7 +544,7 @@ def main():
                 anchor_errors, anchor_manual = check_anchors(result, args.evidence_root)
                 errors.extend(anchor_errors)
                 unchecked.extend(anchor_manual)
-        elif args.case or args.result or args.materialize_tables or not args.ledger:
+        elif args.case or args.result or not args.ledger:
             parser.error("Case-native result checking requires --case and --result together")
         for issue in errors:
             print("ERROR", issue, file=sys.stderr)

@@ -1,2 +1,2 @@
-https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-5c918ff0-v1.4.0/challenges/2026-12/search/challenge-5c918ff0/submission
+https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-5c918ff0-v1.2.0/challenges/2026-12/search/challenge-5c918ff0/submission
 SKILL.md

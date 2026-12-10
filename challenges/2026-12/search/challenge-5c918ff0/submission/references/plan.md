@@ -1,4 +1,4 @@
-# 运行接口 v1.4.0
+# 运行接口 v1.2.0
 
 从 Skill 目录运行 `python3 scripts/federate.py --help`。`--input` 指向真实材料根目录，读入 UTF-8（可带 BOM），脚本使用 Python 3.10+ 标准库，仅处理本地材料。
 
@@ -31,15 +31,9 @@
 - 有 `--judgments` 时把判断并入计划并重放台账，写 `WORKDIR/ledger.final.json` 与 `WORKDIR/plan.final.json`；结果始终与最终台账一致。
 - 把台账投影到 `output_contract`。字段按精确名、规范名和别名匹配（如 `records`/`papers`/`candidates`、`source_records`/`provenance`、`venue`/`journal`、`year`/`publication_year`）；递归处理对象、数组、`required`、`type`、`enum`、`const`、`items`、`additionalProperties`。
 - 每个记录包含可回查的 `source_records`（occurrence、batch、source、file、locator）和 `field_sources`（逐字段状态、选值、原指针）。
-- 无证据的必需事实标为缺项。校验失败时写 `result.draft.json`，已有的 `result.json` 保留在原路径。`assemble-report.json` 记录缺项、错误和待人工核查的约束。
+- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。在同一个输出目录重跑失败时，旧 `result.json` 归档到工作目录。工作目录中的 `assemble-report.json` 记录缺项、错误和待人工核查的约束。
 - 输出检查包含结构、可解析原始证据和明确声明的文件。通过后写 `result.json`。`--native FILE` 可校验手工生成的原生 JSON。`--override FILE` 替换指定原生字段后重新检查。额外表格或报告由执行者按题面提供。
 - 没有可读 `output_contract` 时写完整规范台账视图，保留全部证据，供执行者按原文契约再投影。
-
-### check
-
-先按案例写好原生 `OUTDIR/result.json`，再运行 `check --case CASE --result OUTDIR/result.json --evidence-root ROOT`。检查诊断可以指导修订，原生 JSON 及已交付的人工文件可继续使用。添加 `--materialize-tables` 时，明确给出文件名、表头和原生 JSON 行指针的缺失 CSV 或 TSV 可从当前结果生成。关联键为 `rows_from`、`result_pointer` 或 `values_from`。例如 `{"path":"catalog.csv","header":["doi","year"],"rows_from":"/records"}`。题面文字指定的其他文件由执行者完成。
-
-`summary.json` 保留全部条目、阶段与出处。终端摘要优先保留主题条目的标识与题录，`additional_in_summary_json` 列出需要回读的部分。在精简证据中 `pointer` 是从原 JSON 根开始的指针，完整锚点也可使用 `locator` 与相对字段位置，或给出明确的 `json_pointer`。
 
 ## 响应选择与来源
 
@@ -66,12 +60,12 @@
 
 `queries` 的元素有 `id`、`mode` 和非空 `batches`。使用以下两种方式记录实际执行。
 
-- `captured` 重放原始来源回执中所选的行，需要 `role: "search"`。按该阶段给出实际原始行、去重条目和逐库请求组。可以确认同一请求口径的分页共用一个报告总量，冲突报告值、未知行数及实际失败状态均有记录。逐库按已保存的参数核对。 [Crossref REST](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) · [Europe PMC REST](https://dev.europepmc.org/RestfulWebService)
-- `local` 重放给定批次上的本地谓词。默认字段 `title`、`abstract`，也支持 `venue`、`type`。`all: [["词 A", "同义词 A"], ["词 B"]]` 表示组间 AND、组内 OR。`exclude` 为排除词的 OR，`from_year`、`to_year` 为包含端点的出版年份，`types` 为可接受的类型原标签。默认逐来源记录判定。任务要求在同一出版条目内合并条件证据时，用 `match_unit: "edition"`，证据限于本次选定批次。字段缺失导致无法判定时保留 `unknown`。`compare_to` 给出与另一次实际命中的差。
+- `captured` 重放原始来源回执中所选的行，需要 `role: "search"`，保留查询批次和 per-occurrence 结果。原生查询设计可参考 Crossref `query.bibliographic` 及出版日期 `filter`、Europe PMC `TITLE_ABS` 和案例规定的筛选。逐库调整词法、字段、日期和额度，以保存的参数为执行凭证。 [Crossref REST](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) · [Europe PMC REST](https://dev.europepmc.org/RestfulWebService)
+- `local` 重放给定库批次上的本地谓词。默认字段 `title`、`abstract`，也支持 `venue`、`type`。`all: [["词 A", "同义词 A"], ["词 B"]]` 表示组间 AND、组内 OR；`exclude` 为排除词的 OR；`from_year`、`to_year` 为包含端点的出版年份。按规范化词或短语匹配，中文词允许在汉字段内匹配。逐个来源记录判定，再按已验证身份归集。字段缺失导致无法判定时保留 `unknown`。`compare_to` 引用另一次查询，输出新增、原有和未再命中，附比较范围是否一致。
 
 `references` 选择实际边列表，用 `id/file/pointer` 标识来源。`from`、`to`、`relation` 默认取 `/from`、`/to`、`/relation`。`from` 和 `to` 可用标识字典，如 `{"source":"/source","id":"/id"}`。若抓取的是固定种子的 Europe PMC references 响应，可将来源根的 `/request/id` 和 `/request/source` 放在 `context` 中，用 `from_context` 指定端点。缺省的边类型视为所声明引用列表中的 `cites`。`cited by` 会翻转方向；`reverse` 可依据案例显式指定。每条边保存原始方向字段、指针和未解析端点。
 
-`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。`paths_by_direction` 保留合并视图，多种子的 `paths_by_seed` 保留每个种子、每个方向的最短路径及实际到达的未知边界。`compare_to_query` 可对照同一次运行的主题查询。
+`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。`paths_by_direction` 保留每个方向的最短路径和逐边原始位置，`unresolved_edge_evidence` 保留深度预算内实际到达的未知边界。`compare_to_query` 可对照同一次运行的主题查询。
 
 `imports` 元素有 `id/previous/current`。每边可选实际 `batches`，或以 `file/pointer/field` 指定真实成员列表（`field` 指向标识，原始条目就是标识时省略）。输出前后共有、本次才看到、前次才看到以及各边来源状态。字段变化按两边各自的观察值计算；只在一侧填充的字段写为可用性差异。缺少本地状态时标明比较范围不足。以来源快照描述新增，保留出版时点和采集时点各自的含义。
 

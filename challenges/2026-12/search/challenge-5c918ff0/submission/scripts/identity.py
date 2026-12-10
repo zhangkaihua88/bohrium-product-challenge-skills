@@ -10,12 +10,6 @@ from itertools import combinations
 from sources import CORE_FIELDS, IDENTIFIERS, adapt_source, doi, pmcid, pmid, search_key, value_at
 
 
-# Self-carried local identifiers saved by sources.map_row as aliases. Their
-# pointer (/doc_id, /record_id, ...) is their namespace: a bare number from a
-# local collection is not the same claim as a PMID, even when the digits match.
-LOCAL_ID_KEYS = ("record_id", "doc_id", "paper_id", "work_id", "uid")
-
-
 def id_values(row, field):
     return {item["value"] for item in row["observations"].get(field, []) if item["state"] == "present"}
 
@@ -260,19 +254,12 @@ def merge(rows, priorities, allow_title_match=True):
 
 def id_tokens(value):
     if isinstance(value, dict):
-        parts = {key: value[key] for key in ("doi", "pmid", "pmcid", "id", *LOCAL_ID_KEYS)
+        parts = {key: value[key] for key in ("doi", "pmid", "pmcid", "id", "record_id", "doc_id", "paper_id", "work_id")
                  if value.get(key) is not None}
         if value.get("source") and "id" in parts:
             parts["id"] = f"{str(value['source']).upper()}:{parts['id']}"
-        tokens = set()
-        for key, item in parts.items():
-            if key in LOCAL_ID_KEYS:
-                # Keep the local namespace; never reduce an explicit doc_id to
-                # a bare number that could compete with an observed PMID.
-                tokens.update(id_tokens(f"local:{item}"), id_tokens(f"{key}:{item}"))
-            else:
-                tokens.update(id_tokens(f"{key}:{item}" if key in IDENTIFIERS else item))
-        return tokens
+        return {token for key, item in parts.items()
+                for token in id_tokens(f"{key}:{item}" if key in IDENTIFIERS else item)}
     if not isinstance(value, (str, int)):
         return set()
     raw = str(value).strip()
@@ -286,67 +273,28 @@ def id_tokens(value):
     return result
 
 
-def bare_pmid(value):
-    """A scalar identifier with no DOI or provider prefix that reads as a PMID."""
-    if not isinstance(value, (str, int)) or isinstance(value, bool):
-        return None
-    key = pmid(value)
-    return key if key == str(value).strip() else None
-
-
 class Resolver:
     def __init__(self, rows, membership):
         self.by_key = defaultdict(set)
         self.identifiers = defaultdict(lambda: defaultdict(set))
-        # Bare PMIDs are evidence-bound, not keys in by_key: they must never
-        # become peers of explicit local identifiers or typed source+id tokens.
-        self.pmid_evidence = defaultdict(set)
         for row in rows:
             if row["id"] not in membership:
                 continue
             work = membership[row["id"]]
             keys = {work, row["id"]}
-            for alias in row["aliases"]:
-                value = str(alias["value"]).strip()
-                keys.add(value)  # v1.2: previously resolved raw aliases stay resolvable
-                namespace = str(alias.get("pointer", "")).lstrip("/")
-                if namespace in LOCAL_ID_KEYS:
-                    keys.add(f"local:{value}")
-                    keys.add(f"{namespace}:{value}")
-            observed = {field: id_values(row, field) for field in IDENTIFIERS}
-            for field, values in observed.items():
-                for value in values:
+            keys.update(alias["value"] for alias in row["aliases"])
+            for field in IDENTIFIERS:
+                for value in id_values(row, field):
                     keys.add(f"{field}:{value}")
                     self.identifiers[work][field].add(value)
                     if field in {"doi", "pmcid", "europe_pmc_id"}:
                         keys.add(value)
-            # Only a saved MED record (source + id) and its observed PMID claim
-            # can justify reading an otherwise bare number as a PMID.
-            for value in observed["pmid"]:
-                if f"MED:{value}" in observed["europe_pmc_id"]:
-                    self.pmid_evidence[value].add(work)
             for key in keys:
                 self.by_key[key].add(work)
 
     def resolve(self, value):
         tokens = id_tokens(value)
-        if isinstance(value, dict):
-            tokens = {token for token in tokens if not token.startswith("local:")}
-            for field in LOCAL_ID_KEYS:
-                raw = value.get(field)
-                if not isinstance(raw, (str, int)):
-                    continue
-                if not self.by_key.get(f"{field}:{raw}"):
-                    # Check fallback for each asserted field, so a matched DOI
-                    # cannot suppress a conflicting local alias in the same ID.
-                    tokens.add(f"local:{raw}")
-                    if field == "work_id":
-                        tokens.update(id_tokens(raw))
         candidates = sorted({work for token in tokens for work in self.by_key.get(token, ())})
-        if not candidates and (key := bare_pmid(value)) is not None:
-            # Fallback only after a direct match is absent; several MED records
-            # claiming the same PMID remain an explicit ambiguity.
-            candidates = sorted(self.pmid_evidence.get(key, ()))
         state = "resolved" if len(candidates) == 1 else "ambiguous" if candidates else "unmatched"
         if state == "resolved" and isinstance(value, dict):
             known = self.identifiers[candidates[0]]

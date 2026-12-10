@@ -29,14 +29,13 @@ TYPES = {"object": lambda item: isinstance(item, dict), "array": lambda item: is
          "null": lambda item: item is None}
 
 CONTRACT_KEYS = ("output_contract", "result_contract", "contract")
-EXAMPLE_KEYS = {"example", "examples", "output_example", "output_examples"}
 FILE_KEYS = ("file", "path", "filename")
 POINTER_KEYS = ("pointer", "json_pointer")
 PLURAL_POINTER_KEYS = ("edge_pointers", "pointers")
 LOCATOR_KEYS = ("locator",)
 LINE_KEYS = ("lines", "line")
 QUOTE_KEYS = ("quote",)
-LINK_KEYS = ("rows_from", "result_pointer", "values_from")
+LINK_KEYS = ("result_pointer", "values_from")
 HEADER_KEYS = ("header", "headers")
 COUNT_KEYS = ("rows", "row_count", "count")
 
@@ -166,8 +165,7 @@ def _walk_contract_candidates(value, path="", depth=0):
                 if key in CONTRACT_KEYS:
                     yield level, f"{current_path}/{key}", child
             for key, child in reversed(list(item.items())):
-                if key.casefold() not in EXAMPLE_KEYS:
-                    stack.append((f"{current_path}/{key}", child, level + 1))
+                stack.append((f"{current_path}/{key}", child, level + 1))
         elif isinstance(item, list):
             for index in range(len(item) - 1, -1, -1):
                 stack.append((f"{current_path}/{index}", item[index], level + 1))
@@ -313,50 +311,11 @@ def _declared_count(descriptor):
 
 
 def _declared_link(descriptor):
-    links = []
     for key in LINK_KEYS:
-        if key not in descriptor:
-            continue
-        value = descriptor[key]
-        if not isinstance(value, str) or not value.strip():
-            return None, f"declared {key} {value!r} is not a non-empty JSON pointer string"
-        links.append(value.strip())
-    if len(set(links)) > 1:
-        return None, f"conflicting result row pointers {links!r}"
-    return (links[0] if links else None), None
-
-
-def _linked_pointer(pointer, descriptor):
-    """Resolve a relative row-field pointer against an explicit row locator.
-
-    An absolute pointer already identifies its target and must not be replaced
-    or supplemented by a merely valid row locator.  This prevents a bad field
-    or quote from being masked by a different, valid row value.
-    """
-    locator = descriptor.get("locator")
-    if pointer.startswith("/") or pointer == "" or not isinstance(locator, str) or not _pointer_like(locator):
-        return pointer
-    return locator.rstrip("/") + "/" + pointer.lstrip("/")
-
-
-def _is_input_descriptor(descriptor):
-    """Source observations are not generated output declarations."""
-    role = descriptor.get("role")
-    return descriptor.get("input") is True or (isinstance(role, str) and role.casefold() in {
-        "input", "source", "search", "metadata", "reference", "snapshot"})
-
-
-def _is_optional(descriptor):
-    return descriptor.get("required") is False or descriptor.get("optional") is True
-
-
-def _is_output_declaration(descriptor):
-    # Only structurally selected outputs are eligible for generation.
-    return (_relative_name(descriptor) is not None
-            and not _is_input_descriptor(descriptor)
-            and _format_of(descriptor, Path(_relative_name(descriptor))) in {"csv", "tsv"}
-            and _declared_header(descriptor) is not None
-            and any(key in descriptor for key in LINK_KEYS))
+        value = descriptor.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
 
 
 def _column_mapping(descriptor, header):
@@ -420,7 +379,7 @@ def _table_matches_result(header, data, result, pointer, descriptor):
     if not names or mapping is None:
         return None, "CSV/TSV rows are declared to mirror result values but no column mapping is given"
     try:
-        values = _at(result, _linked_pointer(pointer, descriptor))
+        values = _at(result, pointer)
     except (KeyError, IndexError, TypeError, ValueError):
         return False, f"declared result pointer {pointer!r} does not resolve in result.json"
     if not isinstance(values, list):
@@ -483,46 +442,38 @@ def _iter_descriptors(value):
                     yield {"file": key, "format": item}
 
 
-def _artifact_declaration_layers(case, result, include_result=True):
-    """Return selected output declarations, lowest priority first.
+def _artifact_declarations(case, result):
+    """Collect descriptors lowest priority first.
 
-    Input source declarations are excluded.  Result claims remain a fallback
-    for compatibility, but can never override an explicit case/contract output.
+    A generated result must not override a header, row count, or result linkage
+    that the case or its ``output_contract`` already declared, so those layers
+    are applied after (and therefore win over) the result's own claims.
     """
-    layers = []
-    if include_result and isinstance(result, dict):
+    declarations = []
+    if isinstance(result, dict):
         for key in ("artifacts", "deliverables"):
             if key in result:
-                layers.append(result[key])
+                declarations.append(result[key])
     if isinstance(case, dict):
         for key in ("artifacts", "deliverables", "required_artifacts"):
             if key in case:
-                layers.append(case[key])
+                declarations.append(case[key])
     contract, _ = get_contract(case) if isinstance(case, (dict, list)) else (None, [])
     if isinstance(contract, dict):
         for key in ("artifacts", "files", "deliverables", "required_artifacts"):
             if key in contract:
-                layers.append(contract[key])
-    return [[descriptor for descriptor in _iter_descriptors(value)
-             if isinstance(descriptor, dict) and not _is_input_descriptor(descriptor)]
-            for value in layers]
-
-
-def _artifact_declarations(case, result, include_result=True):
-    """Collect verifiable descriptors without letting result claims win."""
+                declarations.append(contract[key])
     merged = {}
     order = []
-    layers = _artifact_declaration_layers(case, result, include_result=include_result)
-    for descriptors in layers:
-        for descriptor in descriptors:
+    for value in declarations:
+        for descriptor in _iter_descriptors(value):
+            if not isinstance(descriptor, dict):
+                continue
             name = _relative_name(descriptor)
             key = name.replace("\\", "/") if isinstance(name, str) else None
             if key is None:
-                order.append((None, dict(descriptor)))
+                order.append((None, descriptor))
             elif key in merged:
-                if any(descriptor.get(alias) is not None for alias in LINK_KEYS):
-                    for alias in LINK_KEYS:
-                        merged[key].pop(alias, None)
                 merged[key].update({k: v for k, v in descriptor.items() if v is not None})
             else:
                 merged[key] = dict(descriptor)
@@ -579,10 +530,7 @@ def check_artifacts(case, result, output_dir, pending_result=False):
             errors.append(f"artifact {name!r}: resolves outside the output directory")
             continue
         if not target.exists():
-            if _is_optional(descriptor):
-                manual.append(f"artifact {name!r}: optional declared file is missing")
-            else:
-                errors.append(f"artifact {name!r}: declared file is missing")
+            errors.append(f"artifact {name!r}: declared file is missing")
             continue
         if not target.is_file():
             errors.append(f"artifact {name!r}: is not a regular file")
@@ -593,9 +541,7 @@ def check_artifacts(case, result, output_dir, pending_result=False):
         fmt = _format_of(descriptor, target)
         header = _declared_header(descriptor)
         count = _declared_count(descriptor)
-        link, link_problem = _declared_link(descriptor)
-        if link_problem:
-            manual.append(f"artifact {name!r}: {link_problem}")
+        link = _declared_link(descriptor)
         for key in HEADER_KEYS:
             if key in descriptor and header is None:
                 manual.append(f"artifact {name!r}: declared header is not a non-empty list of strings")
@@ -637,142 +583,6 @@ def check_artifacts(case, result, output_dir, pending_result=False):
         else:
             manual.append(f"artifact {name!r}: unknown declared format {fmt!r}; only existence and size checked")
     return sorted(set(errors)), sorted(set(manual))
-
-
-def materialize_linked_tables(case, result, output_dir):
-    """Create missing CSV/TSV tables explicitly linked to result JSON rows.
-
-    This is an optional post-result helper, never a finish gate.  Existing files
-    and ``result.json`` are left untouched; unsupported content is reported for
-    manual audit.  Each descriptor is isolated so one bad table cannot suppress
-    other valid tables.  Returns ``(created_relative_paths, diagnostics)``.
-    """
-    created, diagnostics = [], []
-    try:
-        root = Path(output_dir).resolve()
-    except (TypeError, OSError):
-        return [], ["linked tables: output directory is not usable"]
-    if not root.is_dir():
-        return [], [f"linked tables: output directory does not exist: {output_dir}"]
-    if not (root / "result.json").is_file():
-        return [], ["linked tables: result.json is not present; no tables created"]
-    for descriptor in _artifact_declarations(case, result, include_result=False):
-        name = _relative_name(descriptor)
-        if name is None:
-            diagnostics.append(f"artifact descriptor has no verifiable file path: {json.dumps(descriptor, ensure_ascii=False)}")
-            continue
-        problem = _safe_relative(name)
-        if problem:
-            diagnostics.append(f"artifact {name!r}: unsafe path ({problem})")
-            continue
-        if name.replace("\\", "/").casefold() == "result.json":
-            continue
-        if _is_optional(descriptor):
-            # An optional table can be supplied manually, but is never demanded.
-            target = root / name.replace("\\", "/")
-            if not target.exists():
-                diagnostics.append(f"artifact {name!r}: optional declared table left for manual delivery")
-                continue
-        try:
-            declared_path = root / name.replace("\\", "/")
-            if declared_path.is_symlink():
-                diagnostics.append(f"artifact {name!r}: existing link left untouched")
-                continue
-            target = declared_path.resolve()
-        except OSError as exc:
-            diagnostics.append(f"artifact {name!r}: path cannot be resolved ({exc})")
-            continue
-        if not target.is_relative_to(root):
-            diagnostics.append(f"artifact {name!r}: resolves outside the output directory")
-            continue
-        if target.exists() or target.is_symlink():
-            diagnostics.append(f"artifact {name!r}: existing file left untouched")
-            continue
-        if not _is_output_declaration(descriptor):
-            diagnostics.append(f"artifact {name!r}: not an explicitly linked CSV/TSV with ordered headers; left for manual audit")
-            continue
-        header = _declared_header(descriptor)
-        supplied_headers = [descriptor[key] for key in HEADER_KEYS if key in descriptor]
-        if any(not isinstance(value, list) or not value or
-               not all(isinstance(item, str) for item in value) for value in supplied_headers):
-            diagnostics.append(f"artifact {name!r}: declared headers must be non-empty lists of strings")
-            continue
-        if any(value != supplied_headers[0] for value in supplied_headers[1:]):
-            diagnostics.append(f"artifact {name!r}: conflicting ordered headers {supplied_headers!r}")
-            continue
-        if len(set(header)) != len(header):
-            diagnostics.append(f"artifact {name!r}: duplicate ordered headers {header!r}")
-            continue
-        columns = descriptor.get("columns")
-        if isinstance(columns, list) and columns and all(isinstance(item, str) for item in columns) and columns != header:
-            diagnostics.append(f"artifact {name!r}: columns {columns!r} conflict with headers {header!r}")
-            continue
-        counts = [descriptor[key] for key in COUNT_KEYS if key in descriptor]
-        if any(type(value) is not int or value < 0 for value in counts) or len(set(counts)) > 1:
-            diagnostics.append(f"artifact {name!r}: invalid or conflicting row counts {counts!r}")
-            continue
-        pointer, link_problem = _declared_link(descriptor)
-        if link_problem:
-            diagnostics.append(f"artifact {name!r}: {link_problem}")
-            continue
-        pointer = _linked_pointer(pointer, descriptor)
-        try:
-            values = _at(result, pointer)
-        except (KeyError, IndexError, TypeError, ValueError):
-            diagnostics.append(f"artifact {name!r}: declared result pointer {pointer!r} does not resolve in result.json")
-            continue
-        if not isinstance(values, list):
-            diagnostics.append(f"artifact {name!r}: declared result pointer {pointer!r} is not an array")
-            continue
-        if counts and len(values) != counts[0]:
-            diagnostics.append(f"artifact {name!r}: result has {len(values)} rows, declared {counts[0]}")
-            continue
-        names, mapping = _column_mapping(descriptor, header)
-        if names != header or mapping is None:
-            diagnostics.append(f"artifact {name!r}: ordered column mapping does not match headers")
-            continue
-        rendered, bad_row = [], None
-        for index, row in enumerate(values):
-            if isinstance(row, dict):
-                missing = [mapping[column] for column in header if mapping[column] not in row]
-                if missing:
-                    bad_row = f"result row {index} lacks mapped field(s) {missing}"
-                    break
-                rendered.append([_cell(row[mapping[column]]) for column in header])
-            elif isinstance(row, list):
-                if len(row) != len(header):
-                    bad_row = f"result row {index} has {len(row)} values for {len(header)} headers"
-                    break
-                rendered.append([_cell(item) for item in row])
-            else:
-                bad_row = f"result row {index} is neither an object nor an array"
-                break
-        if bad_row:
-            diagnostics.append(f"artifact {name!r}: {bad_row}; no file created")
-            continue
-        fmt = _format_of(descriptor, target)
-        delimiter = descriptor.get("delimiter") or descriptor.get("sep")
-        if not isinstance(delimiter, str) or len(delimiter) != 1:
-            delimiter = "\t" if fmt == "tsv" else ","
-        opened = False
-        try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("x", encoding="utf-8", newline="") as stream:
-                opened = True
-                writer = csv.writer(stream, delimiter=delimiter, lineterminator="\n")
-                writer.writerow(header)
-                writer.writerows(rendered)
-        except (OSError, UnicodeError, csv.Error) as exc:
-            if opened:
-                try:
-                    target.unlink()
-                except OSError:
-                    pass
-            diagnostics.append(f"artifact {name!r}: table could not be written ({exc})")
-            continue
-        created.append(target.relative_to(root).as_posix())
-        diagnostics.append(f"artifact {name!r}: created from {pointer!r} ({len(rendered)} data rows)")
-    return created, diagnostics
 
 
 # ---------------------------------------------------------------------------
@@ -836,20 +646,24 @@ def _quote(anchor):
 
 
 def _json_pointers(anchor):
-    absolute = anchor.get("json_pointer")
-    if _pointer_like(absolute):
-        return [absolute]
-    pointer = anchor.get("pointer")
+    pointers = []
+    pointer = next((anchor[key] for key in POINTER_KEYS if isinstance(anchor.get(key), str)), None)
     locator = next((anchor[key] for key in LOCATOR_KEYS if isinstance(anchor.get(key), str)), None)
-    if _pointer_like(locator):
-        if pointer is None or pointer == "":
-            return [locator]
-        if isinstance(pointer, str) and pointer:
-            if locator and (pointer == locator or pointer.startswith(locator + "/")):
-                return [pointer]
-            joined = locator + "/" + pointer.lstrip("/")
-            return list(dict.fromkeys([joined, pointer])) if _pointer_like(pointer) else [joined]
-    return [pointer] if _pointer_like(pointer) else []
+    locator_pointer = locator if _pointer_like(locator) else None
+    if _pointer_like(pointer):
+        pointers.append(pointer)
+    if locator_pointer is not None:
+        pointers.append(locator_pointer)
+    if locator_pointer is not None and isinstance(pointer, str) and pointer.strip():
+        field = pointer.strip()
+        if not field.startswith("/"):
+            field = "/" + field
+        pointers.append(locator_pointer.rstrip("/") + field)
+    ordered = []
+    for item in pointers:
+        if item not in ordered:
+            ordered.append(item)
+    return ordered
 
 
 def _plural_pointers(anchor):
