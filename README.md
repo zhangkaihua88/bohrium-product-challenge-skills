@@ -7,6 +7,7 @@
 | 赛期 | 赛道 | 题目 | 作品 |
 | --- | --- | --- | --- |
 | 2026 年 12 月 | 文献检索 | 文献筛选与智能排序 | [v1.8.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-2dd1f64c-v1.8.0/challenges/2026-12/search/challenge-2dd1f64c/submission) |
+| 2026 年 12 月 | 文献检索 | 多数据库联合检索 | [v1.1.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-5c918ff0-v1.1.0/challenges/2026-12/search/challenge-5c918ff0/submission) |
 
 ## 目录约定
 
