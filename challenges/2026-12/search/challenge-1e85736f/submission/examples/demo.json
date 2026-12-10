@@ -1,0 +1,101 @@
+{
+  "case_id": "fictional-demo",
+  "mapping_version": 1,
+  "subscription": {
+    "id": "demo-subscription",
+    "topic": "Fictional reproducible measurement papers",
+    "timezone": "UTC",
+    "sources": [
+      "index-a",
+      "index-b"
+    ],
+    "schedule": {
+      "cadence": "daily",
+      "trigger": "manual retained snapshot"
+    }
+  },
+  "baseline": {
+    "as_of": "2026-01-01T00:00:00Z",
+    "complete_sources": [
+      "index-a",
+      "index-b"
+    ],
+    "locator": "demo.json#/baseline",
+    "snapshots": [
+      {
+        "source": "index-a",
+        "records": []
+      },
+      {
+        "source": "index-b",
+        "records": []
+      }
+    ]
+  },
+  "windows": [
+    {
+      "id": "w1",
+      "start": "2026-01-01T00:00:00Z",
+      "end": "2026-01-02T00:00:00Z",
+      "snapshots": [
+        {
+          "source": "index-a",
+          "status": "ok",
+          "query": "reproducible measurement",
+          "records": [
+            {
+              "doi": "10.0000/demo.alpha",
+              "title": "Fictional repeatable measurement protocol",
+              "authors": [
+                "A. Example"
+              ],
+              "venue": "Example Journal",
+              "kind": "journal",
+              "publication_date": "2026-01-01",
+              "imported_at": "2026-01-01T08:00:00Z",
+              "selection_reason": "Illustrative topic match"
+            },
+            {
+              "doi": "10.0000/demo.beta",
+              "title": "Fictional archival sensor calibration",
+              "authors": [
+                "B. Example"
+              ],
+              "publication_date": "2021",
+              "imported_at": "2026-01-01T10:00:00Z"
+            }
+          ]
+        },
+        {
+          "source": "index-b",
+          "status": "ok",
+          "query": "reproducible measurement",
+          "records": [
+            {
+              "doi": "https://doi.org/10.0000/DEMO.ALPHA",
+              "title": "Fictional repeatable measurement protocol",
+              "imported_at": "2026-01-01T09:00:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "start": "2026-01-02T00:00:00Z",
+      "end": "2026-01-03T00:00:00Z",
+      "snapshots": [
+        {
+          "source": "index-a",
+          "status": "empty",
+          "records": []
+        },
+        {
+          "source": "index-b",
+          "status": "empty",
+          "records": []
+        }
+      ]
+    }
+  ]
+}
