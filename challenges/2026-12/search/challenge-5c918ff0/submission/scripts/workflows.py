@@ -44,8 +44,7 @@ def request_scope(request):
                 scope.setdefault("parameter_disagreements", []).append({"key": key, "value": value})
             else:
                 scope[key] = value
-    scope = {key: value for key, value in scope.items() if key.casefold() not in PAGINATION_KEYS}
-    return scope
+    return {key: value for key, value in scope.items() if key.casefold() not in PAGINATION_KEYS}
 
 
 def page_groups(batches):
@@ -58,7 +57,12 @@ def page_groups(batches):
             parameters = {key: value for key, value in request.items() if key != "endpoint"}
         else:
             endpoint, parameters = None, request
-        key = json.dumps(parameters, sort_keys=True, ensure_ascii=False) if parameters else f"batch:{batch['id']}"
+        if parameters:
+            key = json.dumps(parameters, sort_keys=True, ensure_ascii=False)
+        elif isinstance(endpoint, str) and endpoint:
+            key = json.dumps({"endpoint": endpoint}, ensure_ascii=False)
+        else:
+            key = f"batch:{batch['id']}"
         by_parameters[key].append((batch, endpoint))
     for key, pages in by_parameters.items():
         endpoints = {endpoint for _, endpoint in pages if isinstance(endpoint, str)}
@@ -70,6 +74,56 @@ def page_groups(batches):
                 by_endpoint[endpoint if isinstance(endpoint, str) else None].append(batch)
             for endpoint, grouped in by_endpoint.items():
                 yield json.dumps([key, endpoint], ensure_ascii=False), grouped
+
+
+def batch_scope(keys, batches):
+    if not isinstance(keys, list) or not keys:
+        raise ValueError("Specify a nonempty list of batch ids for the evidence scope")
+    if len(set(keys)) != len(keys):
+        raise ValueError("Repeated batch ids in the same scope")
+    return [batches[key] for key in keys]
+
+
+def observed_terms(row, fields, terms):
+    hits, missing = [], []
+    for field in fields:
+        text = value_at(row, field)
+        if text is None:
+            missing.append(field)
+            continue
+        if isinstance(text, list):
+            text = " ".join(text)
+        key = f" {search_key(text)} "
+        for term in terms:
+            target = search_key(term)
+            if target and (f" {target} " in key or (any("\u3400" <= ch <= "\u9fff" for ch in target) and target in key)):
+                field_observation = next(item for item in row["observations"][field] if item["state"] == "present")
+                hits.append({"term": term, "field": field, "pointer": field_observation["pointer"]})
+    return hits, missing
+
+
+def local_test(row, spec):
+    if spec.get("types"):
+        return local_test_edition([row], spec)
+    fields = spec.get("fields", ["title", "abstract"])
+    groups, exclude = spec.get("all", []), spec.get("exclude", [])
+    states, evidence = [], []
+    for group in groups:
+        hits, missing = observed_terms(row, fields, group)
+        if hits:
+            evidence.extend(hits)
+        states.append(("match" if hits else "unknown" if missing else "no_match", {"any_of": group, "missing": missing}))
+    if exclude:
+        hits, missing = observed_terms(row, fields, exclude)
+        evidence.extend(hits)
+        states.append(("no_match" if hits else "unknown" if missing else "match", {"exclude": exclude, "missing": missing}))
+    year = value_at(row, "year")
+    for key, test in (("from_year", lambda bound: year >= bound), ("to_year", lambda bound: year <= bound)):
+        if key in spec:
+            states.append(("unknown" if year is None else "match" if test(spec[key]) else "no_match",
+                           {"filter": key, "bound": spec[key], "year": year}))
+    state = next((value for value in ("no_match", "unknown") if any(item[0] == value for item in states)), "match")
+    return {"state": state, "matched_terms": evidence, "conditions": [reason | {"state": key} for key, reason in states]}
 
 
 def term_matches(text, term):
@@ -96,7 +150,7 @@ def observation_anchor(row, field, item, term=None):
 
 
 def edition_terms(rows, fields, terms):
-    """Collect matching field observations across all rows of one edition."""
+    """Collect exact matching observation anchors across one edition's selected rows."""
     hits, missing = [], []
     for field in fields:
         present = present_observations(rows, field)
@@ -106,14 +160,7 @@ def edition_terms(rows, fields, terms):
         for row, item in present:
             for term in terms:
                 if term_matches(item.get("value"), term):
-                    anchor = observation_anchor(row, field, item, term)
-                    anchor["alternatives"] = [
-                        {"occurrence": other_row["id"], "file": other_row["file"],
-                         "locator": other_row["locator"], "pointer": other_item["pointer"],
-                         "quote": other_item.get("raw"), "value": other_item.get("value")}
-                        for other_row, other_item in present
-                        if not (other_row is row and other_item is item)]
-                    hits.append(anchor)
+                    hits.append(observation_anchor(row, field, item, term))
     return hits, missing
 
 
@@ -137,7 +184,7 @@ def edition_years(rows):
 
 
 def local_test_edition(rows, spec):
-    """Evaluate one resolved edition using only its selected in-scope rows."""
+    """Evaluate one resolved edition using only its selected in-scope occurrences."""
     fields = spec.get("fields", ["title", "abstract"])
     groups, exclude, types = spec.get("all", []), spec.get("exclude", []), spec.get("types", [])
     states, evidence, date_evidence, type_evidence, hard = [], [], [], [], []
@@ -181,30 +228,37 @@ def captured_source_stats(scope, rows_by_batch, membership):
     for batch in scope:
         by_source[batch.get("source") or batch.get("source_label") or batch["id"]].append(batch)
     stats = []
-    for source, items in by_source.items():
+    for source, items in sorted(by_source.items()):
         group_stats, source_occurrences, source_editions = [], set(), set()
+        known_any = False
         for key, pages in page_groups(items):
             occurrences, editions, totals, page_states = set(), set(), set(), {}
+            repeated = set()
             for batch in pages:
                 page_states[batch["id"]] = batch["state"]
+                page_editions = set()
                 for row in rows_by_batch.get(batch["id"], []):
                     occurrences.add(row["id"])
                     source_occurrences.add(row["id"])
                     work = membership.get(row["id"])
                     if work:
-                        editions.add(work)
-                        source_editions.add(work)
+                        page_editions.add(work)
+                repeated.update(editions & page_editions)
+                editions.update(page_editions)
+                source_editions.update(page_editions)
                 pagination = batch.get("pagination") if isinstance(batch.get("pagination"), dict) else {}
                 total = pagination.get("reported_total")
-                if type(total) is int and total >= 0:
+                if type(total) is int and total >= 0 and batch["state"] in USABLE:
                     totals.add(total)
             known_rows = bool(occurrences) or any(batch["state"] == "observed_empty" for batch in pages)
+            known_any = known_any or known_rows
             group_stats.append({
                 "request": request_scope(pages[0].get("request")), "request_key": key,
                 "retained_rows": len(occurrences) if known_rows else None,
-                "reported_total": next(iter(totals)) if len(totals) == 1 else None,
-                "observed_totals": sorted(totals),
-                "edition_ids": sorted(editions), "states": page_states, "page_count": len(pages),
+                "reported_total": next(iter(totals)) if known_rows and len(totals) == 1 else None,
+                "observed_totals": sorted(totals) if known_rows else [],
+                "edition_ids": sorted(editions), "repeated_editions": sorted(repeated),
+                "states": page_states, "page_count": len(pages),
                 "batch_receipts": [{field: batch.get(field) for field in
                                     ("id", "source_label", "source", "file", "request", "request_evidence",
                                      "pagination", "state", "retained_rows")}
@@ -215,9 +269,12 @@ def captured_source_stats(scope, rows_by_batch, membership):
         state = next(iter(states)) if len(states) == 1 else status
         stats.append({
             "source": items[0].get("source_label") or source, "provider": source, "status": status, "state": state,
-            "retained_rows": len(source_occurrences) if any(group["retained_rows"] is not None for group in group_stats) else None,
+            "retained_rows": len(source_occurrences) if known_any else None,
             "reported_total": group_stats[0]["reported_total"] if len(group_stats) == 1 else None,
-            "unique_editions": len(source_editions), "edition_ids": sorted(source_editions),
+            "observed_totals": sorted({total for group in group_stats for total in group["observed_totals"]}),
+            "unique_editions": len(source_editions) if known_any else None,
+            "edition_ids": sorted(source_editions),
+            "repeated_editions": sorted({work for group in group_stats for work in group["repeated_editions"]}),
             "states": {batch["id"]: batch["state"] for batch in items},
             "request_groups": group_stats,
             "batch_receipts": [{field: batch.get(field) for field in
@@ -225,67 +282,6 @@ def captured_source_stats(scope, rows_by_batch, membership):
                                  "pagination", "state", "retained_rows", "reason")}
                                for batch in items]})
     return stats
-
-
-def batch_scope(keys, batches):
-    if not isinstance(keys, list) or not keys:
-        raise ValueError("Specify a nonempty list of batch ids for the evidence scope")
-    if len(set(keys)) != len(keys):
-        raise ValueError("Repeated batch ids in the same scope")
-    return [batches[key] for key in keys]
-
-
-def observed_terms(row, fields, terms):
-    hits, missing = [], []
-    for field in fields:
-        text = value_at(row, field)
-        if text is None:
-            missing.append(field)
-            continue
-        if isinstance(text, list):
-            text = " ".join(text)
-        key = f" {search_key(text)} "
-        for term in terms:
-            target = search_key(term)
-            if target and (f" {target} " in key or (any("\u3400" <= ch <= "\u9fff" for ch in target) and target in key)):
-                field_observation = next(item for item in row["observations"][field] if item["state"] == "present")
-                hits.append({"term": term, "field": field, "pointer": field_observation["pointer"]})
-    return hits, missing
-
-
-def local_test(row, spec):
-    fields = spec.get("fields", ["title", "abstract"])
-    groups, exclude = spec.get("all", []), spec.get("exclude", [])
-    states, evidence = [], []
-    for group in groups:
-        hits, missing = observed_terms(row, fields, group)
-        if hits:
-            evidence.extend(hits)
-        states.append(("match" if hits else "unknown" if missing else "no_match", {"any_of": group, "missing": missing}))
-    if exclude:
-        hits, missing = observed_terms(row, fields, exclude)
-        evidence.extend(hits)
-        states.append(("no_match" if hits else "unknown" if missing else "match", {"exclude": exclude, "missing": missing}))
-    if spec.get("types"):
-        eligible = {search_key(label) for label in spec["types"]}
-        observations = [item for item in row["observations"].get("type", []) if item["state"] == "present"]
-        values, type_hits = [], []
-        for item in observations:
-            item_values = item["value"] if isinstance(item["value"], list) else [item["value"]]
-            values.extend(item_values)
-            if any(search_key(value) in eligible for value in item_values):
-                type_hits.append(observation_anchor(row, "type", item))
-        evidence.extend(type_hits)
-        states.append(("match" if type_hits else "unknown" if not values else "no_match",
-                       {"types": spec["types"], "observed_types": sorted({search_key(value) for value in values}),
-                        "missing": [] if values else ["type"]}))
-    year = value_at(row, "year")
-    for key, test in (("from_year", lambda bound: year >= bound), ("to_year", lambda bound: year <= bound)):
-        if key in spec:
-            states.append(("unknown" if year is None else "match" if test(spec[key]) else "no_match",
-                           {"filter": key, "bound": spec[key], "year": year}))
-    state = next((value for value in ("no_match", "unknown") if any(item[0] == value for item in states)), "match")
-    return {"state": state, "matched_terms": evidence, "conditions": [reason | {"state": key} for key, reason in states]}
 
 
 def queries(specs, batches, rows, membership):
@@ -303,7 +299,6 @@ def queries(specs, batches, rows, membership):
                 raise ValueError("The supported query modes are captured and local")
             if mode == "captured" and any(batch["role"] != "search" for batch in scope):
                 raise ValueError("Captured searches require response batches with role=search")
-            match_unit = "occurrence"
             if mode == "local":
                 fields = spec.get("fields", ["title", "abstract"])
                 groups, exclude = spec.get("all", []), spec.get("exclude", [])
@@ -330,7 +325,7 @@ def queries(specs, batches, rows, membership):
                     result["match_unit"] = match_unit
             scope_ids = [batch["id"] for batch in scope if batch["state"] in USABLE]
             hits = defaultdict(list)
-            if mode == "local" and match_unit == "edition":
+            if mode == "local" and spec.get("match_unit") == "edition":
                 selected_by_work = defaultdict(list)
                 for batch_id in scope_ids:
                     for row in rows_by_batch[batch_id]:
@@ -364,17 +359,17 @@ def queries(specs, batches, rows, membership):
             result["works_in_response_order"] = list(hits)
             result["scope_states"] = {batch["id"]: batch["state"] for batch in scope}
             result["bounded_batches"] = [batch["id"] for batch in scope
-                                         if batch.get("pagination", {}).get("more_reported_than_selected")]
+                                         if (batch.get("pagination") or {}).get("more_reported_than_selected")]
             result["request_receipts"] = [{key: batch.get(key) for key in
                                            ("id", "source_label", "file", "request", "request_evidence", "pagination")}
                                           for batch in scope]
             if mode == "captured":
                 captured_rows = [row for batch_id in scope_ids for row in rows_by_batch[batch_id]]
                 captured_editions = {membership[row["id"]] for row in captured_rows if row["id"] in membership}
+                known_rows = bool(captured_rows) or any(batch["state"] == "observed_empty" for batch in scope)
                 result["source_stats"] = captured_source_stats(scope, rows_by_batch, membership)
-                result["raw_occurrences"] = len(captured_rows) if captured_rows or any(
-                    batch["state"] == "observed_empty" for batch in scope) else None
-                result["unique_editions"] = len(captured_editions)
+                result["raw_occurrences"] = len(captured_rows) if known_rows else None
+                result["unique_editions"] = len(captured_editions) if known_rows else None
                 result["unique_edition_ids"] = sorted(captured_editions)
                 result["coverage_scope"] = "supplied_batches_only"
             incomplete = [batch["id"] for batch in scope if batch["state"] not in {"captured", "observed_empty"}]
@@ -397,15 +392,12 @@ def queries(specs, batches, rows, membership):
         before = {hit["work"] for hit in prior["hits"]}
         after = {hit["work"] for hit in item["hits"]}
         same_scope = set(item["batches"]) == set(prior["batches"]) and item["mode"] == prior["mode"]
-        old_order, new_order = prior["works_in_response_order"], item["works_in_response_order"]
-        item["iteration"] = {"previous": spec["compare_to"], "added_hits": [work for work in new_order if work not in before],
-                             "no_longer_hits": [work for work in old_order if work not in after],
-                             "retained_hits": [work for work in new_order if work in before],
-                             "observed_union": list(dict.fromkeys([*old_order, *new_order])), "same_batches_and_mode": same_scope,
+        item["iteration"] = {"previous": spec["compare_to"], "added_hits": sorted(after - before),
+                             "no_longer_hits": sorted(before - after), "retained_hits": sorted(before & after),
+                             "same_batches_and_mode": same_scope,
                              "predicate_changed": item.get("predicate") != prior.get("predicate")
                              if item["mode"] == prior["mode"] == "local" else None,
-                             "scope": "observed_hits_only", "interpretation": "observed_unions_not_absence_or_novelty",
-                             "states": [prior["state"], item["state"]]}
+                             "scope": "observed_hits_only", "states": [prior["state"], item["state"]]}
     return results
 
 
@@ -421,6 +413,9 @@ def read_graph(root, specs, resolver):
         key = spec["id"]
         try:
             rows, source, issues = read_rows(root, spec)
+            if source.get("response_unavailable"):
+                graphs[key] = source | {"state": "unavailable", "rows": None, "issues": issues}
+                continue
             graphs[key] = source | {"state": "partial" if issues else "read", "rows": len(rows), "issues": issues}
             for index, (locator, row, _) in enumerate(rows, 1):
                 left_path, right_path = spec.get("from", "/from"), spec.get("to", "/to")
@@ -492,7 +487,6 @@ def expand(specs, edges, graphs, resolver, query_results):
                 raise ValueError("Reference expansion needs a nonempty array of saved seed identifiers")
             seeds = [resolver.resolve(value) for value in spec["seeds"]]
             selected_edges = [edge for edge in edges if edge["graph"] in graph_status and edge["is_citation"]]
-            non_citation = [edge for edge in edges if edge["graph"] in graph_status and not edge["is_citation"]]
             sides = ("backward", "forward") if direction == "both" else (direction,)
             by_direction, unresolved, shortest = {}, [], {}
             for side in sides:
@@ -507,36 +501,37 @@ def expand(specs, edges, graphs, resolver, query_results):
             state = "blocked" if not any(seed["work"] for seed in seeds) or all(s == "unavailable" for s in graph_status.values()) else "evaluated"
             if state != "blocked" and (unresolved or any(not seed["work"] for seed in seeds) or any(s != "read" for s in graph_status.values())):
                 state = "partial"
-            paths_by_seed, unresolved_by_seed = {}, {}
-            for index, seed in enumerate(seeds):
-                seed_key = seed["work"] or f"unresolved:{index}"
-                while seed_key in paths_by_seed:
-                    seed_key += "#"
-                per_direction, per_unresolved, per_shortest = {}, [], {}
-                for side in sides:
-                    found, gaps = walk_direction([seed], selected_edges, side, depth) if seed["work"] else ([], [])
-                    per_direction[side] = found
-                    per_unresolved.extend(gaps)
-                    for item in found:
-                        work = item["work"]
-                        if work not in per_shortest or item["hops"] < per_shortest[work]["hops"]:
-                            per_shortest[work] = item
-                seed_reached = [per_shortest[work] for work in sorted(per_shortest)]
-                seed_state = ("blocked" if not seed["work"]
-                              or all(value == "unavailable" for value in graph_status.values()) else "evaluated")
-                if seed_state != "blocked" and (per_unresolved
-                                                or any(value != "read" for value in graph_status.values())):
-                    seed_state = "partial"
-                paths_by_seed[seed_key] = {"seed": seed, "state": seed_state,
-                                           "paths_by_direction": per_direction,
-                                           "reached": seed_reached, "unresolved": per_unresolved}
-                unresolved_by_seed[seed_key] = per_unresolved
             result.update(state=state, seeds=seeds, direction=direction, max_depth=depth, graph_states=graph_status,
-                          reached=reached, paths_by_direction=by_direction, paths_by_seed=paths_by_seed,
+                          reached=reached, paths_by_direction=by_direction,
                           unresolved_edges=list(dict.fromkeys(item["edge"] for item in unresolved)),
-                          unresolved_edge_evidence=unresolved, unresolved_by_seed=unresolved_by_seed,
-                          edge_scope="citation_edges_only",
-                          non_citation_edges=sorted({edge["id"] for edge in non_citation}))
+                          unresolved_edge_evidence=unresolved)
+            if len(seeds) > 1:
+                paths_by_seed, unresolved_by_seed = {}, {}
+                for index, seed in enumerate(seeds):
+                    seed_key = seed["work"] or f"unresolved:{index}"
+                    while seed_key in paths_by_seed:
+                        seed_key += "#"
+                    per_direction, per_unresolved, per_shortest = {}, [], {}
+                    for side in sides:
+                        found, gaps = walk_direction([seed], selected_edges, side, depth) if seed["work"] else ([], [])
+                        per_direction[side] = found
+                        per_unresolved.extend(gaps)
+                        for item in found:
+                            work = item["work"]
+                            if work not in per_shortest or item["hops"] < per_shortest[work]["hops"]:
+                                per_shortest[work] = item
+                    seed_state = ("blocked" if not seed["work"]
+                                  or all(value == "unavailable" for value in graph_status.values()) else "evaluated")
+                    if seed_state != "blocked" and (per_unresolved
+                                                    or any(value != "read" for value in graph_status.values())):
+                        seed_state = "partial"
+                    paths_by_seed[seed_key] = {"seed": seed, "state": seed_state,
+                                               "paths_by_direction": per_direction,
+                                               "reached": [per_shortest[work] for work in sorted(per_shortest)],
+                                               "unresolved": per_unresolved}
+                    unresolved_by_seed[seed_key] = per_unresolved
+                result["paths_by_seed"] = paths_by_seed
+                result["unresolved_by_seed"] = unresolved_by_seed
             if key := spec.get("compare_to_query"):
                 query = query_results[key]
                 before = {hit["work"] for hit in query["hits"]}
@@ -582,9 +577,10 @@ def collect(root, spec, batches, rows, membership, resolver):
     gaps = [batch["id"] for batch in scope if batch["state"] not in {"captured", "observed_empty"}]
     for row in rows:
         if row["batch"] in ids:
-            ordered.append({"work": membership.get(row["id"]), "occurrence": row["id"],
-                            "file": row["file"], "locator": row["locator"], "pointer": ""})
-            if work := membership.get(row["id"]):
+            work = membership.get(row["id"])
+            ordered.append({"work": work, "occurrence": row["id"], "file": row["file"],
+                            "locator": row["locator"], "pointer": ""})
+            if work:
                 selected[work].append(row)
             else:
                 unresolved.append({"occurrence": row["id"], "issues": row["issues"]})
@@ -592,9 +588,12 @@ def collect(root, spec, batches, rows, membership, resolver):
     if "file" in spec:
         try:
             entries, source, issues = read_rows(root, spec)
-            read_file = True
             provenance.append(source)
             unresolved.extend(issues)
+            read_file = not source.get("response_unavailable")
+            if not read_file:
+                unresolved.append({"file": source["file"], "reason": "Membership capture unavailable",
+                                   "observed_response": source.get("observed_response", {})})
             for locator, entry, _ in entries:
                 raw = get(entry, spec["field"]) if "field" in spec else entry
                 match = resolver.resolve(raw)
@@ -611,8 +610,8 @@ def collect(root, spec, batches, rows, membership, resolver):
         raise ValueError("Collection membership needs batches or a supplied membership file")
     state = "unavailable" if not read_file and not ids else "partial" if unresolved or gaps else "observed"
     return selected, {"batches": {batch["id"]: batch["state"] for batch in scope}, "membership_evidence": provenance,
-                      "unresolved": unresolved, "observed_entries": ordered, "unavailable_or_partial_batches": gaps,
-                      "observed_members": sorted(selected), "state": state}
+                      "unresolved": unresolved, "unavailable_or_partial_batches": gaps,
+                      "observed_members": sorted(selected), "observed_entries": ordered, "state": state}
 
 
 def compare_imports(root, specs, batches, rows, membership, resolver, priorities):
@@ -628,15 +627,9 @@ def compare_imports(root, specs, batches, rows, membership, resolver, priorities
                 results.append(result)
                 continue
             common = sorted(previous.keys() & current.keys())
-            raw_before = {(type(item["input"]), item["input"]) for item in prior_state["observed_entries"]
-                          if not item["work"] and type(item.get("input")) in (str, int)}
-            raw_in_both = list(dict.fromkeys(item["input"] for item in current_state["observed_entries"]
-                                             if not item["work"] and type(item.get("input")) in (str, int)
-                                             and (type(item["input"]), item["input"]) in raw_before))
             changes = []
-            for work in common:
-                if not previous[work] or not current[work]:
-                    continue
+            comparable = [work for work in common if previous[work] and current[work]]
+            for work in comparable:
                 before, after = merge_fields(previous[work], priorities), merge_fields(current[work], priorities)
                 for field in sorted(before.keys() | after.keys()):
                     left = before.get(field, {"state": "missing"})
@@ -649,7 +642,7 @@ def compare_imports(root, specs, batches, rows, membership, resolver, priorities
             result.update(previous=prior_state, current=current_state, present_in_both=common,
                           only_observed_in_current=sorted(current.keys() - previous.keys()),
                           only_observed_in_previous=sorted(previous.keys() - current.keys()), observed_field_differences=changes,
-                          unresolved_raw_ids_observed_in_both=raw_in_both,
+                          works_with_metadata_on_both_sides=comparable,
                           state="evaluated" if prior_state["state"] == current_state["state"] == "observed" else "partial")
         except (OSError, KeyError, IndexError, TypeError, ValueError) as exc:
             result.update(state="blocked", error=str(exc))

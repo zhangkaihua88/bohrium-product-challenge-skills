@@ -1,4 +1,4 @@
-# 运行接口 v1.3.0
+# 运行接口 v1.4.0
 
 从 Skill 目录运行 `python3 scripts/federate.py --help`。`--input` 指向真实材料根目录，读入 UTF-8（可带 BOM），脚本使用 Python 3.10+ 标准库，仅处理本地材料。
 
@@ -6,7 +6,7 @@
 
 ### prepare
 
-`prepare --input ROOT --work WORKDIR [--case CASE] [--plan PLAN] [--brief]` 生成计划、全量台账、摘要及判断模板。可读契约下还会写 `result.preview.json`，包含机械投影和缺项。`--plan` 可以重放已补充步骤或字段的计划。`--brief` 打印精简结果，额外条目以 `additional_in_summary_json` 标出。`summary.json` 给出逐阶段计数、按实际返回顺序排列的条目 ID 和 DOI、逐种子路径、快照成员、关系原值及字段证据。`ledger.json` 保留逐条原始响应观察。
+`prepare --input ROOT --work WORKDIR [--case CASE] [--plan PLAN] [--brief]` 生成计划、全量台账、摘要及判断模板。可读契约下还会写 `result.preview.json`，包含机械投影和缺项。`--plan` 可以重放已补充步骤或字段的计划，重建同一份证据摘要。`--brief` 打印有限的条目和边，并标明摘要中仍可查看的部分。全量查看 `summary.json` 和 `ledger.json`。
 
 ### discover
 
@@ -31,17 +31,15 @@
 - 有 `--judgments` 时把判断并入计划并重放台账，写 `WORKDIR/ledger.final.json` 与 `WORKDIR/plan.final.json`；结果始终与最终台账一致。
 - 把台账投影到 `output_contract`。字段按精确名、规范名和别名匹配（如 `records`/`papers`/`candidates`、`source_records`/`provenance`、`venue`/`journal`、`year`/`publication_year`）；递归处理对象、数组、`required`、`type`、`enum`、`const`、`items`、`additionalProperties`。
 - 每个记录包含可回查的 `source_records`（occurrence、batch、source、file、locator）和 `field_sources`（逐字段状态、选值、原指针）。
-- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。重跑有误时原 `result.json` 仍可读取，`assemble-report.json` 记录此次失败与缺项。
+- 无证据的必需事实标为缺项。校验失败时写 `result.draft.json`，已有的 `result.json` 保留在原路径。`assemble-report.json` 记录缺项、错误和待人工核查的约束。
 - 输出检查包含结构、可解析原始证据和明确声明的文件。通过后写 `result.json`。`--native FILE` 可校验手工生成的原生 JSON。`--override FILE` 替换指定原生字段后重新检查。额外表格或报告由执行者按题面提供。
 - 没有可读 `output_contract` 时写完整规范台账视图，保留全部证据，供执行者按原文契约再投影。
 
-### finish
+### check
 
-`finish --input ROOT --work WORKDIR --out OUTDIR [--case CASE] [--native RESULT]` 接受已按原题编写的 JSON。`RESULT` 默认是 `WORKDIR/result.native.json`。将输入、工作和交付物分别放在各自目录。命令使用工作目录的 `plan.json` 或重新发现来源，再重放以核对字段与出版条目的归属。
+先按案例写好原生 `OUTDIR/result.json`，再运行 `check --case CASE --result OUTDIR/result.json --evidence-root ROOT`。检查诊断可以指导修订，原生 JSON 及已交付的人工文件可继续使用。添加 `--materialize-tables` 时，明确给出文件名、表头和原生 JSON 行指针的缺失 CSV 或 TSV 可从当前结果生成。关联键为 `rows_from`、`result_pointer` 或 `values_from`。例如 `{"path":"catalog.csv","header":["doi","year"],"rows_from":"/records"}`。题面文字指定的其他文件由执行者完成。
 
-- 在契约里明确给出文件相对路径、表头及 JSON 行指针时，从检查的同一个原生结果生成缺失的 CSV 或 TSV。例如 `{"file":"catalog.csv","header":["doi","title"],"rows_from":"/records"}`。有效链接字段也包括 `result_pointer` 和 `values_from`。只通过题面文字指定的表格，由执行者按该要求编写。
-- 预检原生结构、证据链接和声明的文件。复跑时可更新上次由脚本生成且指纹仍一致的表格，其他辅助文件按其实际内容核验。通过后写辅助文件，再写 `result.json`。失败草稿在工作目录，`finish-report.json` 记录校验范围、文件指纹和待复核约束。
-- 有 `field_sources` 或 `field_provenance` 时，检查可识别的 DOI、PMID、PMCID、题名、期刊和发表年是否由同一出版条目的字段支撑。可解析的 `source_records` 也核对版次。研究结论及一般关系证据按任务原文复核。
+`summary.json` 保留全部条目、阶段与出处。终端摘要优先保留主题条目的标识与题录，`additional_in_summary_json` 列出需要回读的部分。在精简证据中 `pointer` 是从原 JSON 根开始的指针，完整锚点也可使用 `locator` 与相对字段位置，或给出明确的 `json_pointer`。
 
 ## 响应选择与来源
 
@@ -60,7 +58,7 @@
 | 类型、摘要、页码 | `type`、去标签的 `abstract`、`page` | `pubTypeList`、`abstractText`、`pageInfo` | `citation_article_type`、`citation_abstract`、`citation_firstpage` 和 `citation_lastpage` |
 | 状态与辅助信息 | `relation`、`update-to`、`is-referenced-by-count`、`indexed` | `isOpenAccess`、`fullTextUrlList`、`citedByCount`、`firstIndexDate` | 实际提供的出版状态与地址 |
 
-`occurrences` 按批次和序号定位。字段观察保留指针、原始值和归一值，状态包括 `present`、`empty`、`unknown` 和 `invalid`；无该字段时为 `missing`。年份忽略入库与索引时间；跨源引文数和索引日保留源内口径。默认题名、期刊和出版信息优先用出版商，其次 Crossref 和 Europe PMC；DOI 优先 Crossref，PMID 优先 Europe PMC；摘要优先出版商和 Europe PMC。用 `field_priority` 按字段或 `"*"` 覆盖，库名按优先顺序列出。来源优先级相同时，实际检索记录先于补证，差异保留在观察值和选值证据中。
+`occurrences` 按批次和序号定位。字段观察保留指针、原始值和归一值，状态包括 `present`、`empty`、`unknown` 和 `invalid`；无该字段时为 `missing`。年份忽略入库与索引时间；跨源引文数和索引日保留源内口径。默认题名、期刊和出版信息优先用出版商，其次 Crossref 和 Europe PMC；DOI 优先 Crossref，PMID 优先 Europe PMC；摘要优先出版商和 Europe PMC。用 `field_priority` 按字段或 `"*"` 覆盖，库名按优先顺序列出。差异保留在观察值和选值证据中。
 
 去重先用规范化 DOI，再联合检查相连的 PMID、PMCID 和 Europe PMC 库内标识；每次检查整个候选簇的标识符及明确版本类型。无矛盾的跨源条目可以用唯一的规范化长标题、首作者姓及年份组合归并，可通过 `allow_title_match: false` 只采用标识符。标题近似并且首作者姓相同、年份接近的条目进入待审；标识符争议亦保留证据。DOI 统一前缀、大小写与百分号编码，保留合法尾缀。多个出版版本通过原关系或人工证据关联。
 
@@ -68,14 +66,14 @@
 
 `queries` 的元素有 `id`、`mode` 和非空 `batches`。使用以下两种方式记录实际执行。
 
-- `captured` 重放 `role: "search"` 的实存批次。`source_stats` 保留本阶段各库的记录行数、出版条目 ID、报告总量和可用状态。同库同检索参数的分页响应共用一个总量，报告值相冲突时保留观察值并置标量总量为 `null`。每批原请求、分页提示和来源位置留在台账。不同查询的总量各自保留。 [Crossref REST](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) · [Europe PMC REST](https://dev.europepmc.org/RestfulWebService)
-- `local` 重放给定批次上的本地谓词。默认字段 `title`、`abstract`，也支持 `venue`、`type`。`all: [["词 A", "同义词 A"], ["词 B"]]` 表示组间 AND、组内 OR；`exclude` 为排除词的 OR；`from_year`、`to_year` 为包含端点的出版年份。按规范化词或短语匹配。默认逐来源记录判定，`match_unit: "edition"` 可在同一已解析条目、限定批次内组合不同字段的观察。`types` 指定归一后确切的类型标签。字段缺失导致无法判定时保留 `unknown`。`compare_to` 返回两轮实际命中差、顺序及语料与条件的变化。
+- `captured` 重放原始来源回执中所选的行，需要 `role: "search"`。按该阶段给出实际原始行、去重条目和逐库请求组。可以确认同一请求口径的分页共用一个报告总量，冲突报告值、未知行数及实际失败状态均有记录。逐库按已保存的参数核对。 [Crossref REST](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) · [Europe PMC REST](https://dev.europepmc.org/RestfulWebService)
+- `local` 重放给定批次上的本地谓词。默认字段 `title`、`abstract`，也支持 `venue`、`type`。`all: [["词 A", "同义词 A"], ["词 B"]]` 表示组间 AND、组内 OR。`exclude` 为排除词的 OR，`from_year`、`to_year` 为包含端点的出版年份，`types` 为可接受的类型原标签。默认逐来源记录判定。任务要求在同一出版条目内合并条件证据时，用 `match_unit: "edition"`，证据限于本次选定批次。字段缺失导致无法判定时保留 `unknown`。`compare_to` 给出与另一次实际命中的差。
 
 `references` 选择实际边列表，用 `id/file/pointer` 标识来源。`from`、`to`、`relation` 默认取 `/from`、`/to`、`/relation`。`from` 和 `to` 可用标识字典，如 `{"source":"/source","id":"/id"}`。若抓取的是固定种子的 Europe PMC references 响应，可将来源根的 `/request/id` 和 `/request/source` 放在 `context` 中，用 `from_context` 指定端点。缺省的边类型视为所声明引用列表中的 `cites`。`cited by` 会翻转方向；`reverse` 可依据案例显式指定。每条边保存原始方向字段、指针和未解析端点。
 
-`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。`paths_by_seed` 保留每个种子、每个方向的最短路径及深度内未知边界。`paths_by_direction` 给出合并视图。每一步保留原始边位置。`compare_to_query` 可对照同一次运行的主题查询。
+`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。`paths_by_direction` 保留合并视图，多种子的 `paths_by_seed` 保留每个种子、每个方向的最短路径及实际到达的未知边界。`compare_to_query` 可对照同一次运行的主题查询。
 
-`imports` 元素有 `id/previous/current`。每边可选实际 `batches`，或以 `file/pointer/field` 指定真实成员列表（`field` 指向标识，原始条目就是标识时省略）。记录前后共有、两侧独有的已解析成员，以及两侧实际出现的相同未解析原始 ID。`observed_entries` 保留快照原顺序和来源定位。字段变化按两边各自的观察值计算，单边填充记作可用性差异。缺少本地状态时标明比较范围不足。
+`imports` 元素有 `id/previous/current`。每边可选实际 `batches`，或以 `file/pointer/field` 指定真实成员列表（`field` 指向标识，原始条目就是标识时省略）。输出前后共有、本次才看到、前次才看到以及各边来源状态。字段变化按两边各自的观察值计算；只在一侧填充的字段写为可用性差异。缺少本地状态时标明比较范围不足。以来源快照描述新增，保留出版时点和采集时点各自的含义。
 
 ## 筛选与交付
 

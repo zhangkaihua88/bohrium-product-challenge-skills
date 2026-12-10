@@ -35,7 +35,7 @@ TOP_ALIASES = {
     "quality": ["quality", "quality_checks", "integrity", "publication_status", "质量", "核验"],
     "screening": ["screening", "decisions", "selection", "ranking", "ranked", "screened",
                   "筛选", "排序", "判定"],
-    "status": ["status", "run_status", "execution_status", "result_status", "状态"],
+    "status": ["status", "run_status", "state", "execution_status", "result_status", "状态"],
     "uncertainty": ["uncertainty", "limitations", "missing", "gaps", "unresolved", "不确定", "缺口"],
     "method": ["method", "methods", "approach", "notes", "summary", "description", "方法", "说明"],
     "counts": ["counts", "statistics", "summary_counts", "metrics", "统计"],
@@ -64,7 +64,7 @@ RECORD_ALIASES = {
     "evidence": ["evidence", "anchors", "quotes", "证据", "引文"],
     "provenance": ["provenance", "source_records", "source_locations", "trace", "溯源", "来源定位"],
     "field_sources": ["field_sources", "fields", "field_provenance", "metadata_sources", "字段来源"],
-    "status": ["status", "状态"],
+    "status": ["status", "state", "状态"],
     "edition_types": ["edition_types", "versions", "版次"],
     "identity_conflicts": ["identity_conflicts", "conflicts", "标识冲突"],
 }

@@ -445,12 +445,8 @@ def discover(root, case_path=None):
         if request is None and isinstance(entry.get("query"), str) and entry["query"].strip():
             request = {"query": entry["query"]}
         embedded_evidence = None
-        if request is None and kind in {"works_list", "search_list"}:
+        if request is None and kind in {"works_list", "search_list", "error_response"}:
             request, embedded_evidence = embedded_query(lambda where: get(payload, where), adapter)
-        if request is None and kind == "error_response":
-            query = get(payload, "/request/query")
-            if isinstance(query, str) and query.strip():
-                request, embedded_evidence = {"query": query}, "/request/query"
         role = "search" if request else "metadata"
         if kind in {"reference_list", "work_detail"}:
             role = "metadata"
