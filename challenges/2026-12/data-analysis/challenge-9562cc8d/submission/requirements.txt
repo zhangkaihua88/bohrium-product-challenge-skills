@@ -3,5 +3,4 @@ pandas>=2.0
 matplotlib>=3.7
 Pillow>=10.0
 
-# scipy provides Student t intervals when specifically requested.
 # xlrd and openpyxl provide optional Excel input support.

@@ -5,9 +5,11 @@ import csv
 import hashlib
 import json
 import math
+import operator
 import re
 import sqlite3
 from contextlib import closing
+from io import StringIO
 from pathlib import Path
 
 
@@ -15,6 +17,11 @@ TABLE_SUFFIXES = {".csv", ".tsv", ".txt", ".data", ".json", ".jsonl", ".sqlite",
 DB_SUFFIXES = {".sqlite", ".sqlite3", ".db"}
 SOURCE_KEYS = ("source", "data", "dataset", "datasets", "input", "inputs", "files", "resources", "database", "sqlite", "materials")
 NON_DATA_NAMES = {"case.json", "config.json", "challenge.json", "output_contract.json", "data_dictionary.json", "schema.json"}
+NUMERIC_TYPES = {"numeric", "number", "float", "integer", "continuous", "int"}
+TEXT_TYPES = {"category", "categorical", "label", "string", "text", "identifier"}
+TEXT_ROLES = {"id", "identifier", "group", "class", "label", "category"}
+DATE_TYPES = {"date", "time", "datetime", "timestamp"}
+ORDERED_FILTERS = {"ge": operator.ge, "gt": operator.gt, "le": operator.le, "lt": operator.lt}
 
 
 class CaseError(ValueError):
@@ -188,30 +195,45 @@ def _load_sqlite(path, source):
 def _load_text_table(path, source):
     import pandas as pd
 
+    has_header = source.get("header", True)
+    if not isinstance(has_header, bool):
+        raise CaseError("source.header is a boolean")
     encodings = [source["encoding"]] if source.get("encoding") else ["utf-8-sig", "gb18030"]
     for encoding in encodings:
         try:
             with path.open(encoding=encoding, newline="") as stream:
-                sample = stream.read(30000)
+                text = stream.read()
         except UnicodeDecodeError:
             continue
         delimiter = source.get("delimiter")
         if delimiter is None:
             try:
+                sample = "\n".join(text.splitlines()[:30])
                 delimiter = csv.Sniffer().sniff(sample, delimiters=",\t;|").delimiter
             except csv.Error:
-                delimiter = "\t" if path.suffix.lower() == ".tsv" else ","
-        has_header = source.get("header", True)
-        if not isinstance(has_header, bool):
-            raise CaseError("source.header is a boolean")
-        with path.open(encoding=encoding, newline="") as stream:
-            first = next(csv.reader(stream, delimiter=delimiter), [])
-        if has_header and not source.get("columns") and len(first) != len(set(first)):
-            raise CaseError(f"Column labels in {path.name} are duplicated; provide source.columns")
-        frame = pd.read_csv(
-            path, sep=delimiter, encoding=encoding, header=0 if has_header else None,
-            names=source.get("columns"), keep_default_na=False, na_values=[""],
-        )
+                expected = {".tsv": "\t", ".csv": ","}.get(path.suffix.lower())
+                if expected is None:
+                    raise CaseError(f"Specify source.delimiter for {path.name}")
+                delimiter = expected
+        if not isinstance(delimiter, str) or len(delimiter) != 1:
+            raise CaseError("source.delimiter must be a single character")
+        reader = csv.reader(StringIO(text, newline=""), delimiter=delimiter, strict=True)
+        records = [row for row in reader if row]
+        if not records:
+            raise CaseError(f"{path.name} has no tabular records")
+        header = records.pop(0) if has_header else None
+        width = len(header if has_header else records[0])
+        columns = source.get("columns")
+        if columns is None:
+            columns = header if has_header else list(map(str, range(width)))
+        if not isinstance(columns, list) or not all(isinstance(label, str) and label.strip() for label in columns):
+            raise CaseError("Column names must be a list of non-empty strings")
+        if len(columns) != width or len(set(columns)) != width:
+            raise CaseError(f"Column names in {path.name} differ in number or are duplicated")
+        wrong_width = next((idx for idx, row in enumerate(records, 1) if len(row) != width), None)
+        if wrong_width is not None:
+            raise CaseError(f"{path.name}: data record {wrong_width} has {len(records[wrong_width-1])} fields, expected {width}")
+        frame = pd.DataFrame(([value if value != "" else None for value in row] for row in records), columns=columns)
         return frame, {"delimiter": delimiter, "encoding": encoding, "header": has_header}
     raise CaseError(f"Unable to decode {path.name}; specify source.encoding")
 
@@ -271,9 +293,15 @@ def data_dictionary(case, plan, root, frame):
     path = None
     if isinstance(raw, str):
         path = input_path(root, raw)
-        raw = read_object(path)
-    if isinstance(raw, dict) and isinstance(raw.get("columns"), (list, dict)):
-        raw = raw["columns"]
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    if isinstance(raw, dict):
+        schema = raw.get("schema")
+        if isinstance(schema, dict) and ("properties" in schema or "columns" in schema):
+            raw = schema
+        if isinstance(raw.get("columns"), (list, dict)):
+            raw = raw["columns"]
+        elif isinstance(raw.get("properties"), dict):
+            raw = raw["properties"]
     if isinstance(raw, list):
         raw = {(item.get("name") or item.get("column") or item.get("field")): item
                for item in raw if isinstance(item, dict)}
@@ -287,12 +315,47 @@ def data_dictionary(case, plan, root, frame):
         unit = detail.get("unit", detail.get("units")) or ""
         description = detail.get("description") or detail.get("meaning") or ""
         lookup[name] = {
-            "label": str(detail.get("label") or name), "description": str(description), "unit": str(unit),
+            "label": str(detail.get("label") or detail.get("title") or name), "description": str(description), "unit": str(unit),
             "type": str(detail.get("type") or detail.get("dtype") or "").lower(),
             "role": str(detail.get("role") or "").lower(),
             "origin": "provided" if detail else "column header",
         }
     return lookup, path
+
+
+def _filter_scope(frame, rules):
+    import pandas as pd
+
+    if not isinstance(rules, list):
+        raise CaseError("cleaning.where must be a list of column predicates")
+    selected = pd.Series(True, index=frame.index)
+    for rule in rules:
+        if not isinstance(rule, dict) or rule.get("column") not in frame or "value" not in rule:
+            raise CaseError("Each cleaning.where predicate needs an available column, op and value")
+        series = frame[rule["column"]]
+        operation, value = rule.get("op"), rule["value"]
+        if operation == "eq":
+            condition = series.eq(value)
+        elif operation == "in":
+            if not isinstance(value, list) or not value:
+                raise CaseError("The in predicate needs a non-empty list")
+            condition = series.isin(value)
+        elif operation in ORDERED_FILTERS:
+            if not (pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series)):
+                raise CaseError(f"Ordered predicates require a numeric or date column: {rule['column']!r}")
+            if pd.api.types.is_datetime64_any_dtype(series):
+                value = pd.to_datetime(value, utc=True).tz_localize(None)
+            condition = ORDERED_FILTERS[operation](series, value)
+        else:
+            raise CaseError(f"Unsupported predicate operation {operation!r}")
+        selected &= series.notna() & condition.fillna(False)
+    return selected
+
+
+def _date_values(series):
+    import pandas as pd
+
+    return pd.to_datetime(series, errors="coerce", format="mixed", utc=True).dt.tz_localize(None)
 
 
 def prepare_table(raw, dictionary, cleaning, panels):
@@ -301,39 +364,50 @@ def prepare_table(raw, dictionary, cleaning, panels):
 
     frame = raw.copy()
     extras = cleaning.get("missing_tokens", [])
-    if isinstance(extras, str) or not isinstance(extras, list):
-        raise CaseError("cleaning.missing_tokens must be a list")
+    if not isinstance(extras, list) or not all(isinstance(value, (str, int, float)) for value in extras):
+        raise CaseError("cleaning.missing_tokens must be a list of strings or numbers")
+    declared_missing = []
     if extras:
-        frame = frame.replace(extras, np.nan)
+        for column in frame:
+            current = frame[column]
+            matches = current.isin(extras) | current.isin([str(value) for value in extras])
+            if matches.any():
+                declared_missing.append({"column": column, "source_rows": current.index[matches].tolist()})
+                frame[column] = current.mask(matches)
     requested_numbers = set(cleaning.get("numeric_columns", []))
     requested_groups = set()
     for panel in panels:
         kind = panel.get("type")
         if panel.get("y"):
             requested_numbers.add(panel["y"])
-        if kind in {"box_strip", "bar_mean_err", "bar_count"}:
+        if kind in {"box_strip", "bar_mean_err", "bar_count", "point_interval"}:
             requested_groups.add(panel.get("x"))
         if kind == "scatter" and panel.get("x"):
             requested_numbers.add(panel["x"])
         if panel.get("group"):
             requested_groups.add(panel["group"])
+        if panel.get("unit"):
+            requested_groups.add(panel["unit"])
         if kind == "corr_heatmap":
             requested_numbers.update(panel.get("columns", []))
     casts = []
     for column, info in dictionary.items():
         series = frame[column]
         dtype = info["type"]
-        if column in requested_numbers or dtype in {"numeric", "number", "float", "integer", "continuous", "int"}:
+        if column in requested_numbers or (dtype in NUMERIC_TYPES and column not in requested_groups):
             converted = pd.to_numeric(series, errors="coerce").replace([np.inf, -np.inf], np.nan)
-        elif dtype in {"date", "time", "datetime", "timestamp"}:
-            converted = pd.to_datetime(series, errors="coerce", format="mixed")
-        elif dtype in {"category", "categorical", "label", "string"} or column in requested_groups:
+        elif dtype in DATE_TYPES:
+            converted = _date_values(series)
+        elif dtype in TEXT_TYPES or info["role"] in TEXT_ROLES or column in requested_groups:
             converted = series
         elif pd.api.types.is_numeric_dtype(series):
             converted = series.replace([np.inf, -np.inf], np.nan)
         else:
             numeric = pd.to_numeric(series, errors="coerce")
-            converted = numeric if series.notna().any() and int(numeric.notna().sum()) == int(series.notna().sum()) else series
+            nonempty = series.dropna()
+            padded = nonempty.astype(str).str.fullmatch(r"[-+]?0\d+").any()
+            all_numeric = len(nonempty) > 0 and int(numeric.notna().sum()) == len(nonempty)
+            converted = numeric.replace([np.inf, -np.inf], np.nan) if all_numeric and not padded else series
         lost = converted.isna() & series.notna()
         if lost.any():
             casts.append({"column": column, "n": int(lost.sum()), "source_rows": frame.index[lost].tolist()})
@@ -345,12 +419,17 @@ def prepare_table(raw, dictionary, cleaning, panels):
     removed = raw.index[raw_duplicates].tolist() if duplicate_policy == "drop_exact" else []
     if removed:
         frame = frame.drop(index=removed)
+    filters = cleaning.get("where", [])
+    selected = _filter_scope(frame, filters)
+    filtered = frame.index[~selected].tolist()
+    frame = frame.loc[selected]
     report = {
         "rules": ["Raw values preserved in source snapshot", "Missing and non-finite cells excluded per analysis",
                   "No outlier removal", f"Exact duplicate policy: {duplicate_policy}"],
         "duplicate_policy": duplicate_policy, "duplicates_detected_raw": int(raw_duplicates.sum()),
         "duplicates_removed": len(removed), "removed_source_rows": removed,
-        "missing_tokens": extras, "conversion_issues": casts,
+        "missing_tokens": extras, "declared_missing": declared_missing, "conversion_issues": casts,
+        "where": filters, "filtered_source_rows": filtered,
         "missing_raw": {column: int(raw[column].isna().sum()) for column in raw},
         "missing_cleaned": {column: int(frame[column].isna().sum()) for column in frame},
     }

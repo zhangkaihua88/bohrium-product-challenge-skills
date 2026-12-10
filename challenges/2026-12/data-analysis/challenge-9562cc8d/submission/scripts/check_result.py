@@ -10,7 +10,9 @@ import json
 import math
 import re
 import statistics as stats
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -80,7 +82,7 @@ def _panel_errors(panel, rows):
     if not panel.get("artist_ok"):
         errors.append("Producer detected an artist/data mismatch")
     groups = panel.get("groups", [])
-    group_name = x if kind in {"box_strip", "bar_count", "bar_mean_err"} else panel.get("group")
+    group_name = x if kind in {"box_strip", "bar_count", "bar_mean_err", "point_interval"} else panel.get("group")
     if groups:
         group_ids = [key for group in groups for key in group["source_rows"]]
         if len(group_ids) != len(ids) or set(group_ids) != set(ids):
@@ -88,7 +90,9 @@ def _panel_errors(panel, rows):
         for group in groups:
             members = [rows[key] for key in group["source_rows"]]
             count = len(members)
-            if count != group["n"] or (group_name and any(row[group_name] != group["label"] for row in members)):
+            if count != group.get("n_observations", group["n"]) or (
+                group_name and any(row[group_name] != group["label"] for row in members)
+            ):
                 errors.append(f"Wrong group membership or count for {group['label']}")
             if kind == "bar_count":
                 size = count / len(ids) if panel["normalized"] else count
@@ -96,7 +100,26 @@ def _panel_errors(panel, rows):
                     errors.append(f"Wrong bar size or denominator for {group['label']}")
                 continue
             values = [float(row[y]) for row in members]
-            if kind in {"box_strip", "bar_mean_err"}:
+            if kind in {"box_strip", "bar_mean_err", "point_interval"}:
+                if panel.get("unit"):
+                    units = group["units"]
+                    unit_ids = [key for unit in units for key in unit["source_rows"]]
+                    if sorted(unit_ids) != sorted(group["source_rows"]):
+                        errors.append("Unit source rows do not partition the group")
+                    values = []
+                    labels = set()
+                    for unit in units:
+                        unit_members = [rows[key] for key in unit["source_rows"]]
+                        mean_value = stats.mean(float(row[y]) for row in unit_members)
+                        if unit["label"] in labels or any(row[panel["unit"]] != unit["label"] for row in unit_members) or (
+                            not _equal(unit["mean"], mean_value)
+                        ):
+                            errors.append(f"Wrong unit membership or mean for {unit['label']}")
+                        labels.add(unit["label"])
+                        values.append(mean_value)
+                    count = len(values)
+                    if count != group["n"]:
+                        errors.append("Incorrect statistical unit count")
                 q1, median, q3 = (_quartile(values, fraction) for fraction in (0.25, 0.5, 0.75))
                 within = [value for value in values if q1 - 1.5 * (q3 - q1) <= value <= q3 + 1.5 * (q3 - q1)]
                 mean = stats.mean(values)
@@ -105,21 +128,22 @@ def _panel_errors(panel, rows):
                 actual = [group[key] for key in ("mean", "sd", "q1", "med", "q3", "whislo", "whishi")]
                 if not _equal(actual, expected):
                     errors.append(f"Wrong mean, SD, quartile or whisker for {group['label']}")
-                if kind == "bar_mean_err":
+                if kind != "box_strip":
                     error = panel["error_definition"]
                     half = None
                     if sd is not None and error != "none":
                         half = sd if error == "sd" else sd / math.sqrt(count)
                         if error == "ci95":
-                            from scipy.stats import t
+                            from intervals import critical_t95
 
-                            half *= float(t.ppf(0.975, count - 1))
+                            half *= critical_t95(count - 1)
                     bounds = [mean - half, mean + half] if half is not None else None
                     if not _equal(group["error_bounds"], bounds):
                         errors.append(f"Wrong error bar for {group['label']}")
             elif kind == "scatter":
                 xs = [float(row[x]) for row in members]
-                if not _equal(group["r"], _correlation(xs, values, panel["correlation"])) or not _fit_matches(xs, values, group["fit"]):
+                method = "none" if group_name and panel.get("correlation_scope") == "pooled" else panel["correlation"]
+                if not _equal(group["r"], _correlation(xs, values, method)) or not _fit_matches(xs, values, group["fit"]):
                     errors.append(f"Wrong correlation or fit for {group['label']}")
             elif kind == "line":
                 if not _equal(group["y_values"], values):
@@ -130,9 +154,21 @@ def _panel_errors(panel, rows):
                         errors.append(f"Wrong time-series order for {group['label']}")
                 elif group["x_values"] != sorted(set(group["x_values"])):
                     errors.append(f"Date values were not strictly increasing for {group['label']}")
+                gaps = group.get("gap_source_rows", [])
+                if set(gaps).intersection(ids) or any(
+                    key not in rows or (group_name and rows[key][group_name] != group["label"])
+                    or (rows[key][y] != "" and not (
+                        panel["axis_scales"]["y"] == "log" and float(rows[key][y]) <= 0
+                    )) for key in gaps
+                ):
+                    errors.append(f"Invalid absent-value gaps for {group['label']}")
     if kind == "scatter" and panel["pooled_fit"]:
         if not _fit_matches([float(rows[key][x]) for key in ids], [float(rows[key][y]) for key in ids], panel["pooled_fit"]):
             errors.append("Wrong pooled fit")
+    if kind == "scatter" and panel.get("correlation_scope") in {"pooled", "both"} and group_name:
+        pooled = _correlation([float(rows[key][x]) for key in ids], [float(rows[key][y]) for key in ids], panel["correlation"])
+        if not _equal(panel.get("pooled_r"), pooled):
+            errors.append("Wrong pooled correlation")
     if kind == "hist":
         edges = panel["edges"]
         counted = [0] * (len(edges) - 1)
@@ -158,7 +194,7 @@ def _panel_errors(panel, rows):
         if panel["color_limits"] != [-1.0, 1.0]:
             errors.append("Correlation color limits are incorrect")
     if kind not in {"corr_heatmap", "line"}:
-        required = [column for column in (x, y, group_name) if column]
+        required = [column for column in (x, y, group_name, panel.get("unit")) if column]
         expected = {
             key for key, row in rows.items()
             if all(row[column] != "" for column in required)
@@ -177,7 +213,46 @@ def _is_float(value):
     return True
 
 
-def check(result_path, out, min_dpi=300):
+def _read_source_decisions(out, canonical):
+    from case_io import data_dictionary, load_table, prepare_table, read_object
+    from contract import load_contract
+
+    code = canonical["code"]
+    root = (out / "code/input").resolve()
+    case_path = _path(out, code["case_snapshot"])
+    case = read_object(case_path)
+    plan = read_object(_path(out, code["plan"]))
+    raw, location, _ = load_table(case, plan, root, case_path)
+    dictionary, _ = data_dictionary(case, plan, root, raw)
+    clean, decisions = prepare_table(raw, dictionary, plan.get("cleaning", {}), plan.get("panels", []))
+    contract, _ = load_contract(case, root)
+    return case, plan, contract, location, clean, decisions
+
+
+def _replay(out, canonical, add):
+    entry = Path(__file__).resolve().with_name("viz_case.py")
+    provenance = canonical["code"]
+    args = [
+        sys.executable, str(entry), "--case", str(_path(out, provenance["case_snapshot"])),
+        "--input", str(out / "code/input"), "--plan", str(_path(out, provenance["plan"])),
+    ]
+    with tempfile.TemporaryDirectory(prefix="viz-readback-") as temp:
+        work = Path(temp)
+        process = subprocess.run([*args, "--work", str(work / "work"), "--out", str(work / "output"),
+                                  "--journal", provenance.get("journal", "nature"), "--lang", provenance.get("lang", "auto")],
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        add("replayed from captured input and plan", process.returncode == 0, process.stdout.strip()[-400:])
+        if process.returncode != 0:
+            return
+        rels = [canonical["cleaned_data"]["path"], canonical["panel_values"]["path"]]
+        for figure in canonical["figures"]:
+            rels.extend(figure[key] for key in ("png", "pdf", "svg", "tiff", "caption_path") if key in figure)
+        for relative in rels:
+            regenerated = work / "output" / relative
+            add(f"replay {relative}", regenerated.is_file() and _sha(regenerated) == _sha(_path(out, relative)))
+
+
+def check(result_path, out, min_dpi=300, *, replay=False):
     from PIL import Image
 
     report = {"checks": [], "failures": []}
@@ -192,7 +267,7 @@ def check(result_path, out, min_dpi=300):
         canonical = data["canonical"]
         fields = data["output_contract_echo"]
         add("case identifier", data.get("case_id") not in (None, "") and canonical["case_id"] == data["case_id"])
-        add("complete run", data.get("status") == "complete", data.get("status"))
+        add("complete run", canonical.get("status") == "complete", data.get("status"))
         add("contract fields", all(key in data for key in fields["fields"]) and not fields["missing_required"],
             fields["missing_required"])
         manifest = _read(_path(out, canonical["run_manifest"]["path"]))
@@ -201,7 +276,24 @@ def check(result_path, out, min_dpi=300):
         source = canonical["sources"][0]
         add("raw snapshot", _sha(_path(out, source["snapshot"])) == source["sha256"])
         table = canonical["cleaned_data"]
-        with _path(out, table["path"]).open(encoding="utf-8", newline="") as stream:
+        table_file = _path(out, table["path"])
+        if "case_snapshot" in canonical.get("code", {}):
+            from contract import resolve_result
+
+            case, plan, spec, location, clean, decisions = _read_source_decisions(out, canonical)
+            reconstructed = resolve_result(case, canonical, plan.get("field_map", {}), spec)
+            declarations = reconstructed["output_contract_echo"]
+            mismatched = [key for key in declarations["fields"] if key not in data or data[key] != reconstructed[key]]
+            add("case contract from the captured input",
+                declarations.get("schema_recognized") and not declarations["missing_required"] and not mismatched,
+                {"schema_recognized": declarations.get("schema_recognized"),
+                 "missing_required": declarations["missing_required"], "mismatched_fields": mismatched})
+            add("cleaned values and source row decisions",
+                location["rows"] == source["rows"] and location["sha256"] == source["sha256"]
+                and table_file.read_bytes() == clean.to_csv(lineterminator="\n").encode("utf-8")
+                and decisions["removed_source_rows"] == canonical["cleaning"]["removed_source_rows"]
+                and decisions["filtered_source_rows"] == canonical["cleaning"].get("filtered_source_rows", []))
+        with table_file.open(encoding="utf-8", newline="") as stream:
             records = list(csv.DictReader(stream))
         rows = {int(record[table["row_key"]]): record for record in records}
         add("analysed row count", len(rows) == len(records) == table["rows"] == canonical["statistics"]["n_rows_analysed"])
@@ -216,19 +308,32 @@ def check(result_path, out, min_dpi=300):
             add(f"panel {panel['panel']} {panel['type']}", not errors, errors)
         for figure in canonical["figures"]:
             name, width = figure["id"], figure["export"]["width_mm"]
+            requested_dpi = figure["export"]["dpi"]
+            height = figure["export"]["height_mm"]
             with Image.open(_path(out, figure["png"])) as image:
                 dpi = image.info.get("dpi", [0, 0])
                 observed_mm = image.width * 25.4 / dpi[0] if dpi[0] else 0
+                observed_height = image.height * 25.4 / dpi[1] if dpi[1] else 0
                 image.verify()
-            add(f"{name} raster dimensions", min(dpi) >= min_dpi - 0.05 and abs(observed_mm - width) <= 0.15,
-                {"width_mm": observed_mm, "dpi": dpi})
+            add(f"{name} raster dimensions",
+                min(dpi) >= min_dpi - 0.05 and all(abs(item - requested_dpi) <= 0.05 for item in dpi)
+                and abs(observed_mm - width) <= 0.15 and abs(observed_height - height) <= 0.15,
+                {"width_mm": observed_mm, "height_mm": observed_height, "dpi": dpi})
             with Image.open(_path(out, figure["grayscale_preview"])) as gray:
                 add(f"{name} grayscale preview", gray.mode == "L")
+            if "tiff" in figure:
+                with Image.open(_path(out, figure["tiff"])) as raster:
+                    dims = raster.info.get("dpi", ())
+                    add(f"{name} TIFF dimensions", raster.format == "TIFF" and len(dims) == 2
+                        and all(abs(item - requested_dpi) <= 0.05 for item in dims)
+                        and abs(raster.width * 25.4 / requested_dpi - width) <= 0.15
+                        and abs(raster.height * 25.4 / requested_dpi - height) <= 0.15)
             pdf = _path(out, figure["pdf"]).read_bytes()
             box = re.search(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)", pdf)
             add(f"{name} vector page and embedded font",
                 pdf.startswith(b"%PDF-") and bool(box)
                 and abs(float(box.group(1)) * 25.4 / 72 - width) < 0.03
+                and abs(float(box.group(2)) * 25.4 / 72 - height) < 0.03
                 and b"/Subtype /Type3" not in pdf and (b"/FontFile2" in pdf or b"/FontFile3" in pdf))
             svg = ElementTree.parse(_path(out, figure["svg"]))
             add(f"{name} editable SVG labels", bool(svg.findall(".//{http://www.w3.org/2000/svg}text")))
@@ -236,7 +341,10 @@ def check(result_path, out, min_dpi=300):
             add(f"{name} caption", caption.strip() == figure["caption"].strip()
                 and all(f"({panel})" in caption for panel in figure["element_ids"])
                 and source["path"] in caption)
-    except (OSError, ValueError, KeyError, TypeError, ImportError, ZeroDivisionError) as error:
+        if replay and not report["failures"]:
+            _replay(out, canonical, add)
+    except (OSError, ValueError, KeyError, TypeError, ImportError, ZeroDivisionError,
+            ElementTree.ParseError, subprocess.TimeoutExpired) as error:
         add("bundle readback", False, f"{type(error).__name__}: {error}")
     return report
 
@@ -246,8 +354,9 @@ def main():
     parser.add_argument("--result", default="/app/output/result.json")
     parser.add_argument("--out", default="/app/output")
     parser.add_argument("--min-dpi", type=int, default=300)
+    parser.add_argument("--replay", action="store_true", help="Also regenerate figures using the captured input and plan")
     args = parser.parse_args()
-    report = check(Path(args.result).resolve(), Path(args.out).resolve(), args.min_dpi)
+    report = check(Path(args.result).resolve(), Path(args.out).resolve(), args.min_dpi, replay=args.replay)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 1 if report["failures"] else 0
 

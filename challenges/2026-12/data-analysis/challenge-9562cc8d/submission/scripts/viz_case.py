@@ -14,10 +14,10 @@ import warnings
 from pathlib import Path
 
 from case_io import CaseError, data_dictionary, input_path, inventory, json_value, load_table, prepare_table, read_object, sha256_file
-from contract import resolve_result
+from contract import fields_of, load_contract, resolve_result
 
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 JOURNALS = {
     "nature": (89, 183, 7, 450),
     "science": (89, 183, 7, 450),
@@ -112,10 +112,14 @@ def _layout(plan, journal, n):
     rows = math.ceil(n / columns) if columns > 0 else 0
     height = float(layout.get("height_mm", max(67, min(175, 64 * rows + 12))))
     dpi = int(layout.get("dpi", default_dpi))
+    formats = layout.get("formats", [])
+    if not isinstance(formats, list) or any(value not in ("png", "pdf", "svg", "tiff", "tif") for value in formats):
+        raise CaseError("layout.formats supports PNG, PDF, SVG and optional TIFF, in lowercase")
     if not 55 <= width <= 250 or not 42 <= height <= 270 or not 1 <= columns <= min(3, n) or not 300 <= dpi <= 1200:
         raise CaseError("Invalid layout width, height, columns or DPI")
     return {"span": span, "width_mm": width, "height_mm": height, "columns": columns,
-            "rows": rows, "dpi": dpi, "font_size_pt": font}
+            "rows": rows, "dpi": dpi, "font_size_pt": font,
+            "tiff": bool({"tiff", "tif"}.intersection(formats))}
 
 
 def _configure_matplotlib(font_size, text_space, lang):
@@ -166,6 +170,10 @@ def _export(fig, base, settings):
             gray = base.with_name(base.name + "_grayscale").with_suffix(".png")
             image.convert("L").save(gray, dpi=dpi)
             artifacts["grayscale_preview"] = gray
+            if settings["tiff"]:
+                raster = base.with_suffix(".tiff")
+                image.convert("RGB").save(raster, compression="tiff_lzw", dpi=(settings["dpi"], settings["dpi"]))
+                artifacts["tiff"] = raster
     if "pdf" in artifacts:
         content = artifacts["pdf"].read_bytes()
         evidence["pdf_embedded_fonts"] = b"/FontFile2" in content or b"/FontFile3" in content
@@ -205,7 +213,6 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
     figures, ledger, issues = [], [], []
     out_dir = out / "figures"
     out_dir.mkdir(parents=True, exist_ok=True)
-    next_letter = 0
     for index, group in enumerate(sets, 1):
         settings = _layout(plan, journal, len(group))
         font_info = _configure_matplotlib(settings["font_size_pt"], text, lang)
@@ -215,8 +222,7 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
         with warnings.catch_warnings(record=True) as seen:
             warnings.simplefilter("always")
             for axis, panel in zip(axes.flat, group):
-                letter = chr(ord("a") + next_letter)
-                next_letter += 1
+                letter = panel["id"]
                 try:
                     element = render_panel(axis, panel, frame, dictionary, letter)
                     variables = [item for item in (element["y_label"], element["x_label"]) if item and item != "Count"]
@@ -280,7 +286,7 @@ def _write_replay(out, root, case_path, task_path, source, dictionary_path, plan
     if dictionary_path:
         snapshots.add(_snapshot_file(dictionary_path, root, snapshot))
     bundled = set(snapshots)
-    for name in ("viz_case.py", "case_io.py", "charts.py", "contract.py", "check_result.py"):
+    for name in ("viz_case.py", "case_io.py", "charts.py", "contract.py", "check_result.py", "intervals.py"):
         bundled.add(Path(shutil.copy2(Path(__file__).with_name(name), code / name)))
     _dump(code / "plan.json", plan)
     runtime = _runtime()
@@ -306,17 +312,25 @@ def _write_replay(out, root, case_path, task_path, source, dictionary_path, plan
     bundled.update({entry, code / "plan.json", code / "requirements.txt"})
     return {"path": _relative(entry, out), "sha256": sha256_file(entry), "language": "python",
             "case_snapshot": _relative(case_copy, out), "dependencies": "code/requirements.txt",
-            "plan": "code/plan.json", "runtime": runtime, "bundle_files": sorted(_relative(path, out) for path in bundled)}
+            "plan": "code/plan.json", "journal": journal, "lang": lang,
+            "runtime": runtime, "bundle_files": sorted(_relative(path, out) for path in bundled)}
 
 
 def _emit(out, case, canonical, plan, contract):
     mapping = plan.get("field_map", {})
     if not isinstance(mapping, dict):
         mapping = {}
+    canonical["anomalies"] = [item for item in canonical["anomalies"]
+                              if item["kind"] not in {"contract_required_unresolved", "contract_schema_unrecognized"}]
     result = resolve_result(case, canonical, mapping, contract)
     missing = result["output_contract_echo"]["missing_required"]
+    recognized = result["output_contract_echo"]["schema_recognized"]
+    if not recognized:
+        canonical["anomalies"].append({"kind": "contract_schema_unrecognized",
+                                       "detail": "Provide a structured schema or an explicit mapping to declared fields."})
     if missing:
         canonical["anomalies"].append({"kind": "contract_required_unresolved", "fields": missing})
+    if missing or not recognized:
         if canonical["status"] == "complete":
             canonical["status"] = "partial"
         result = resolve_result(case, canonical, mapping, contract)
@@ -330,17 +344,20 @@ def _conclusion(elements):
         prefix = f"Panel {element['panel']}"
         kind = element["type"]
         groups = element.get("groups", [])
-        if kind in {"box_strip", "bar_mean_err"} and groups:
+        if kind in {"box_strip", "bar_mean_err", "point_interval"} and groups:
             statistic = "med" if kind == "box_strip" else "mean"
             best = max(groups, key=lambda item: item[statistic])
             desc = "median" if statistic == "med" else "mean"
             findings.append(f"{prefix} shows the largest observed {desc} of {element['y']} in {best['label']} "
-                            f"({best[statistic]:.4g}, n={best['n']}).")
+                            f"({best[statistic]:.4g}, n={best['n']} {'units' if element.get('unit') else 'records'}).")
         elif kind == "scatter":
             for item in groups:
                 if item["r"] is not None:
                     label = f" in {item['label']}" if item["label"] else ""
                     findings.append(f"{prefix} shows {element['correlation'].capitalize()} r={item['r']:.3f}{label} (n={item['n']}).")
+            if element.get("pooled_r") is not None:
+                findings.append(f"{prefix} pooled {element['correlation'].capitalize()} r={element['pooled_r']:.3f} "
+                                f"for n={element['n']} records across groups.")
         elif kind == "hist":
             findings.append(f"{prefix} shows the distribution for {sum(element['counts'])} observations across "
                             f"{len(element['counts'])} bins.")
@@ -354,15 +371,116 @@ def _conclusion(elements):
     return " ".join(findings)
 
 
-def inspect_case(args, root, case_path, case, plan):
+def _task_unit(case, text, dictionary):
+    name = case.get("experimental_unit", case.get("analysis_unit"))
+    if isinstance(name, dict):
+        name = name.get("column")
+    if not isinstance(name, str):
+        declared = [column for column, info in dictionary.items() if info["role"] in {"experimental_unit", "analysis_unit"}]
+        if len(declared) == 1:
+            return declared[0], True
+        match = re.search(
+            r"\b([\w-]+)\s+as\s+(?:the\s+)?(?:independent\s+)?(?:experimental|analysis)\s+units?\b",
+            text, re.I,
+        )
+        name = match.group(1) if match else None
+    if not name:
+        return None, False
+    key = name.casefold()
+    exact = [column for column, info in dictionary.items()
+             if key in {column.casefold(), info["label"].casefold()}]
+    if len(exact) == 1:
+        return exact[0], True
+    singular = [column for column, info in dictionary.items()
+                if key in {column.casefold() + "s", info["label"].casefold() + "s"}]
+    return (singular[0] if len(singular) == 1 else None), True
+
+
+def _candidate_plan(case, text, frame, dictionary, plan):
+    from charts import infer_panels
+
+    matches = list(re.finditer(r"\b(?:panel\s+|面板\s*)([a-h])\s*[:：]", text, re.I))
+    clauses = {}
+    for index, match in enumerate(matches):
+        stop = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        clauses.setdefault(match.group(1).lower(), text[match.end():stop])
+    declared = case.get("required_panels", [])
+    required_ids = set(clauses)
+    if isinstance(declared, list):
+        for item in declared:
+            label = item.get("id") if isinstance(item, dict) else item
+            if isinstance(label, str) and re.fullmatch("[A-Ha-h]", label):
+                required_ids.add(label.lower())
+    known = plan.get("panels", case.get("panels"))
+    if known is not None:
+        if not isinstance(known, list) or not 1 <= len(known) <= 8 or not all(isinstance(item, dict) for item in known):
+            raise CaseError("panels must be a list of 1–8 panel objects")
+        panels = [dict(item) for item in known]
+    elif clauses:
+        panels = []
+        for label, fragment in clauses.items():
+            suggestions = infer_panels(case, fragment, frame, dictionary)
+            if suggestions:
+                panels.append({"id": label, **suggestions[0]})
+    else:
+        panels = infer_panels(case, text, frame, dictionary)
+    ids = [str(item.get("id", chr(ord("a") + index))).lower() for index, item in enumerate(panels)]
+    if len(set(ids)) != len(ids) or any(not re.fullmatch("[a-h]", label) for label in ids):
+        raise CaseError("Panel IDs must be unique letters a–h")
+    unit, unit_required = _task_unit(case, text, dictionary)
+    issues = []
+    for panel, label in zip(panels, ids):
+        panel["id"] = label
+        if panel["type"] not in {"box_strip", "bar_mean_err", "point_interval"} or not unit_required:
+            continue
+        if unit and not panel.get("unit"):
+            panel["unit"] = unit
+        elif not panel.get("unit") or (unit and panel["unit"] != unit):
+            issues.append({"kind": "analysis_unit_unresolved", "panel": label, "expected_column": unit})
+    if required_ids - set(ids):
+        issues.append({"kind": "missing_requested_panels", "ids": sorted(required_ids - set(ids))})
+    count = case.get("expected_panel_count")
+    if isinstance(count, int) and count >= 1 and len(ids) < count:
+        issues.append({"kind": "incomplete_panel_count", "requested": count, "planned": len(ids)})
+    if isinstance(declared, list):
+        by_id = {panel["id"]: panel for panel in panels}
+        for required in declared:
+            if not isinstance(required, dict) or str(required.get("id", "")).lower() not in by_id:
+                continue
+            actual = by_id[str(required["id"]).lower()]
+            different = [key for key in ("type", "x", "y", "group") if key in required and actual.get(key) != required[key]]
+            if different:
+                issues.append({"kind": "panel_spec_mismatch", "panel": actual["id"], "fields": different})
+    return {**plan, "panels": panels}, sorted(required_ids), issues
+
+
+def _panel_summaries(elements):
+    result = {}
+    keys = ("type", "x", "y", "group", "unit", "n", "excluded_rows", "edges", "counts", "range_excluded", "denominator",
+            "normalized", "error_definition", "correlation", "correlation_scope", "pooled_r", "method",
+            "missing_policy", "columns", "matrix", "pairwise_n", "color_limits")
+    for element in elements:
+        item = {key: element[key] for key in keys if key in element}
+        if "groups" in element:
+            item["groups"] = [{key: value for key, value in group.items()
+                               if key not in {"source_rows", "gap_source_rows", "units", "x_values", "y_values", "artist_ok"}}
+                              for group in element["groups"]]
+        result[element["panel"]] = item
+    return result
+
+
+def inspect_case(args, root, case_path, task_path, case, plan):
     items = inventory(root)
-    report = {"case_id": case.get("case_id") or case.get("id"), "data_files": items,
-              "output_contract": case.get("output_contract", case.get("outputContract"))}
+    report = {"case_id": case.get("case_id") or case.get("id"), "data_files": items}
     try:
+        contract, _ = load_contract(case, root)
+        report["expected_fields"] = fields_of(contract)
         raw, source, _ = load_table(case, plan, root, case_path)
         dictionary, _ = data_dictionary(case, plan, root, raw)
+        typed, _ = prepare_table(raw, dictionary, plan.get("cleaning", {}), plan.get("panels", []))
         report.update({"selected_source": source, "dictionary": dictionary,
-                       "head": raw.head(3).replace(float("nan"), None).to_dict(orient="records")})
+                       "head": typed.head(3).to_dict(orient="records"),
+                       "suggested_plan": _candidate_plan(case, _case_text(case, task_path), typed, dictionary, plan)[0]})
     except (OSError, ValueError, ImportError, KeyError) as error:
         report["selection_issue"] = str(error)
     print(json.dumps(json_value(report), indent=2, ensure_ascii=False, default=str, allow_nan=False))
@@ -381,38 +499,28 @@ def run(args):
         case = read_object(case_path)
         canonical["case_id"] = next((case[key] for key in ("case_id", "caseId", "id", "task_id")
                                      if isinstance(case.get(key), (str, int))), case_path.stem)
+        plan = {key: case[key] for key in ("cleaning", "layout", "journal", "title", "field_map") if key in case}
         if args.plan:
-            plan = read_object(args.plan)
+            plan.update(read_object(args.plan))
         if args.inspect:
-            return inspect_case(args, root, case_path, case, plan)
+            return inspect_case(args, root, case_path, task_path, case, plan)
         if not case_path.is_relative_to(root):
             raise CaseError("case.json must be under the input directory")
-        through = case.get("output_contract", case.get("outputContract"))
-        if isinstance(through, str) and through.lower().endswith(".json"):
-            contract_path = input_path(root, through)
-            contract = json.loads(contract_path.read_text(encoding="utf-8-sig"))
-        else:
-            contract_path = None
+        contract, contract_path = load_contract(case, root)
+        journal = args.journal or plan.get("journal") or "nature"
+        if journal not in JOURNALS:
+            raise CaseError(f"Unknown export preset {journal!r}")
         work.mkdir(parents=True, exist_ok=True)
         raw, source, source_spec = load_table(case, plan, root, case_path)
         dictionary, dictionary_path = data_dictionary(case, plan, root, raw)
-        from charts import infer_panels
-
-        panels = plan.get("panels", case.get("panels"))
-        if panels is not None and (
-            not isinstance(panels, list) or not 1 <= len(panels) <= 8
-            or not all(isinstance(panel, dict) for panel in panels)
-        ):
-            raise CaseError("panels must be a list of 1–8 panel objects")
         cleaning_config = plan.get("cleaning", {})
         if not isinstance(cleaning_config, dict):
             raise CaseError("cleaning must be an object")
-        frame, cleaning = prepare_table(raw, dictionary, cleaning_config, panels or [])
-        if not panels:
-            panels = infer_panels(case, _case_text(case, task_path), frame, dictionary)
-            plan_source = "inferred from observed fields and task text; review against task requirements"
-        else:
-            plan_source = "explicit panel plan"
+        plan_source = "explicit panel plan" if "panels" in plan or "panels" in case else "inferred from source fields and case task"
+        preview, _ = prepare_table(raw, dictionary, {}, [])
+        plan, required_panels, planning_issues = _candidate_plan(case, _case_text(case, task_path), preview, dictionary, plan)
+        panels = plan["panels"]
+        frame, cleaning = prepare_table(raw, dictionary, cleaning_config, panels)
         if source_spec:
             plan["source"] = source_spec
         plan["panels"] = panels
@@ -423,7 +531,7 @@ def run(args):
         data_dir.mkdir(exist_ok=True)
         table_path = data_dir / "cleaned.csv"
         frame.to_csv(table_path, encoding="utf-8", lineterminator="\n")
-        code = _write_replay(out, root, case_path, task_path, source, dictionary_path, plan, args.journal, args.lang)
+        code = _write_replay(out, root, case_path, task_path, source, dictionary_path, plan, journal, args.lang)
         if contract_path:
             copy = _snapshot_file(contract_path, root, out / "code/input")
             code["bundle_files"].append(_relative(copy, out))
@@ -433,12 +541,18 @@ def run(args):
             "cleaning": cleaning, "cleaning_rules": cleaning["rules"],
             "cleaned_data": {"path": _relative(table_path, out), "sha256": sha256_file(table_path),
                              "rows": len(frame), "row_key": frame.index.name},
-            "code": code, "chart_choice": {"source": plan_source, "panels": panels},
+            "code": code, "chart_choice": {"source": plan_source, "panels": panels, "required_panels": required_panels},
             "change_records": [{"step": "select", "rows": len(raw), "path": source["path"]},
                                {"step": "clean", "rows": len(frame), "duplicate_policy": cleaning["duplicate_policy"]}],
             "uncertainty": ["Summaries describe the supplied observations. Sampling and causal conclusions need a study design.",
                             "Group summaries alone do not establish a difference beyond the observed sample."],
         })
+        if source.get("query"):
+            canonical["query_result"] = {**canonical["cleaned_data"], "query": source["query"], "source_rows": source["rows"]}
+        has_dictionary = "dictionary" in plan or any(key in case for key in ("data_dictionary", "dataDictionary"))
+        if has_dictionary and all(info["origin"] == "column header" for info in dictionary.values()):
+            canonical["anomalies"].append({"kind": "dictionary_fields_unmatched",
+                                           "detail": "The supplied dictionary did not describe the selected columns."})
         if source["kind"] == "sqlite" and not source["rows_ordered_by_query"]:
             canonical["uncertainty"].append("SQL has no ORDER BY. Source row positions refer to the returned snapshot order.")
         if cleaning["conversion_issues"]:
@@ -455,7 +569,8 @@ def run(args):
         canonical["anomalies"] = [item for item in canonical["anomalies"] if item["kind"] != "contract_required_unresolved"]
         if not panels:
             raise CaseError("No data panel was identified; inspect fields and provide a panel plan")
-        figures, elements, render_issues = _figures(frame, dictionary, panels, plan, source, out, args.journal, args.lang)
+        figures, elements, render_issues = _figures(frame, dictionary, panels, plan, source, out, journal, args.lang)
+        render_issues = [*planning_issues, *render_issues]
         canonical["anomalies"].extend(render_issues)
         _dump(data_dir / "panel-values.json", elements)
         run_manifest = {"version": VERSION, "source": source, "plan": code["plan"], "code": code,
@@ -463,9 +578,10 @@ def run(args):
                         "runtime": code["runtime"], "figure_data": "data/panel-values.json"}
         paths = set(code["bundle_files"]) | {"data/cleaned.csv", "data/panel-values.json"}
         for figure in figures:
-            paths.update(figure[kind] for kind in ("png", "pdf", "svg", "grayscale_preview", "caption_path") if kind in figure)
+            paths.update(figure[kind] for kind in ("png", "pdf", "svg", "tiff", "grayscale_preview", "caption_path") if kind in figure)
         run_manifest["sha256"] = {path: sha256_file(out / path) for path in sorted(paths)}
         _dump(out / "run-manifest.json", run_manifest)
+        stats["panels"] = _panel_summaries(elements)
         canonical.update({
             "status": "complete" if figures and len(elements) == len(panels) and not render_issues else "partial",
             "figure": figures[0] if figures else None, "figures": figures,
@@ -473,15 +589,30 @@ def run(args):
             "caption": "\n\n".join(item["caption"] for item in figures),
             "panel_values": {"path": "data/panel-values.json", "panels": len(elements),
                              "sha256": sha256_file(data_dir / "panel-values.json")},
+            "elements": elements,
             "quality_checks": {
                 "artist_checks": {item["panel"]: item["artist_ok"] for item in elements},
                 "render_issues": render_issues, "export_checks": [item["quality"] for item in figures],
                 "independent_check": "python code/check_result.py --result result.json --out .",
             },
             "run_manifest": {"path": "run-manifest.json", "runtime": code["runtime"]},
+            "audit": {"path": "quality-check.json"},
             "conclusion": _conclusion(elements),
             "artifacts": sorted(run_manifest["sha256"]),
         })
+        from check_result import check
+
+        _emit(out, case, canonical, plan, contract)
+        audit = check(out / "result.json", out)
+        _dump(out / "quality-check.json", audit)
+        run_manifest["sha256"]["quality-check.json"] = sha256_file(out / "quality-check.json")
+        _dump(out / "run-manifest.json", run_manifest)
+        canonical["artifacts"] = sorted(run_manifest["sha256"])
+        canonical["quality_checks"]["readback"] = {"path": "quality-check.json", "passed": len(audit["checks"]) - len(audit["failures"]),
+                                                    "failures": audit["failures"]}
+        if audit["failures"] and canonical["status"] == "complete":
+            canonical["status"] = "partial"
+            canonical["anomalies"].append({"kind": "readback_failed", "checks": audit["failures"]})
     except Exception as error:
         if args.inspect:
             print(json.dumps({"selection_issue": str(error)}, ensure_ascii=False))
@@ -491,7 +622,7 @@ def run(args):
             canonical["uncertainty"].append("A required input or execution step could not be completed.")
     result = _emit(out, case, canonical, plan, contract)
     print(f"result={out / 'result.json'} status={result['status']} figures={len(canonical['figures'])}")
-    return _status_code(result["status"])
+    return _status_code(canonical["status"])
 
 
 def main(argv=None):
@@ -503,7 +634,7 @@ def main(argv=None):
     parser.add_argument("--inspect", action="store_true", help="Print source inventory and selected table metadata")
     parser.add_argument("--out", default="/app/output")
     parser.add_argument("--work", default="/app/work")
-    parser.add_argument("--journal", choices=JOURNALS, default="nature")
+    parser.add_argument("--journal", choices=JOURNALS, help="Override the plan or default Nature preset")
     parser.add_argument("--lang", choices=("auto", "en", "zh"), default="auto")
     return run(parser.parse_args(argv))
 

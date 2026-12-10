@@ -8,13 +8,13 @@ import numpy as np
 import pandas as pd
 from matplotlib import cbook
 
-from case_io import CaseError
+from case_io import CaseError, _date_values
 
 
 COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#333333", "#F0E442")
 MARKERS = ("o", "s", "^", "D", "v", "P", "X", "*")
 LINESTYLES = ("-", "--", "-.", ":", "--", "-.", ":", "-")
-TYPES = {"hist", "scatter", "box_strip", "bar_mean_err", "bar_count", "line", "corr_heatmap"}
+TYPES = {"hist", "scatter", "box_strip", "bar_mean_err", "point_interval", "bar_count", "line", "corr_heatmap"}
 ID_NAMES = {"id", "index", "row", "row_id", "sample_id", "replicate", "编号", "序号"}
 GROUP_NAMES = {"class", "species", "cultivar", "label", "group", "treatment", "condition", "类别", "品种", "组别"}
 
@@ -71,7 +71,7 @@ def infer_panels(case, text, frame, dictionary):
     if response is None:
         response = next((column for column in numeric if column != group), None)
 
-    pairs = re.search(r"(?:relationship|correlation) between ([^;\n]{1,90}?) and ([^.;\n]{1,90})", low)
+    pairs = re.search(r"(?:relationship|correlation|association) (?:between|of) ([^;\n]{1,90}?) and ([^.;\n]{1,90})", low)
     versus = re.search(r"([^.;\n]{1,90}?) (?:vs\.?|versus|against) ([^.;\n]{1,90})", low)
     panels = []
     if pairs or versus:
@@ -85,7 +85,7 @@ def infer_panels(case, text, frame, dictionary):
     if group and re.search(r"proportion|count by|composition|占比|构成|计数", low):
         panels.append({"type": "bar_count", "x": group,
                        "normalize": bool(re.search(r"proportion|share|比例|占比", low))})
-    explicit_mean = re.search(r"\b(mean|average)\b[^.;\n]{1,85}\b(by|across|per)\b|均值|平均值", low)
+    explicit_mean = re.search(r"\b(means?|averages?)\b[^.;\n]{1,85}\b(by|across|per)\b|均值|平均值", low)
     if response and group and explicit_mean:
         err = "none"
         if re.search(r"\b(sd|standard deviation)\b|标准差", low):
@@ -162,8 +162,11 @@ def _fit(ax, x, y, color):
 def _scatter(ax, panel, view, x, y, group):
     correlation = panel.get("correlation", "pearson")
     fit_mode = panel.get("fit", "none")
+    scope = panel.get("correlation_scope", "groups")
     if correlation not in {"pearson", "spearman", "none"} or fit_mode not in {"none", "pooled", "by_group"}:
         raise CaseError("Unsupported correlation or fit mode")
+    if scope not in {"groups", "pooled", "both"}:
+        raise CaseError("correlation_scope is groups, pooled or both")
     if fit_mode != "none" and (panel.get("xscale") == "log" or panel.get("yscale") == "log"):
         raise CaseError("Specify the transformed column before fitting a line on a logarithmic axis")
     groups = []
@@ -174,23 +177,27 @@ def _scatter(ax, panel, view, x, y, group):
         x_drawn, y_drawn = offsets[:, 0], offsets[:, 1]
         fit = _fit(ax, x_drawn, y_drawn, COLORS[index]) if fit_mode == "by_group" else None
         groups.append({"label": label, "source_rows": _row_ids(sub), "n": len(sub),
-                       "r": _r(x_drawn, y_drawn, correlation), "fit": fit,
+                       "r": _r(x_drawn, y_drawn, "none" if group and scope == "pooled" else correlation), "fit": fit,
                        "artist_ok": bool(np.array_equal(offsets, sub[[x, y]].to_numpy())),
                        "marker": MARKERS[index]})
     pooled_fit = _fit(ax, view[x].to_numpy(), view[y].to_numpy(), "#303030") if fit_mode == "pooled" else None
+    pooled_r = _r(view[x].to_numpy(), view[y].to_numpy(), correlation) if group and scope in {"pooled", "both"} else None
     if group:
         ax.legend(loc="best", title=group, frameon=True, framealpha=0.94, borderpad=0.4)
     summary = ", ".join(f"{entry['label'] + ': ' if entry['label'] else ''}n={entry['n']}"
                         + (f", r={entry['r']:.3f}" if entry["r"] is not None else "")
                         for entry in groups)
     note = f"Individual observations ({summary})"
-    if correlation != "none":
+    if correlation != "none" and (not group or scope != "pooled"):
         note += f". Coefficients are {correlation.capitalize()} r" + (" within groups" if group else "")
+    if pooled_r is not None:
+        note += f". Pooled {correlation.capitalize()} r={pooled_r:.3f} (n={len(view)} across groups)"
     if pooled_fit or any(entry["fit"] for entry in groups):
         note += ". Dashed line shows " + ("pooled" if pooled_fit else "within-group") + " ordinary least squares"
     if fit_mode != "none" and not (pooled_fit or all(entry["fit"] is not None for entry in groups)):
         note += ". A fit requires at least three pairs and a varying x"
-    return {"groups": groups, "correlation": correlation, "pooled_fit": pooled_fit, "note": note,
+    return {"groups": groups, "correlation": correlation, "correlation_scope": scope,
+            "pooled_r": pooled_r, "pooled_fit": pooled_fit, "note": note,
             "artist_ok": all(entry["artist_ok"] for entry in groups)}
 
 
@@ -224,11 +231,9 @@ def _error_bounds(values, method):
     if method == "sem":
         return [center - sd / np.sqrt(n), center + sd / np.sqrt(n)]
     if method == "ci95":
-        try:
-            from scipy.stats import t
-        except ImportError as error:
-            raise CaseError("95% t confidence intervals require SciPy") from error
-        half = float(t.ppf(0.975, n - 1)) * sd / np.sqrt(n)
+        from intervals import critical_t95
+
+        half = critical_t95(n - 1) * sd / np.sqrt(n)
         return [center - half, center + half]
     raise CaseError("Error bars must be none, sd, sem or ci95")
 
@@ -236,16 +241,24 @@ def _error_bounds(values, method):
 def _compare(ax, kind, panel, view, x, y):
     groups = _groups(view, x, panel.get("order"), limit=16)
     entries, verified = [], True
+    unit = panel.get("unit")
     show_log = panel.get("yscale") == "log"
-    error = panel.get("error", "sd" if kind == "bar_mean_err" else "none")
+    error = panel.get("error", "sd" if kind in {"bar_mean_err", "point_interval"} else "none")
     if kind == "bar_mean_err" and show_log:
         raise CaseError("Mean bars use a zero baseline. Use a point or box panel for a log scale.")
     for index, (label, sub) in enumerate(groups):
         vals = sub[y].to_numpy(dtype=float)
+        units = []
+        if unit:
+            for label_unit, rows in sub.groupby(unit, sort=False):
+                units.append({"label": str(label_unit), "source_rows": _row_ids(rows), "mean": float(rows[y].mean())})
+            vals = np.asarray([item["mean"] for item in units], dtype=float)
         stats = cbook.boxplot_stats(vals, whis=1.5)[0]
         entry = {"label": label, "source_rows": _row_ids(sub), "n": len(vals),
                  "mean": float(np.mean(vals)), "sd": float(np.std(vals, ddof=1)) if len(vals) > 1 else None,
                  **{key: float(stats[key]) for key in ("q1", "med", "q3", "whislo", "whishi")}}
+        if unit:
+            entry.update({"units": units, "n_observations": len(sub)})
         color = COLORS[index % len(COLORS)]
         if kind == "box_strip":
             box = ax.bxp([stats], positions=[index], widths=0.47, manage_ticks=False, showfliers=False,
@@ -261,31 +274,67 @@ def _compare(ax, kind, panel, view, x, y):
             entry["error_bounds"] = bounds
             mean = entry["mean"]
             asymmetric = [[mean - bounds[0]], [bounds[1] - mean]] if bounds else None
-            bars = ax.bar(index, mean, color=color, alpha=0.82, width=0.66, edgecolor="#303030",
-                          linewidth=0.5, hatch=("/", "", "\\", ".", "o")[index % 5],
-                          yerr=asymmetric, capsize=2.5)
-            verified &= bool(np.isclose(bars[0].get_height(), mean))
+            if kind == "point_interval":
+                bars = ax.errorbar([index], [mean], yerr=asymmetric, fmt=MARKERS[index % len(MARKERS)],
+                                   capsize=3, color=color, markeredgecolor="#303030", markersize=5)
+                verified &= bool(np.allclose(bars.lines[0].get_ydata(), [mean]))
+            else:
+                bars = ax.bar(index, mean, color=color, alpha=0.82, width=0.66, edgecolor="#303030",
+                              linewidth=0.5, hatch=("/", "", "\\", ".", "o")[index % 5],
+                              yerr=asymmetric, capsize=2.5)
+                verified &= bool(np.isclose(bars[0].get_height(), mean))
+                bars = bars.errorbar
             if bounds:
-                endpoints = bars.errorbar.lines[2][0].get_segments()[0][:, 1]
+                endpoints = bars.lines[2][0].get_segments()[0][:, 1]
                 verified &= bool(np.allclose(endpoints, bounds))
         entries.append(entry)
-    ax.set_xticks(range(len(entries)), [wrap(entry["label"], 16) + f"\n(n={entry['n']})" for entry in entries],
+    if unit:
+        count_labels = panel.get("count_labels", {})
+        if not isinstance(count_labels, dict) or any(
+            not isinstance(label, str) or not label.strip() for label in count_labels.values()
+        ):
+            raise CaseError("count_labels must map units and observations to display text")
+        unit_label = count_labels.get("units", "Units")
+        observation_label = count_labels.get("observations", "Observations")
+        tick_labels = [
+            "\n".join((
+                wrap(entry["label"], 16),
+                wrap(f"{unit_label}: {entry['n']}", 24),
+                wrap(f"{observation_label}: {entry['n_observations']}", 24),
+            ))
+            for entry in entries
+        ]
+    else:
+        tick_labels = [wrap(entry["label"], 16) + f"\n(n={entry['n']})" for entry in entries]
+    ax.set_xticks(range(len(entries)), tick_labels,
                   rotation=30 if len(entries) > 5 else 0,
                   ha="right" if len(entries) > 5 else "center")
     if kind == "box_strip":
-        note = "Dots are individual observations. The box is Q1–Q3 with the median. Whiskers reach observed values within 1.5×IQR"
+        note = ("Dots are within-unit means" if unit else "Dots are individual observations")
+        note += ". The box is Q1–Q3 with the median. Whiskers reach values within 1.5×IQR"
     else:
-        low, high = ax.get_ylim()
-        ax.set_ylim(min(0, low if low < 0 and any(
-            item["mean"] < 0 or (item["error_bounds"] and item["error_bounds"][0] < 0) for item in entries
-        ) else 0), max(0, high))
+        if kind == "bar_mean_err":
+            low, high = ax.get_ylim()
+            ax.set_ylim(min(0, low if low < 0 and any(
+                item["mean"] < 0 or (item["error_bounds"] and item["error_bounds"][0] < 0) for item in entries
+            ) else 0), max(0, high))
         descriptors = {"none": "no error bars", "sd": "±1 sample SD", "sem": "±1 standard error of the mean",
                        "ci95": "two-sided 95% Student t confidence interval for the mean"}
-        note = "Bars show means. Error bars are " + descriptors[error] if error != "none" else "Bars show means"
+        note = "Points show means" if kind == "point_interval" else "Bars show means"
+        if error != "none":
+            note += ". Error bars are " + descriptors[error]
         if error != "none" and any(item["error_bounds"] is None for item in entries):
             note += ". Error bar width is unavailable for n < 2"
-    note += ". " + ", ".join(f"{entry['label']} n={entry['n']}" for entry in entries)
-    return {"groups": entries, "error_definition": error if kind == "bar_mean_err" else None,
+    if unit:
+        note += f". {unit} is the analysis unit. Each included unit contributes one mean with equal weight"
+        counts = [f"{entry['label']} ({unit_label}: {entry['n']}, {observation_label}: {entry['n_observations']})"
+                  for entry in entries]
+    else:
+        counts = [f"{entry['label']} n={entry['n']} records" for entry in entries]
+        if kind != "box_strip" and error in {"sem", "ci95"}:
+            note += ". The calculation assumes independent records"
+    note += ". " + ", ".join(counts)
+    return {"groups": entries, "unit": unit, "error_definition": error if kind != "box_strip" else None,
             "artist_ok": bool(verified), "note": note}
 
 
@@ -308,19 +357,24 @@ def _counts(ax, panel, view, x):
 
 def _trend(ax, panel, view, x, y, group):
     if not pd.api.types.is_numeric_dtype(view[x]):
-        view = view.assign(**{x: pd.to_datetime(view[x], errors="coerce", format="mixed")}).dropna(subset=[x])
+        view = view.assign(**{x: _date_values(view[x])}).dropna(subset=[x])
     if view.empty:
         raise CaseError(f"No readable time values in {x!r}")
     groups, checked = [], True
+    included = view[view[y].notna()]
+    if included.empty:
+        raise CaseError(f"No measured values in {y!r}")
     for index, (label, sub) in enumerate(_groups(view, group, panel.get("order"))):
         ordered = sub.sort_values(x, kind="stable")
         if ordered[x].duplicated().any():
             raise CaseError(f"Repeated x values in {x!r}. Use scatter or an explicitly aggregated query.")
         line, = ax.plot(ordered[x], ordered[y], marker=MARKERS[index], linestyle=LINESTYLES[index],
                        linewidth=1.0, markersize=3.5, color=COLORS[index], label=label)
-        checked &= bool(np.array_equal(line.get_ydata(), ordered[y].to_numpy()))
-        groups.append({"label": label, "source_rows": _row_ids(ordered), "n": len(ordered),
-                       "x_values": [str(value) for value in ordered[x]], "y_values": ordered[y].tolist()})
+        checked &= bool(np.array_equal(line.get_ydata(), ordered[y].to_numpy(dtype=float), equal_nan=True))
+        valid = ordered[ordered[y].notna()]
+        groups.append({"label": label, "source_rows": _row_ids(valid), "n": len(valid),
+                       "gap_source_rows": _row_ids(ordered[ordered[y].isna()]),
+                       "x_values": [str(value) for value in valid[x]], "y_values": valid[y].tolist()})
     if group:
         ax.legend(title=group, frameon=False)
     if pd.api.types.is_datetime64_any_dtype(view[x]):
@@ -329,8 +383,12 @@ def _trend(ax, panel, view, x, y, group):
         locator = AutoDateLocator(minticks=3, maxticks=6)
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
-    return {"groups": groups, "artist_ok": checked, "source_rows": _row_ids(view), "n": len(view),
-            "note": f"Observed points joined in x order within each series, n={len(view)}"}
+    gaps = len(view) - len(included)
+    note = f"Observed points joined in x order within each series, n={len(included)}"
+    if gaps:
+        note += f". Breaks mark {gaps} positions with an unavailable y value"
+    return {"groups": groups, "artist_ok": checked, "source_rows": _row_ids(included), "n": len(included),
+            "ordered_positions": len(view), "date_axis": pd.api.types.is_datetime64_any_dtype(view[x]), "note": note}
 
 
 def _heatmap(ax, panel, frame, dictionary):
@@ -380,9 +438,12 @@ def render_panel(ax, panel, frame, dictionary, letter):
     x, y, group = (panel.get(key) for key in ("x", "y", "group"))
     expected = {
         "scatter": (x, y), "line": (x, y), "hist": (y,), "box_strip": (x, y),
-        "bar_mean_err": (x, y), "bar_count": (x,), "corr_heatmap": (),
+        "bar_mean_err": (x, y), "point_interval": (x, y), "bar_count": (x,), "corr_heatmap": (),
     }[kind]
-    columns = list(expected) + ([group] if group and kind in {"scatter", "line"} else [])
+    unit = panel.get("unit")
+    if unit and kind not in {"box_strip", "bar_mean_err", "point_interval"}:
+        raise CaseError("Within-unit aggregation applies to distribution and mean comparison panels")
+    columns = list(expected) + ([group] if group and kind in {"scatter", "line"} else []) + ([unit] if unit else [])
     if any(column not in frame for column in columns) or len(columns) != len(set(columns)):
         raise CaseError(f"{kind} requires distinct columns from the input: {columns}")
     log_columns = [column for axis, column in (("x", x), ("y", y)) if panel.get(axis + "scale") == "log"]
@@ -392,10 +453,18 @@ def render_panel(ax, panel, frame, dictionary, letter):
         ) or (kind == "box_strip" and x in log_columns)
     ):
         raise CaseError(f"Unsupported log axis for {kind}")
-    view = _subset(frame, columns, log_columns) if columns else frame
+    if kind == "line":
+        view = frame[columns].dropna(subset=[x] + ([group] if group else []))
+        if x in log_columns:
+            view = view[view[x] > 0]
+        if y in log_columns:
+            view = view.assign(**{y: view[y].where(view[y] > 0)})
+    else:
+        view = _subset(frame, columns, log_columns) if columns else frame
     default_title = {
         "scatter": "Association", "line": "Ordered observations", "hist": "Distribution",
-        "box_strip": "Group distributions", "bar_mean_err": "Group means", "bar_count": "Group composition",
+        "box_strip": "Group distributions", "bar_mean_err": "Group means", "point_interval": "Group means and intervals",
+        "bar_count": "Group composition",
         "corr_heatmap": "Correlation matrix",
     }[kind]
     if kind == "scatter":
@@ -404,7 +473,7 @@ def render_panel(ax, panel, frame, dictionary, letter):
         result = _histogram(ax, panel, view, y)
         ax.set_xlabel(_axis_label(y, dictionary))
         ax.set_ylabel("Count")
-    elif kind in {"bar_mean_err", "box_strip"}:
+    elif kind in {"bar_mean_err", "box_strip", "point_interval"}:
         result = _compare(ax, kind, panel, view, x, y)
     elif kind == "bar_count":
         result = _counts(ax, panel, view, x)
@@ -413,7 +482,7 @@ def render_panel(ax, panel, frame, dictionary, letter):
         result = _trend(ax, panel, view, x, y, group)
     else:
         result = _heatmap(ax, panel, frame, dictionary)
-    if kind in {"line", "scatter", "bar_mean_err", "box_strip"}:
+    if kind in {"line", "scatter", "bar_mean_err", "point_interval", "box_strip"}:
         ax.set_xlabel(_axis_label(x, dictionary))
         ax.set_ylabel(_axis_label(y, dictionary))
     for axis, column in (("x", x), ("y", y)):

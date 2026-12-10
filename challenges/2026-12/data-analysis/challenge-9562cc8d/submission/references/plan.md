@@ -10,19 +10,21 @@
 |---|---|---|
 | 连续量分布 | `hist` 加 `y`，可指定 `bins` | 报区间边界和样本数。指定边界时列出落在范围外的观测数。 |
 | 类别间连续量比较 | `box_strip` 加 `x`、`y` | 一组一箱，保留原始点。箱内线为中位数，箱体是 Q1–Q3，须按 1.5×IQR 规则解释。 |
-| 比较均值与误差 | `bar_mean_err` 加 `x`、`y`、`error` | 柱从零开始，误差可选 `none`、`sd`、`sem`、`ci95`。`ci95` 采用 Student t 区间并依赖 SciPy，需核对独立性与均值区间假设。n<2 时缺少可估的误差。 |
-| 观测配对与相关 | `scatter` 加 `x`、`y`，可加 `group` | 颜色和点形同时编码分组。按 `correlation` 选 `pearson`、`spearman` 或 `none`。仅明确需要时指定 `fit: "pooled"` 或 `"by_group"`。 |
+| 比较均值与误差 | `bar_mean_err` 或 `point_interval` 加 `x`、`y`、`error` | 柱从零开始。误差可选 `none`、`sd`、`sem`、`ci95`。用 `unit` 按实际实验单位等权汇总。n<2 时缺少可估的误差。 |
+| 观测配对与相关 | `scatter` 加 `x`、`y`，可加 `group` | 颜色和点形同时编码分组。按 `correlation` 选 `pearson`、`spearman` 或 `none`。分组时用 `correlation_scope` 选择 `groups`、`pooled` 或 `both`。仅明确需要时指定拟合。 |
 | 按顺序记录的变化 | `line` 加 `x`、`y`，可加 `group` | 组内按 x 排序。重复 x 时使用散点，或按任务要求先做显式汇总。时点间线段只表示连接，应在图注解释缺测间隔。 |
 | 类别计数和构成 | `bar_count` 加 `x` | `normalize: true` 时使用具有类别标签的记录数为分母。用条长比较类别和直接标签确认映射。 |
 | 多变量关联 | `corr_heatmap` 加 `columns` | 选明确定义的列。类别代码和 ID 应单列说明。色标固定在 −1 到 1，保留逐格配对 n。可用 `method` 选 Pearson/Spearman，`missing` 选 `pairwise` 或 `listwise`。 |
 
 对于散点或折线，可用 `xscale: "log"` 或 `yscale: "log"` 显式声明显示对数轴。箱线只支持 y 对数轴。清洗日志和面板数据会记录排除，线性拟合需要明确分析尺度。均值柱和标题的统计口径以案例为准。未提供能支持推断的设计或检验条件时，报告描述统计、关联及局限。
 
-同一张图的 `layout` 可设 `span` 为 `single` 或 `double`，并覆盖 `width_mm`、`height_mm`、`columns` 和 `dpi`。用 `separate: true` 单独导出每个面板。Nature 预设宽 89 或 183 mm，450 dpi，以 PDF 或 SVG 作为可编辑文件。按目标期刊及实际尺寸核查标注。数值列给出真实单位，缺失单位时记录来源未提供。环境中缺中文字体时用已安装的适配字体并检查缺字，SVG 的编辑端同样需要可用字体。 [Nature 终稿指南](https://www.nature.com/nature/for-authors/final-submission)
+声明 `unit` 的面板会在刻度和图注中给出实验单位数及原始观测数。用 `"count_labels":{"units":"Pots","observations":"Plant measurements"}` 按任务标注两者。采用单栏导出时请检查组名与计数是否清晰。
+
+同一张图的 `layout` 可设 `span` 为 `single` 或 `double`，并覆盖 `width_mm`、`height_mm`、`columns` 和 `dpi`。用 `separate: true` 单独导出每个面板，用 `formats: ["tiff"]` 额外导出 TIFF。面板可声明唯一的 `id`（a 到 h）。Nature 预设宽 89 或 183 mm，450 dpi，以 PDF 或 SVG 作为可编辑文件。数值列给出实际单位。SVG 的编辑端需要可用字体。 [Nature 终稿指南](https://www.nature.com/nature/for-authors/final-submission)
 
 ## 检查输出契约
 
-常用字段名和别名会按声明的结构或类型填入。可以用 `field_map` 显式指定本题特有字段，键为原始字段名，值为 `canonical` 中以点分隔的路径，例如 `{"pearson_figure": "figures.0.pdf"}`、`{"n_input_rows": "statistics.n_rows_raw"}`。数组下标从零起。使用 `result.json` 的 `output_contract_echo.missing_required` 核对所有必需值。有未填的关键字段时查看现有产物，补齐真实分析或明确标注 partial。
+常用字段名和别名会按声明的结构或类型填入。用 `field_map` 将特有字段映射到 `canonical` 的路径。例如 `{"pearson_r":"statistics.panels.b.groups.0.r"}`。嵌套结果也可按子字段映射，例如 `{"counts":{"n":"statistics.n_rows_analysed"}}`。数组下标从零起。检查 `output_contract_echo.missing_required`。有关键字段未满足时补齐真实分析，或交付带原因的部分结果。
 
 ## 复跑及独立核验
 
