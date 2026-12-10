@@ -9,9 +9,11 @@ from pathlib import Path
 
 from assemble import build_bundle, judgment_template, merge_judgments, project, write_outputs
 from contract import check_anchors, check_artifacts, check_result, get_contract
+from delivery import finalize
 from discovery import discover, find_case, write_plan
 from identity import Resolver, coverage, merge
-from sources import adapt_source, escape, load_json, map_row, read_rows, write_json
+from provenance import check_record_bindings
+from sources import adapt_source, embedded_query, escape, load_json, map_row, read_rows, write_json
 from workflows import compare_imports, expand, quality, queries, read_graph, screen
 
 
@@ -61,6 +63,9 @@ def assemble_case(root, plan, ledger, case_path=None, judgments=None, result_dir
     evidence_errors, evidence_manual = check_anchors(result, root)
     contract_errors.extend(evidence_errors)
     unchecked.extend(evidence_manual)
+    binding_errors, binding_manual = check_record_bindings(result, ledger)
+    contract_errors.extend(binding_errors)
+    unchecked.extend(binding_manual)
     if result_dir is not None:
         output_dir = Path(result_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -89,8 +94,93 @@ def brief_anchor(selected):
     pointer = selected.get("pointer")
     if (isinstance(locator, str) and (locator == "" or locator.startswith("/"))
             and isinstance(pointer, str) and (pointer == "" or pointer.startswith("/"))):
-        evidence["json_pointer"] = locator + pointer
+        evidence["pointer"] = evidence["json_pointer"] = locator + pointer
+        evidence.pop("locator", None)
     return evidence
+
+
+def query_summary(query, records):
+    view = {key: query[key] for key in ("id", "state", "mode", "predicate", "batches",
+                                      "works_in_response_order", "iteration", "bounded_batches", "error",
+                                      "raw_occurrences", "unique_editions", "scope_states", "incomplete_batches")
+            if key in query}
+    view["hits"] = len(query["hits"])
+    if "works_in_response_order" in query:
+        view["dois_in_response_order"] = [records[key]["fields"]["doi"]
+                                          for key in query["works_in_response_order"]]
+    if "iteration" in query and "added_hits" in query["iteration"]:
+        view["iteration"] = dict(query["iteration"])
+        view["iteration"]["dois"] = {key: [records[work]["fields"]["doi"] for work in query["iteration"][key]]
+                                     for key in ("added_hits", "retained_hits", "no_longer_hits")}
+    if "source_stats" in query:
+        view["source_stats"] = []
+        for item in query["source_stats"]:
+            entry = {key: item[key] for key in ("source", "state", "retained_rows", "reported_total", "edition_ids", "states")}
+            if len(item["request_groups"]) > 1 or any(len(group["observed_totals"]) > 1 for group in item["request_groups"]):
+                entry["request_groups"] = [{key: group[key] for key in ("request", "retained_rows", "observed_totals", "states")}
+                                           for group in item["request_groups"]]
+            view["source_stats"].append(entry)
+    if query.get("mode") == "local":
+        confirmed = set(query.get("works_in_response_order", []))
+        view["unknown_editions"] = list(dict.fromkeys(item["work"] for item in query["outcomes"]
+                                                     if item["state"] == "unknown" and item["work"]
+                                                     and item["work"] not in confirmed))
+        view["hard_exclusions"] = query.get("hard_exclusions", [])
+        view["term_evidence"] = {item["work"]: [{"term": match["term"], "quote": match["quote"], **brief_anchor(match)}
+                                               for match in item["matched_terms"]]
+                                 for item in query["outcomes"]
+                                 if "occurrences" in item and item.get("matched_terms") and item["state"] == "match"}
+    return view
+
+
+def reference_summary(expansion, graphs, records):
+    paths, boundaries = [], []
+    for item in expansion.get("paths_by_seed", {}).values():
+        seed = item["seed"]["input"]
+        for direction, reached in item["paths_by_direction"].items():
+            for row in sorted(reached, key=lambda row: (row["hops"], row["work"])):
+                steps = [{"edge": edge["source_edge_id"] or edge["edge"], "file": edge["file"],
+                          "pointer": edge["locator"], "to_work": edge["to_work"]} for edge in row["path"]]
+                path = {"seed": seed, "direction": direction, "target": row["work"], "hops": row["hops"]}
+                if aliases := records[row["work"]]["aliases"]:
+                    path["target_aliases"] = aliases
+                if len({edge["file"] for edge in steps}) == 1 and all(edge["pointer"].startswith("/") for edge in steps):
+                    path.update(file=steps[0]["file"], edge_ids=[edge["edge"] for edge in steps],
+                                edge_pointers=[edge["pointer"] for edge in steps])
+                else:
+                    path["steps"] = steps
+                paths.append(path)
+        boundaries.extend({"seed": seed, "direction": gap["direction"], "target": gap["endpoint"]["input"],
+                           "edge": gap["source_edge_id"] or gap["edge"], "file": gap["file"],
+                           "pointer": gap["locator"]} for gap in item["unresolved"])
+    graph_states = expansion.get("graph_states", {})
+    return {"id": expansion["id"], "state": expansion["state"], "max_depth": expansion.get("max_depth"),
+            "paths": paths, "boundaries": boundaries, "comparison": expansion.get("comparison"),
+            "graph_states": graph_states,
+            "graph_gaps": [{"id": key, "state": state, "file": graphs[key].get("file"),
+                            "reason": graphs[key].get("error"), "issues": graphs[key].get("issues", [])}
+                           for key, state in graph_states.items() if state != "read"],
+            "unresolved_seeds": [seed for seed in expansion.get("seeds", []) if not seed["work"]],
+            "error": expansion.get("error")}
+
+
+def import_summary(comparison, records):
+    fields = ("id", "state", "present_in_both", "only_observed_in_previous", "only_observed_in_current",
+              "unresolved_raw_ids_observed_in_both", "reason", "error")
+    view = {key: comparison[key] for key in fields if key in comparison}
+    for side in ("previous", "current"):
+        if side in comparison:
+            snapshot = comparison[side]
+            entries = []
+            for entry in snapshot.get("observed_entries", []):
+                item = {key: entry[key] for key in ("work", "state", "input") if key in entry} | brief_anchor(entry)
+                if record := records.get(entry["work"]):
+                    item["doi"] = record["fields"]["doi"]
+                entries.append(item)
+            view[side] = {"state": snapshot["state"], "entries": entries,
+                "unavailable_or_partial_batches": snapshot["unavailable_or_partial_batches"]}
+    view["observed_field_differences"] = comparison.get("observed_field_differences", [])
+    return view
 
 
 def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_dir=None, plan_path=None):
@@ -138,24 +228,35 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                     evidence[field]["raw_excerpt"] = selected["raw"][:450 if field == "abstract" else 250]
             if choices.get("has_alternatives") or choices.get("state") == "conflict":
                 if field != "abstract":
-                    conflicts[field] = [{"value": item["value"], **brief_anchor(item)}
+                    conflicts[field] = [{"value": item["value"], "raw": item["raw"], **brief_anchor(item)}
                                         for item in choices["observations"] if item["state"] == "present"]
-        records.append({"id": edition["id"], "sources": edition["sources"], "members": edition["members"],
+        source_records = [{"source": batches[raw[member]["batch"]]["source_label"],
+                           "role": batches[raw[member]["batch"]]["role"],
+                           "file": raw[member]["file"], "locator": raw[member]["locator"]}
+                          for member in edition["members"]]
+        records.append({"id": edition["id"], "sources": list(dict.fromkeys(item["source"] for item in source_records)),
+                        "members": edition["members"],
                         "scope": scopes[edition["id"]],
-                        "source_records": [{"source": batches[raw[member]["batch"]]["source_label"],
-                                            "file": raw[member]["file"], "locator": raw[member]["locator"]}
-                                           for member in edition["members"]],
+                        "source_records": source_records,
                         "aliases": sorted({str(alias["value"]) for member in edition["members"]
                                            for alias in raw[member]["aliases"]}),
                         "fields": {field: selected.get("value") if selected else None
                                    for field, selected in fields.items() if field != "abstract"},
                         "evidence": evidence, **({"field_conflicts": conflicts} if conflicts else {})})
+    by_edition = {item["id"]: item for item in records}
     preview = None
     if get_contract(case)[0] is not None:
         draft, gaps = project(bundle, case)
         write_json(work / "result.preview.json", {"result": draft, "unmapped": gaps})
         preview = {"file": "result.preview.json", "blocking_fields": [gap["path"] for gap in gaps if gap.get("blocking")]}
     topic_sources = ledger["topic_coverage"]["per_source"]
+    provider_labels = {batch["source"]: batch["source_label"] for batch in reversed(ledger["batches"])}
+    shared = []
+    for overlap in ledger["topic_coverage"]["overlaps"]:
+        left, right = overlap["sources"]
+        editions = sorted(set(topic_sources[left]["works"]) & set(topic_sources[right]["works"]))
+        shared.append({"sources": [provider_labels.get(key, key) for key in (left, right)], "editions": editions,
+                       "dois": [by_edition[work]["fields"]["doi"] for work in editions]})
     summary = {
         "case_id": ledger.get("case_id"),
         "ledger_state": ledger.get("ledger_state"),
@@ -167,16 +268,13 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                    "unique_editions": ledger["coverage"].get("unique_editions"),
                    "topic_raw_occurrences": ledger.get("topic_coverage", {}).get("raw_occurrences"),
                    "topic_unique_editions": ledger.get("topic_coverage", {}).get("unique_editions")},
-        "topic_coverage": {key: {"editions": value["works"], "only_here": value["exclusive_in_inputs"]}
+        "topic_coverage": {provider_labels.get(key, key): {"editions": value["works"], "only_here": value["exclusive_in_inputs"],
+                           "dois": [by_edition[work]["fields"]["doi"] for work in value["works"]],
+                           "only_here_dois": [by_edition[work]["fields"]["doi"] for work in value["exclusive_in_inputs"]]}
                            for key, value in topic_sources.items()},
-        "topic_shared": [{"sources": item["sources"],
-                          "editions": sorted(set(topic_sources[item["sources"][0]]["works"]) &
-                                             set(topic_sources[item["sources"][1]]["works"]))}
-                         for item in ledger["topic_coverage"]["overlaps"]],
+        "topic_shared": shared,
         "outside_topic": [item["id"] for item in records if "topic_search" not in item["scope"]],
-        "queries": [{key: item[key] for key in ("id", "state", "mode", "predicate", "batches",
-                                               "works_in_response_order", "iteration", "bounded_batches", "error")
-                     if key in item} | {"hits": len(item["hits"])} for item in ledger["queries"]],
+        "queries": [query_summary(item, by_edition) for item in ledger["queries"]],
         "source_gaps": ledger.get("source_gaps", []),
         "bounded_pages": ledger.get("bounded_pages", []),
         "identity_review": len(ledger.get("identity_review", [])),
@@ -190,11 +288,10 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
         "reference_edges": [{key: edge[key] for key in ("id", "source_edge_id", "file", "locator", "observed_relation", "from", "to", "is_citation")}
                             for edge in ledger["reference_edges"]],
         "reference_expansions": ledger["reference_expansions"],
-        "import_comparisons": [{key: item[key] for key in ("id", "state", "present_in_both", "only_observed_in_previous",
-                                                         "only_observed_in_current", "previous", "current") if key in item}
-                               for item in ledger["local_import_comparisons"]],
-        "quality_claims": [claim for claim in ledger["quality"]["observed_claims"] if claim.get("target") or claim.get("claim") in
-                           {"type", "publication_status"}],
+        "reference_paths": [reference_summary(item, ledger["graphs"], by_edition) for item in ledger["reference_expansions"]],
+        "import_comparisons": [import_summary(item, by_edition) for item in ledger["local_import_comparisons"]],
+        "quality_claims": [claim | {"evidence": brief_anchor(claim["evidence"]) | {"raw": claim["evidence"].get("raw")}}
+                           for claim in ledger["quality"]["observed_claims"]],
     }
     write_json(work / "summary.json", summary)
     lines = ["# Prepared federation run", "",
@@ -238,11 +335,21 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
 
 def terminal_summary(summary):
     """Bound terminal size while keeping the complete evidence packet on disk."""
-    limits = {"works": 16, "reference_edges": 24, "quality_claims": 24}
-    result = {key: value[:limits[key]] if key in limits else value for key, value in summary.items()}
+    limits = {"works": 16, "reference_edges": 24, "quality_claims": 24, "batches": 24, "queries": 16}
+    result = {key: value[:limits[key]] if key in limits else value for key, value in summary.items()
+              if key not in {"judgments_filled", "judgments_unassessed"}}
     if summary["reference_expansions"]:
         result["reference_edges"] = []
-    omitted = {key: len(summary[key]) - len(result[key]) for key in limits if len(summary[key]) > len(result[key])}
+        result.pop("reference_expansions")
+    omitted = {key: len(summary[key]) - len(result[key]) for key in limits
+               if key in summary and len(summary[key]) > len(result[key])}
+    if len(json.dumps(result, ensure_ascii=False)) > 20000:
+        for key in ("works", "reference_paths", "import_comparisons", "quality_claims", "queries"):
+            if result.get(key):
+                omitted[key] = len(summary[key])
+                result.pop(key)
+                if len(json.dumps(result, ensure_ascii=False)) <= 20000:
+                    break
     if omitted:
         result["additional_in_summary_json"] = omitted
     return result
@@ -319,18 +426,18 @@ def source_batch(root, spec):
         if not isinstance(fields, dict) or any(not isinstance(paths, (str, list)) for paths in fields.values()):
             raise ValueError("Field overrides must be a map from a field to JSON pointer(s)")
         mapped = [map_row(row, adapter, fields, locator, info["file"], info["id"], source, lines,
-                          f"{info['id']}:{index}") | {"adapter": adapter}
+                          f"{info['id']}:{index}") | {"adapter": adapter, "role": role}
                   for index, (locator, row, lines) in enumerate(rows, 1)]
         info["rows"] = len(mapped)
         info["unassigned_rows"] = sum(bool(row["issues"]) for row in mapped)
         receipts = info.get("observed_response", {})
         if role == "search" and info["request"] is None:
-            for pointer in ("/request/query", "/request/queryString", "/searchRequest/queryString"):
-                query = receipts.get(pointer)
-                if isinstance(query, str) and query.strip():
-                    info["request"] = {"query": query}
-                    info["request_evidence"] = f"{info['file']}#{pointer}"
-                    break
+            request, pointer = embedded_query(receipts.get, adapter)
+            if request is None and isinstance(receipts.get("/request/query"), str) and receipts["/request/query"].strip():
+                request, pointer = {"query": receipts["/request/query"]}, "/request/query"
+            if request is not None:
+                info["request"] = request
+                info["request_evidence"] = f"{info['file']}#{pointer}"
         http_status = receipts.get("/http_status", receipts.get("/status_code"))
         response_state = receipts.get("/status")
         response_state = response_state.strip().casefold() if isinstance(response_state, str) else None
@@ -430,6 +537,7 @@ def main():
     verifier.add_argument("--case", type=Path)
     verifier.add_argument("--result", type=Path)
     verifier.add_argument("--evidence-root", type=Path, help="Verify supported evidence anchors against the case input")
+    verifier.add_argument("--prepared-ledger", type=Path, help="Check explicit edition bindings against a prepared ledger")
     discoverer = commands.add_parser("discover", help="Recognise supplied responses and draft a replay plan")
     discoverer.add_argument("--input", type=Path, required=True)
     discoverer.add_argument("--out", type=Path, required=True)
@@ -451,6 +559,12 @@ def main():
     assembler.add_argument("--override", type=Path)
     assembler.add_argument("--native", type=Path)
     assembler.add_argument("--work", type=Path)
+    finisher = commands.add_parser("finish", help="Validate a native result and publish it with declared linked tables")
+    finisher.add_argument("--input", type=Path, required=True)
+    finisher.add_argument("--work", type=Path, required=True)
+    finisher.add_argument("--out", type=Path, required=True)
+    finisher.add_argument("--case", type=Path)
+    finisher.add_argument("--native", type=Path, help="Defaults to WORK/result.native.json")
     preparer = commands.add_parser("prepare", help="Discover, replay, write the judgment template and a short summary")
     preparer.add_argument("--input", type=Path, required=True)
     preparer.add_argument("--work", type=Path, required=True)
@@ -507,6 +621,23 @@ def main():
             write_json(args.out, template)
             print(f"Wrote {len(template['works'])} judgment row(s) to {args.out}")
             return 0
+        if args.command == "finish":
+            root = args.input.resolve(strict=True)
+            case = load_json(args.case) if args.case else find_case(root)[1]
+            if case is None:
+                raise ValueError("Cannot find the original case; supply --case")
+            native = load_json(args.native or args.work / "result.native.json")
+            plan_file = args.work / "plan.json"
+            plan = load_json(plan_file) if plan_file.is_file() else discover_case(root, args.case)[0]
+            ledger = run(root, plan)
+            if isinstance(case, dict) and case.get("case_id", ledger["case_id"]) != ledger["case_id"]:
+                raise ValueError("Work plan belongs to a different case")
+            report = finalize(case, native, root, args.out, args.work, ledger=ledger)
+            report_file = args.work / "finish-report.json"
+            if not report_file.resolve().is_relative_to(root) and not report_file.resolve().is_relative_to(args.out.resolve()):
+                write_json(report_file, report)
+            print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+            return not report["final_written"]
         if args.command == "assemble":
             root = args.input.resolve(strict=True)
             plan = load_json(args.plan)
@@ -544,6 +675,10 @@ def main():
                 anchor_errors, anchor_manual = check_anchors(result, args.evidence_root)
                 errors.extend(anchor_errors)
                 unchecked.extend(anchor_manual)
+            if args.prepared_ledger:
+                binding_errors, binding_manual = check_record_bindings(result, load_json(args.prepared_ledger))
+                errors.extend(binding_errors)
+                unchecked.extend(binding_manual)
         elif args.case or args.result or not args.ledger:
             parser.error("Case-native result checking requires --case and --result together")
         for issue in errors:

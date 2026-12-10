@@ -301,6 +301,26 @@ def adapt_source(name):
             "publisher": "publisher"}.get(key, "generic")
 
 
+def embedded_query(fetch, adapter):
+    """Read the retained query and its real location from a response."""
+    if adapter == "crossref":
+        query = fetch("/message/query")
+        if isinstance(query, dict):
+            keys = ("search-terms", "bibliographic", "title", "author", "container-title",
+                    "query.bibliographic", "query.title", "query.author", "query.container-title")
+            terms = {key: query[key] for key in keys
+                     if isinstance(query.get(key), str) and query[key].strip()}
+            if terms:
+                request = {"query": terms["search-terms"]} if set(terms) == {"search-terms"} else {"params": terms}
+                return request, "/message/query"
+    if adapter == "europe_pmc":
+        for where in ("/request/queryString", "/searchRequest/queryString"):
+            query = fetch(where)
+            if isinstance(query, str) and query.strip():
+                return {"query": query}, where
+    return None, None
+
+
 def read_rows(root, spec, adapter="generic"):
     """Return rows with original coordinates, transport evidence, and unreadable lines."""
     path = local_path(root, spec["file"])

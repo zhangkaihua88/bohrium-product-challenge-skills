@@ -35,9 +35,10 @@ PLURAL_POINTER_KEYS = ("edge_pointers", "pointers")
 LOCATOR_KEYS = ("locator",)
 LINE_KEYS = ("lines", "line")
 QUOTE_KEYS = ("quote",)
-LINK_KEYS = ("result_pointer", "values_from")
+LINK_KEYS = ("result_pointer", "rows_from", "values_from")
 HEADER_KEYS = ("header", "headers")
 COUNT_KEYS = ("rows", "row_count", "count")
+ARTIFACT_KEYS = ("artifacts", "files", "deliverables", "required_artifacts")
 
 
 def basic_schema(value, schema, path, errors, unchecked):
@@ -48,6 +49,8 @@ def basic_schema(value, schema, path, errors, unchecked):
              "$schema", "title", "description", "default", "examples", "$comment",
              "minItems", "maxItems", "minLength", "maxLength", "pattern", "minimum", "maximum",
              "exclusiveMinimum", "exclusiveMaximum", "uniqueItems", "minProperties", "maxProperties"}
+    if path == "result":
+        known.update(ARTIFACT_KEYS)
     unchecked.update(f"{path} {key}" for key in schema.keys() - known)
     if "type" in schema:
         types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
@@ -460,7 +463,7 @@ def _artifact_declarations(case, result):
                 declarations.append(case[key])
     contract, _ = get_contract(case) if isinstance(case, (dict, list)) else (None, [])
     if isinstance(contract, dict):
-        for key in ("artifacts", "files", "deliverables", "required_artifacts"):
+        for key in ARTIFACT_KEYS:
             if key in contract:
                 declarations.append(contract[key])
     merged = {}
@@ -474,6 +477,9 @@ def _artifact_declarations(case, result):
             if key is None:
                 order.append((None, descriptor))
             elif key in merged:
+                if any(descriptor.get(alias) is not None for alias in LINK_KEYS):
+                    for alias in LINK_KEYS:
+                        merged[key].pop(alias, None)
                 merged[key].update({k: v for k, v in descriptor.items() if v is not None})
             else:
                 merged[key] = dict(descriptor)
@@ -646,24 +652,19 @@ def _quote(anchor):
 
 
 def _json_pointers(anchor):
-    pointers = []
-    pointer = next((anchor[key] for key in POINTER_KEYS if isinstance(anchor.get(key), str)), None)
+    absolute = anchor.get("json_pointer")
+    if _pointer_like(absolute):
+        return [absolute]
+    pointer = anchor.get("pointer")
     locator = next((anchor[key] for key in LOCATOR_KEYS if isinstance(anchor.get(key), str)), None)
-    locator_pointer = locator if _pointer_like(locator) else None
-    if _pointer_like(pointer):
-        pointers.append(pointer)
-    if locator_pointer is not None:
-        pointers.append(locator_pointer)
-    if locator_pointer is not None and isinstance(pointer, str) and pointer.strip():
-        field = pointer.strip()
-        if not field.startswith("/"):
-            field = "/" + field
-        pointers.append(locator_pointer.rstrip("/") + field)
-    ordered = []
-    for item in pointers:
-        if item not in ordered:
-            ordered.append(item)
-    return ordered
+    if _pointer_like(locator):
+        if isinstance(pointer, str) and pointer:
+            if pointer == locator or pointer.startswith(locator + "/"):
+                return [pointer]
+            field = pointer if pointer.startswith("/") else "/" + pointer
+            return [locator + field]
+        return [locator]
+    return [pointer] if _pointer_like(pointer) else []
 
 
 def _plural_pointers(anchor):
@@ -710,7 +711,7 @@ def _check_anchor(anchor, where, root, errors, manual):
         errors.append(f"anchor {where}: file resolves outside the input directory")
         return
     if not target.exists():
-        errors.append(f"anchor {where}: named evidence file is missing: {name}")
+        errors.append(f"anchor {where}: missing file {name!r} relative to the evidence root")
         return
     if not target.is_file():
         errors.append(f"anchor {where}: named evidence path is not a file: {name}")

@@ -1,4 +1,4 @@
-# 最小调用示例 v1.2
+# 最小调用示例 v1.3
 
 以下为演示接口的合成输入。先建立工作目录 `demo`，在其中保存两个响应与一个检索计划。示例输出均标注为合成示意，不冒充正式案例结果。
 
@@ -55,6 +55,37 @@ python3 scripts/federate.py discover --input /input --out /app/work/plan.json --
 - `assemble` 写 `demo/output/result.json`，诊断记录写入 `demo/work`。结果带来源位置和逐字段依据。没有可解析契约时输出规范台账视图，有契约时投影并报告原生缺项。
 - 因输入只演示关键词查询，未填判断时条目为 `unassessed`。实际案例由执行者按研究问题填写 `include`/`exclude`/`review` 与理由。
 
-## 实际案例的快速入口
+## 原生交付示例
 
-`prepare --input demo --work demo-work` 可在不改写输入的情况下生成 `summary.json`、`ledger.json` 和判断模板。前述显式计划仍适用于自定义检索范围和字段映射。进入实际案例后，用实际契约指定的字段和文件产出结果。
+以下命令复用上述合成输入。示例先声明原生结果和关联表格，再从实际台账选取出版条目。
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+case = {"case_id": "demo", "output_contract": {
+    "type": "object", "required": ["case_id", "status", "records"],
+    "properties": {"case_id": {"type": "string"}, "status": {"type": "string"},
+                   "records": {"type": "array"}},
+    "artifacts": [{"path": "editions.csv", "header": ["doi", "year"], "rows_from": "/records"}],
+}}
+Path("demo/case.json").write_text(json.dumps(case), encoding="utf-8")
+PY
+python3 scripts/federate.py prepare --input demo --work demo-work --plan demo/plan.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+work = Path("demo-work")
+summary = json.loads((work / "summary.json").read_text(encoding="utf-8"))
+hits = set(summary["queries"][0]["works_in_response_order"])
+records = [{key: row["fields"][key] for key in ("doi", "year")}
+           for row in summary["works"] if row["id"] in hits]
+result = {"case_id": "demo", "status": "completed", "records": records}
+(work / "result.native.json").write_text(json.dumps(result), encoding="utf-8")
+PY
+python3 scripts/federate.py finish --input demo --work demo-work --out demo-output
+```
+
+`demo-output/editions.csv` 的合成示意行是 `10.5555/demo.1,2025`，与 `result.json` 同一条记录对应。实际案例还应按题面保留筛选依据、证据和未解决项。

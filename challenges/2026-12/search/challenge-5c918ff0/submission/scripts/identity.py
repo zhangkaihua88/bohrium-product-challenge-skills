@@ -192,7 +192,7 @@ def precedence(field, row, priorities):
     family = row["adapter"]
     rank = next((index for index, name in enumerate(order)
                  if name == source or (family != "generic" and adapt_source(name) == family)), len(order))
-    return rank, row["id"]
+    return rank, row.get("role") != "search", row["id"]
 
 
 def pointer(row, observation):
@@ -287,8 +287,7 @@ class Resolver:
                 for value in id_values(row, field):
                     keys.add(f"{field}:{value}")
                     self.identifiers[work][field].add(value)
-                    if field in {"doi", "pmcid", "europe_pmc_id"}:
-                        keys.add(value)
+                    keys.add(value)
             for key in keys:
                 self.by_key[key].add(work)
 
