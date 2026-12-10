@@ -66,6 +66,58 @@ def get(value, pointer, default=None):
         return default
 
 
+# Structured failures put the transport code in different places per provider.
+# Explicit code keys are trusted; bare "status"/"code" are only read when the
+# payload has no row hints, so a data envelope is not misread as a failure.
+STRONG_STATUS_POINTERS = (
+    "/http_status", "/httpStatus", "/http-status", "/status_code", "/statusCode",
+    "/error/code", "/error/status", "/error/http_status", "/error/status_code",
+    "/error/statusCode", "/errorResponse/code",
+)
+WEAK_STATUS_POINTERS = ("/status", "/code", "/response/status", "/response/code", "/meta/status")
+ERROR_STATUS = {"error", "failed", "failure", "unauthorized", "forbidden", "timeout", "rate_limited"}
+ROW_HINTS = {"doi", "DOI", "pmid", "PMID", "title", "author", "authors", "items",
+             "resultList", "referenceList", "members"}
+
+
+def _status_code(raw):
+    if type(raw) is int and 400 <= raw <= 599:
+        return raw
+    if isinstance(raw, str) and re.fullmatch(r"[45][0-9]{2}", raw.strip()):
+        return int(raw.strip())
+    return None
+
+
+def response_http_status(value):
+    """Return an observed HTTP failure code, independent of the row shape."""
+    for pointer in STRONG_STATUS_POINTERS:
+        code = _status_code(get(value, pointer))
+        if code is not None:
+            return code
+    if isinstance(value, dict) and not (ROW_HINTS & set(value)):
+        for pointer in WEAK_STATUS_POINTERS:
+            code = _status_code(get(value, pointer))
+            if code is not None:
+                return code
+    return None
+
+
+def error_only(value):
+    """True for a provider error envelope that carries no bibliographic rows."""
+    if not isinstance(value, dict):
+        return False
+    status = get(value, "/status")
+    if not (isinstance(status, str) and status.strip().casefold() in ERROR_STATUS):
+        return False
+    if ROW_HINTS & set(value):
+        return False
+    if any(isinstance(item, list) and item and key not in {"message", "errors"}
+           for key, item in value.items()):
+        return False
+    message = value.get("message")
+    return not (isinstance(message, dict) and ROW_HINTS & set(message))
+
+
 class VisibleText(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -259,31 +311,40 @@ def read_rows(root, spec, adapter="generic"):
     rows, issues = [], []
     if kind == "json":
         payload = json.loads(text)
-        pointer = spec.get("pointer")
-        if pointer is None:
-            pointer = ""
-            if adapter == "crossref" and isinstance(payload, dict) and "message" in payload:
-                pointer = "/message/items" if isinstance(get(payload, "/message/items"), list) else "/message"
-                if pointer == "/message" and not isinstance(get(payload, "/message"), dict):
-                    raise ValueError("Crossref response has neither a works list nor a work object")
-            if adapter == "europe_pmc" and isinstance(payload, dict) and "resultList" in payload:
-                pointer = "/resultList/result"
-        selected = at(payload, pointer)
-        if isinstance(selected, list):
-            rows = [(f"{pointer}/{index}", row, {}) for index, row in enumerate(selected)]
-        elif isinstance(selected, dict):
-            rows = [(pointer, selected, {})]
-        else:
-            raise ValueError(f"Selected value at {pointer!r} is neither a row nor a row array")
-        receipts = ("/status", "/status_code", "/http_status", "/message-type", "/message/query",
-                    "/message/total-results", "/message/next-cursor",
-                    "/hitCount", "/nextCursorMark", "/request", "/request/query",
-                    "/searchRequest/queryString", "/requestParameters")
+        receipts = ("/status", "/status_code", "/http_status", "/httpStatus", "/message-type", "/message/query",
+                    "/message/query/search-terms", "/message/total-results", "/message/next-cursor",
+                    "/hitCount", "/nextCursorMark", "/request", "/request/query", "/request/queryString",
+                    "/searchRequest/queryString", "/searchRequest", "/requestParameters")
         metadata["observed_response"] = {key: value for key in receipts if (value := get(payload, key)) is not None}
-        metadata["selector"] = pointer
-        if "context" in spec:
-            metadata["context"] = {key: {"pointer": where, "value": at(payload, where)}
-                                   for key, where in spec["context"].items()}
+        status = response_http_status(payload)
+        if status is not None or error_only(payload):
+            # An error body is not a data row: expose the transport code and
+            # leave the row count genuinely unknown instead of counting it as 1.
+            if status is not None:
+                metadata["observed_response"]["/http_status"] = status
+            metadata["selector"] = spec.get("pointer")
+            rows = []
+        else:
+            pointer = spec.get("pointer")
+            if pointer is None:
+                pointer = ""
+                if adapter == "crossref" and isinstance(payload, dict) and "message" in payload:
+                    pointer = "/message/items" if isinstance(get(payload, "/message/items"), list) else "/message"
+                    if pointer == "/message" and not isinstance(get(payload, "/message"), dict):
+                        raise ValueError("Crossref response has neither a works list nor a work object")
+                if adapter == "europe_pmc" and isinstance(payload, dict) and "resultList" in payload:
+                    pointer = "/resultList/result"
+            selected = at(payload, pointer)
+            if isinstance(selected, list):
+                rows = [(f"{pointer}/{index}", row, {}) for index, row in enumerate(selected)]
+            elif isinstance(selected, dict):
+                rows = [(pointer, selected, {})]
+            else:
+                raise ValueError(f"Selected value at {pointer!r} is neither a row nor a row array")
+            metadata["selector"] = pointer
+            if "context" in spec:
+                metadata["context"] = {key: {"pointer": where, "value": at(payload, where)}
+                                       for key, where in spec["context"].items()}
     elif kind in {"csv", "tsv"}:
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter="\t" if kind == "tsv" else ",", strict=True)
         if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):

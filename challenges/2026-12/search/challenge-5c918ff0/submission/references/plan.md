@@ -1,12 +1,12 @@
-# 运行接口 v1.1.0
+# 运行接口 v1.2.0
 
 从 Skill 目录运行 `python3 scripts/federate.py --help`。`--input` 指向真实材料根目录，读入 UTF-8（可带 BOM），脚本使用 Python 3.10+ 标准库，仅处理本地材料。
 
-## v1.1 自动发现、判断与投影
+## 自动发现、判断与投影
 
 ### prepare
 
-`prepare --input ROOT --work WORKDIR [--case CASE] [--brief]` 一次生成 `plan.json`、`ledger.json`、`summary.json`、`summary.md` 及 `judgments.json`。`--brief` 把摘要同时打印到终端。摘要包括批次请求、页段限制、选中的引用边、前后快照与待处理项。批次行数为 `null` 时保留量未知，已核对的空响应为 `0`。最多显示前 20 个出版条目和 24 条引用边，全量在 `ledger.json`。按实际契约写原生字段，或用可验证的判断调用 `assemble`。
+`prepare --input ROOT --work WORKDIR [--case CASE] [--plan PLAN] [--brief]` 生成计划、全量台账、摘要及判断模板。可读契约下还会写 `result.preview.json`，包含机械投影和缺项。`--plan` 可以重放已补充步骤或字段的计划，重建同一份证据摘要。`--brief` 打印有限的条目和边，并标明摘要中仍可查看的部分。全量查看 `summary.json` 和 `ledger.json`。
 
 ### discover
 
@@ -14,7 +14,7 @@
 
 - `case_id` 取自 `case.json` 的 `case_id`/`id`/`task_id`，否则用输入目录名。
 - 每个来源有唯一 `id`、`source`、`file`、`role`，并按需写 `adapter`、`pointer`、`request`、`request_evidence`、`snapshot`。
-- `search` 表示案例明确给出的检索回执，查询参数可沿声明及保存的请求核对。定位明细默认用 `metadata`。`case.json` 声明的 `queries`、`references`、`expand` 和 `imports` 在批次有效时优先。
+- `search` 表示实际检索回执，查询参数和位置从声明、清单或响应原字段提取。定位明细默认用 `metadata`。案例声明的 `queries`、`references`、`expand` 和 `imports` 在批次有效时优先。
 - `case.json` 的 `sources`、嵌套的 `materials.responses` 等可用 `file` 或 `path` 声明文件、`id`、`source`、`role`、`adapter`、`pointer`、`request` 和 `state`。只有状态的超时或不可用来源也会进入缺口。
 - 显式 `imports` 或 `local_membership` 声明的前后文件用来计算本地入库。命名为 `previous` 或 `current` 的书目批次也可比较，以识别结果为参考并用真实材料确认范围。
 - 引用页从根 `request.source` 和 `request.id` 提取种子。普通保留的引用边可使用 `from` 和 `to`，也可使用 `citing_id` 和 `cited_id`，并可在 `reference_graph` 指定定位。
@@ -31,8 +31,8 @@
 - 有 `--judgments` 时把判断并入计划并重放台账，写 `WORKDIR/ledger.final.json` 与 `WORKDIR/plan.final.json`；结果始终与最终台账一致。
 - 把台账投影到 `output_contract`。字段按精确名、规范名和别名匹配（如 `records`/`papers`/`candidates`、`source_records`/`provenance`、`venue`/`journal`、`year`/`publication_year`）；递归处理对象、数组、`required`、`type`、`enum`、`const`、`items`、`additionalProperties`。
 - 每个记录包含可回查的 `source_records`（occurrence、batch、source、file、locator）和 `field_sources`（逐字段状态、选值、原指针）。
-- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。`assemble-report.json` 记录缺项、错误和仍需人工核查的约束。
-- 在契约通过的情况下写 `result.json`。`--native FILE` 可验证基于真实证据手工生成的原生 JSON。对于任务额外规定的表格或报告，一并按实际契约写出并复读核对。
+- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。在同一个输出目录重跑失败时，旧 `result.json` 归档到工作目录。工作目录中的 `assemble-report.json` 记录缺项、错误和待人工核查的约束。
+- 输出检查包含结构、可解析原始证据和明确声明的文件。通过后写 `result.json`。`--native FILE` 可校验手工生成的原生 JSON。`--override FILE` 替换指定原生字段后重新检查。额外表格或报告由执行者按题面提供。
 - 没有可读 `output_contract` 时写完整规范台账视图，保留全部证据，供执行者按原文契约再投影。
 
 ## 响应选择与来源
@@ -65,7 +65,7 @@
 
 `references` 选择实际边列表，用 `id/file/pointer` 标识来源。`from`、`to`、`relation` 默认取 `/from`、`/to`、`/relation`。`from` 和 `to` 可用标识字典，如 `{"source":"/source","id":"/id"}`。若抓取的是固定种子的 Europe PMC references 响应，可将来源根的 `/request/id` 和 `/request/source` 放在 `context` 中，用 `from_context` 指定端点。缺省的边类型视为所声明引用列表中的 `cites`。`cited by` 会翻转方向；`reverse` 可依据案例显式指定。每条边保存原始方向字段、指针和未解析端点。
 
-`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。输出到达文献、跳数及一条可复核的最短路径；`compare_to_query` 可比较同一次运行的主题查询。在源图没有相应边或节点时说明实际缺口。
+`expand` 元素使用 `id/seeds`，`direction` 取 `backward`（查种子引用的文献）、`forward`（查引用种子的文献）或 `both`。默认深度 1，`graphs` 可限定边来源。`paths_by_direction` 保留每个方向的最短路径和逐边原始位置，`unresolved_edge_evidence` 保留深度预算内实际到达的未知边界。`compare_to_query` 可对照同一次运行的主题查询。
 
 `imports` 元素有 `id/previous/current`。每边可选实际 `batches`，或以 `file/pointer/field` 指定真实成员列表（`field` 指向标识，原始条目就是标识时省略）。输出前后共有、本次才看到、前次才看到以及各边来源状态。字段变化按两边各自的观察值计算；只在一侧填充的字段写为可用性差异。缺少本地状态时标明比较范围不足。以来源快照描述新增，保留出版时点和采集时点各自的含义。
 
@@ -73,4 +73,4 @@
 
 可选的 `screening` 记录人工或 Agent 作出的案例相关性判断。每项填写 `work`（台账 ID 或可唯一解析的来源标识）、`decision`（`include`、`exclude`、`review`）、`reason`，以及 `evidence`，形如 `[{"occurrence":"cr:1","field":"abstract","quote":"原始字段中的原句"}]`。脚本验证证据属于同一出版记录且引文出现在实际字段，语义判定由执行者对照任务完成。可填从 1 开始的 `priority`，并列项以稳定 ID 顺序列示，案例有其他并列规则则在原生输出执行。原文证据在原生结果内给出实际文件及段落、页码或行号。
 
-台账是工作中间件。按 `output_contract` 产生原生结果，保持任务字段、类型、标签和排序。若有结构化 schema，`check` 会核对已实现的 required、properties、type、enum、const、items、additionalProperties 及标识；复杂约束、文件要求和语义复核按原文执行。`ledger_state` 描述台账处理情况，最终案例状态按主结果和契约确定。依据 [PRISMA-S](https://pmc.ncbi.nlm.nih.gov/articles/PMC7839230/) 保留实际检索式、范围和去重口径；从 [Crossref 版本说明](https://www.crossref.org/documentation/principles-practices/best-practices/versioning/) 核对更新方向和版本关系。
+台账是工作中间件。按 `output_contract` 保持原生字段、类型、标签和顺序。`check --case CASE --result FILE --evidence-root ROOT` 核对结构、可识别的原始文件指针或行号和引用片段。可核验的文件声明检查存在性、表头、行数与明确指定的 JSON 行映射，例如 `{"file":"catalog.csv","header":["doi","title"],"rows_from":"/records"}`。题面文字要求、引用与研究结论的相关性以及未识别的约束由执行者复核。依据 [PRISMA-S](https://pmc.ncbi.nlm.nih.gov/articles/PMC7839230/) 保留检索式、范围和去重口径，并按 [Crossref 版本说明](https://www.crossref.org/documentation/principles-practices/best-practices/versioning/) 核对更新方向。

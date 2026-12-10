@@ -5,7 +5,7 @@ description: Use when an organizer supplies Crossref, Europe PMC, publisher or r
 
 # 多数据库联合检索
 
-先读 `/input/case.json` 和 `task.md`。原始契约决定任务、判断标准、字段、顺序与交付文件。材料限于案例提供的响应与文件。出版、撤稿、全文和本地入库各按实际证据判断。
+读 `/input/case.json` 和 `/input/task.md`，用原生字段、顺序和文件交付。只回放给定响应、图和本地状态。保留无法判定的项及其原因。
 
 ## 一次准备
 
@@ -13,21 +13,19 @@ description: Use when an organizer supplies Crossref, Europe PMC, publisher or r
 python3 /skills/weekly-skill/scripts/federate.py prepare --input /input --work /app/work --brief
 ```
 
-用该命令打印的摘要，它含实际来源、请求与页数、去重条目、字段原值和位置、保留的引用边、入库差异及待复核项。摘要也保存在 `/app/work/summary.json`。需要全量时查看 `ledger.json`，特定证据不全时直接打开所指位置。本地用相应的 input、work 和 output 路径。
+终端给出证据摘要，全量在 `/app/work/summary.json`。按需查看原文件、`ledger.json` 和工作草稿 `result.preview.json`。摘要包含请求与原位置、保留行和报告总量、独有条目、选值与分歧。行数 `null` 表示未知，`0` 表示确认的空响应。
 
-- 主题检索只统计实际查询回执，出版商与引文的明细用于补证。保留各库实际参数、原始行数、去重数、独有条目、已知未取回页与失败库。批次的 `rows: null` 表示保留行数未知，`rows: 0` 表示已核对的空响应。
-- 以 DOI 等确切标识核对同一出版版次，保留冲突、不同版次和来源别名。以字段选择证据为准，区分缺字段、未知和权限失败。
-- 引用扩展按案例指定种子、方向、跳数和实际保留边，写出每条路径的原位置。前后入库使用声明的快照成员，保留无法解析成员。查询迭代按同一已给范围记录增、减、保留。
-- 逐篇应用实际科研标准。引用字段时附原始值或能核对结论的原句，以及文件和位置。没有证据的状态纳入缺口。报告中提出但尚未执行的检索式标明为计划。
+- 主题候选用实际主题请求的返回集合。补证、引文和入库按各自范围交付。字段冲突保留有据原值、取值规则和位置。
+- 查询迭代分别记语料范围、条件改变和实际命中差，保留原生顺序。引用按要求独立向前或向后，逐跳保存原始边指针。只把到达范围内的未知端点写成该次扩展的缺口。
+- 入库只比较指定的前后成员。一侧未提供时保留已知成员，增量待定。区分发表时间和索引时间。出版版本、更新通知和目标按显式关系核对。全文链接只证明链接可见。
+- 未自动识别的明确谓词、图或字段按 [接口](references/plan.md) 补 `plan.json`，再用 `prepare --plan /app/work/plan.json` 刷新。逐篇执行研究判据，给出实际原句和文件位置。
 
 ## 交付
 
-发现未识别材料时按 [接口](references/plan.md) 补所缺的计划项，再运行 `run`。有自定义谓词或输出字段时，在同一次实际计算中用摘要或台账生成原生结果。契约与台账字段对应时可填 `judgments.json` 并运行 `assemble`。使用已生成的文件完成交付和一次复核。
-
-尽早在契约允许的状态下写 `/app/output/result.json` 和指定文件。保留正确 `case_id`、所有必需字段、逐条来源、失败范围、不确定性及查询调整。最终核对真实文件、行数、候选、指针、排序和状态。人工生成的 JSON 可用以下命令查结构。
+用摘要中的结果和必要的语义判断写 `/app/output/result.json` 及指定文件。兼容的字段可用草稿或 `assemble`，按 `blocking_fields` 补足依据。表格尽量从同一批最终行写出。最后复核原生顺序、必需文件，以及每条引用是否支持实际判断。
 
 ```sh
-python3 /skills/weekly-skill/scripts/federate.py check --case /input/case.json --result /app/output/result.json
+python3 /skills/weekly-skill/scripts/federate.py check --case /input/case.json --result /app/output/result.json --evidence-root /input
 ```
 
-Python 3.10+ 标准库。详细适配、覆盖范围及可复跑样例见 [接口](references/plan.md) 和 [最小示例](references/minimal.md)。
+检查器核对结构、可定位的证据和声明明确的文件约束，语义与其他格式按题面完成。Python 3.10+ 标准库。 [接口](references/plan.md) · [最小示例](references/minimal.md)

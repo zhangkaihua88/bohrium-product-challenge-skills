@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from sources import escape, load_json
+from sources import error_only, escape, get, load_json, response_http_status
 
 
 SKIP_NAMES = {"case.json", "task.md", "plan.json", "result.json", "ledger.json",
@@ -101,21 +101,22 @@ def _looks_like_manifest(payload):
                for row in rows)
 
 
-def _find_manifest(value, depth=0):
+def _find_manifest(value, pointer="", depth=0):
+    """Return (JSON-pointer, entries) for the first manifest-shaped array."""
     if isinstance(value, list):
         if _looks_like_manifest(value):
-            return value
+            return pointer, value
         if depth < 3:
-            for item in value:
-                found = _find_manifest(item, depth + 1)
+            for index, item in enumerate(value):
+                found = _find_manifest(item, f"{pointer}/{index}", depth + 1)
                 if found is not None:
                     return found
     elif isinstance(value, dict):
         if _looks_like_manifest(value):
-            return _manifest_entries(value)
+            return f"{pointer}/requests", _manifest_entries(value)
         if depth < 3:
-            for item in value.values():
-                found = _find_manifest(item, depth + 1)
+            for key, item in value.items():
+                found = _find_manifest(item, f"{pointer}/{escape(key)}", depth + 1)
                 if found is not None:
                     return found
     return None
@@ -140,7 +141,36 @@ def _search_request(url):
         return None
     parsed = _parse_url(url)
     params = parsed.get("params", {})
-    return parsed if any(key in params for key in ("query", "query.bibliographic", "query.title")) else None
+
+    def supplied(value):
+        values = value if isinstance(value, list) else [value]
+        return any(isinstance(item, str) and item.strip() for item in values)
+
+    return parsed if any(supplied(params[key]) for key in ("query", "query.bibliographic", "query.title")
+                         if key in params) else None
+
+
+def _embedded_search(payload, adapter):
+    """Read a query the provider actually recorded inside its response body.
+
+    A saved response can carry the executed request when no manifest does.  The
+    returned pointer is the original locator of that receipt so the ledger can
+    cite it; unknown identifiers, single-work details and reference pages are
+    deliberately excluded by the caller's shape check.
+    """
+    if not isinstance(payload, dict):
+        return None, None
+    if adapter == "crossref":
+        terms = get(payload, "/message/query/search-terms")
+        if isinstance(terms, str) and terms.strip():
+            return {"query": terms}, "/message/query"
+        return None, None
+    if adapter == "europe_pmc":
+        for pointer in ("/request/queryString", "/searchRequest/queryString"):
+            query = get(payload, pointer)
+            if isinstance(query, str) and query.strip():
+                return {"query": query}, pointer
+    return None, None
 
 
 def _publisher_name(url):
@@ -219,23 +249,26 @@ def _declared_sources(case):
     declared = {}
     unavailable = []
 
-    def walk(value, depth=0):
+    def walk(value, pointer="", depth=0):
         if isinstance(value, dict):
             for key, item in value.items():
+                where = f"{pointer}/{escape(key)}"
                 if key in {"sources", "materials", "responses", "files", "inputs"} and isinstance(item, list):
-                    for row in item:
+                    for index, row in enumerate(item):
                         if isinstance(row, dict):
                             name = row.get("file") if isinstance(row.get("file"), str) else row.get("path")
                             state = row.get("state") or row.get("status")
+                            row_pointer = f"{where}/{index}"
                             if isinstance(name, str) and name.strip():
-                                declared[_norm_rel(name)] = {**row, "file": name, "state": state}
+                                declared[_norm_rel(name)] = {**row, "file": name, "state": state,
+                                                             "_pointer": row_pointer}
                             elif isinstance(row.get("source"), str) and isinstance(state, str):
-                                unavailable.append({**row, "state": state})
+                                unavailable.append({**row, "state": state, "_pointer": row_pointer})
                 if depth < 3:
-                    walk(item, depth + 1)
+                    walk(item, where, depth + 1)
         elif isinstance(value, list) and depth < 3:
-            for item in value:
-                walk(item, depth + 1)
+            for index, item in enumerate(value):
+                walk(item, f"{pointer}/{index}", depth + 1)
 
     walk(case)
     return declared, unavailable
@@ -254,7 +287,9 @@ def _collection_files(case, payloads, root):
             return None
         spec["file"] = name
         target = (root / name).resolve()
-        payload = payloads.get(target) if target.is_relative_to(root) else None
+        if not target.is_relative_to(root):
+            return None
+        payload = payloads.get(target)
         if "pointer" not in spec and isinstance(payload, dict) and isinstance(payload.get("members"), list):
             spec["pointer"] = "/members"
         sides[side] = spec
@@ -270,11 +305,23 @@ def _snapshot_role(path):
     return None
 
 
+def _declared_for(declared, rel, basename, basename_counts):
+    """Match a declaration by exact relative path, then by a unique basename."""
+    row = declared.get(rel)
+    if row is not None:
+        return row
+    bare = declared.get(basename)
+    if bare is not None and basename_counts.get(basename) == 1:
+        return bare
+    return None
+
+
 def discover(root, case_path=None):
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError("The input root must be a directory")
-    case_file, case = (find_case(root) if case_path is None else (Path(case_path), load_json(case_path)))
+    case_file, case = (find_case(root) if case_path is None
+                       else (Path(case_path).resolve(), load_json(case_path)))
     declared, unavailable = _declared_sources(case)
     warnings, unclassified = [], []
     manifests = []
@@ -297,9 +344,9 @@ def discover(root, case_path=None):
             except (OSError, ValueError) as exc:
                 unclassified.append({"file": rel, "reason": f"unreadable JSON: {exc}"})
                 continue
-            entries = _find_manifest(payloads[path])
-            if entries is not None:
-                manifests.append((path, entries))
+            found = _find_manifest(payloads[path]) if path != case_file else None
+            if found is not None:
+                manifests.append((path, *found))
         elif suffix in {".html", ".htm"}:
             try:
                 text = path.read_text(encoding="utf-8-sig")
@@ -315,29 +362,37 @@ def discover(root, case_path=None):
         else:
             unclassified.append({"file": rel, "reason": "unsupported extension"})
 
-    request_index = {}
-    manifest_paths = {path for path, _entries in manifests}
-    for manifest_path, entries in manifests:
+    request_index, basename_index = {}, {}
+    basename_counts = {}
+    for path in payloads:
+        basename_counts[path.name] = basename_counts.get(path.name, 0) + 1
+    manifest_paths = {path for path, _pointer, _entries in manifests}
+    for manifest_path, manifest_pointer, entries in manifests:
+        manifest_dir = manifest_path.parent
         for index, entry in enumerate(entries):
-            name = str(entry.get("file") or entry.get("path") or "").replace("\\", "/")
-            while name.startswith("./"):
-                name = name[2:]
+            name = _norm_rel(entry.get("file") or entry.get("path") or "")
             if not name:
                 continue
-            target = (root / name).resolve()
+            nested = manifest_dir / name
+            target = (nested if nested.exists() else root / name).resolve()
             if not target.is_relative_to(root):
                 warnings.append({"file": name, "issue": "manifest path resolves outside the input root"})
                 continue
-            for key in {name, Path(name).name}:
-                request_index.setdefault(key, []).append((manifest_path, index, entry))
-            if target.is_relative_to(root) and target.is_file() and entry.get("sha256"):
+            rel = target.relative_to(root).as_posix()
+            request_index.setdefault(rel, []).append((manifest_path, manifest_pointer, index, entry))
+            if "/" not in name and "\\" not in name:
+                basename_index.setdefault(Path(rel).name, []).append(
+                    (manifest_path, manifest_pointer, index, entry, rel))
+            if target.is_file() and entry.get("sha256"):
                 actual = _sha(target)
                 if str(entry["sha256"]).casefold() != actual:
-                    warnings.append({"file": name, "issue": "declared sha256 does not match the supplied file",
+                    warnings.append({"file": rel, "issue": "declared sha256 does not match the supplied file",
                                      "declared": entry["sha256"], "actual": actual})
 
     specs, graphs, snapshots, used_ids = [], [], {"previous": [], "current": []}, set()
     collection = _collection_files(case, payloads, root)
+    if collection is None and isinstance(_find_nested(case, "local_membership"), dict):
+        warnings.append({"file": "case", "issue": "local_membership paths are missing or resolve outside the input root"})
     member_files = {_norm_rel(spec["file"]) for spec in collection.values()} if collection else set()
     declared_graph = _find_nested(case, "reference_graph")
     graph_file = (declared_graph.get("file") or declared_graph.get("path")) if isinstance(declared_graph, dict) else None
@@ -356,7 +411,7 @@ def discover(root, case_path=None):
         rel = _rel(root, path)
         if path == case_file or path in manifest_paths or rel in member_files:
             continue
-        declared_row = declared.get(rel) or declared.get(path.name) or declared.get(_norm_rel(rel))
+        declared_row = _declared_for(declared, rel, path.name, basename_counts)
         seen_files.add(rel)
         seen_files.add(_norm_rel(rel))
         seen_files.add(path.name)
@@ -364,6 +419,9 @@ def discover(root, case_path=None):
         suffix = path.suffix.casefold()
         adapter, pointer, kind = shape if shape else (
             ("publisher", "", "html") if "__html__" in payload else ("generic", "", "table") if "__tabular__" in payload else (None, None, None))
+        if adapter is None and isinstance(payload, dict) and (
+                response_http_status(payload) is not None or error_only(payload)):
+            adapter, pointer, kind = "generic", "", "error_response"
         if adapter is None:
             edge = _find_edge_array(payload)
             if isinstance(graph_file, str) and rel == _norm_rel(graph_file):
@@ -392,21 +450,29 @@ def discover(root, case_path=None):
                 unclassified.append({"file": rel, "reason": "JSON does not match a known response shape"})
                 continue
 
-        refs = [item for item in request_index.get(rel, []) if _norm_rel(item[2].get("file") or item[2].get("path")) == rel]
-        if not refs:
-            refs = request_index.get(path.name, [])
+        refs = request_index.get(rel, [])
+        if not refs and basename_counts.get(path.name) == 1:
+            candidates = basename_index.get(path.name, [])
+            if len({item[4] for item in candidates}) > 1:
+                warnings.append({"file": rel, "issue": "multiple request receipts share this basename; check the manifest path"})
+                candidates = []
+            refs = [(item[0], item[1], item[2], item[3]) for item in candidates]
         if len(refs) > 1:
             warnings.append({"file": rel, "issue": "multiple request receipts match the file; review request attribution"})
-        manifest_path, manifest_index, entry = refs[0] if len(refs) == 1 else (None, None, {})
+        manifest_path, manifest_pointer, manifest_index, entry = (refs[0] if len(refs) == 1
+                                                                 else (None, None, None, {}))
         url = entry.get("url") or entry.get("path")
         entry_request = entry.get("request") if isinstance(entry.get("request"), dict) else None
-        request = entry_request or (_search_request(url) if kind in {"works_list", "search_list"} else None)
+        request = entry_request or _search_request(url)
         if request is None and isinstance(entry.get("query"), str) and entry["query"].strip():
-            request = {"query": entry["query"].strip()}
+            request = {"query": entry["query"]}
+        embedded_evidence = None
+        if request is None and kind in {"works_list", "search_list"}:
+            request, embedded_evidence = _embedded_search(payload, adapter)
         role = "search" if request else "metadata"
-        if kind == "reference_list":
+        if kind in {"reference_list", "work_detail"}:
             role = "metadata"
-        if adapter == "generic" and kind == "record_list" and request:
+        if kind in {"record_list", "error_response"} and request:
             role = "search"
         if declared_row:
             role = declared_row.get("role", role)
@@ -435,10 +501,27 @@ def discover(root, case_path=None):
             spec["pointer"] = pointer
         if request:
             spec["request"] = request
+        if declared_row and isinstance(declared_row.get("fields"), dict):
+            spec["fields"] = declared_row["fields"]
         if declared_row and declared_row.get("state"):
             spec["state"] = declared_row["state"]
-        if manifest_path is not None:
-            spec["request_evidence"] = f"{_rel(root, manifest_path)}#/{manifest_index}"
+        if declared_row and declared_row.get("request_evidence"):
+            # An explicit receipt always wins over an inferred manifest pointer.
+            spec["request_evidence"] = declared_row["request_evidence"]
+        elif declared_row and declared_row.get("request"):
+            # A case declaration overrides the manifest request, so its evidence
+            # must point at the declaration, not at the manifest's #/0.
+            if case_file is not None and declared_row.get("_pointer"):
+                try:
+                    spec["request_evidence"] = f"{_rel(root, case_file.resolve())}#{declared_row['_pointer']}"
+                except ValueError:
+                    pass
+            elif manifest_path is not None:
+                spec["request_evidence"] = f"{_rel(root, manifest_path)}#{manifest_pointer}/{manifest_index}"
+        elif manifest_path is not None:
+            spec["request_evidence"] = f"{_rel(root, manifest_path)}#{manifest_pointer}/{manifest_index}"
+        elif embedded_evidence:
+            spec["request_evidence"] = f"{rel}#{embedded_evidence}"
         if entry.get("retrieved_at"):
             spec["snapshot"] = entry["retrieved_at"]
         specs.append(spec)
@@ -460,7 +543,7 @@ def discover(root, case_path=None):
     for rel, row in missing:
         spec = {"id": unique(row.get("id") or Path(rel).stem), "source": row.get("source") or Path(rel).stem,
                 "role": row.get("role", "metadata")}
-        for key in ("adapter", "state", "reason", "request", "request_evidence", "snapshot"):
+        for key in ("adapter", "state", "reason", "request", "request_evidence", "snapshot", "fields"):
             if row.get(key) is not None:
                 spec[key] = row[key]
         if spec.get("adapter") not in {None, "generic", "crossref", "europe_pmc", "publisher"}:
@@ -536,7 +619,7 @@ def discover(root, case_path=None):
         "case_file": _rel(root, case_file) if case_file else None,
         "case_id": plan["case_id"],
         "has_output_contract": isinstance(case, dict) and isinstance(case.get("output_contract"), (dict, list)),
-        "requests_manifest": [_rel(root, path) for path, _entries in manifests],
+        "requests_manifest": [_rel(root, path) for path, _pointer, _entries in manifests],
         "batches": [{"id": spec["id"], "source": spec["source"], "file": spec.get("file"), "role": spec["role"],
                      "adapter": spec.get("adapter", "generic"), "request": spec.get("request"),
                      "request_evidence": spec.get("request_evidence")} for spec in specs],

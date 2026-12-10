@@ -1,17 +1,18 @@
 """Project a replay ledger into a case-native result under the declared contract.
 
 The ledger is the evidence source of truth.  This module keeps every selected
-field's pointer and every record's source occurrences, then maps the canonical
-bundle onto whatever `output_contract` the case declares.  A field the contract
-requires but the evidence cannot supply is filled with an honest structural
-default and reported as a gap; it is never invented as literature metadata.
+field's pointer and every record's source occurrences, then projects only
+the supported fields. Unmapped required facts remain gaps.
 """
 
 import copy
-import json
+import math
 import re
+from pathlib import Path
+from time import time_ns
 
-from sources import CORE_FIELDS, write_json
+from contract import TYPES, get_contract
+from sources import CORE_FIELDS, escape, write_json
 
 
 STATUS = {"evaluated": "completed", "partial": "partial", "blocked": "blocked"}
@@ -22,6 +23,7 @@ TOP_ALIASES = {
     "records": ["records", "works", "papers", "articles", "candidates", "results", "items",
                 "documents", "publications", "literature", "entries", "bibliography",
                 "记录", "文献", "候选", "结果"],
+    "topic_records": ["topic_records", "topic_candidates", "search_records", "search_candidates", "主题候选"],
     "sources": ["sources", "databases", "providers", "source_coverage", "来源", "数据库"],
     "queries": ["queries", "search_queries", "query_log", "requests", "检索", "查询"],
     "coverage": ["coverage", "completeness", "coverage_summary", "覆盖", "完整性"],
@@ -87,10 +89,13 @@ def _selected(entry):
     if not isinstance(entry, dict):
         return None
     if entry.get("state") == "present":
-        return {"state": "present", "value": entry.get("value"), "selected": entry.get("selected"),
-                "has_alternatives": entry.get("has_alternatives")}
-    if entry.get("state") == "source_specific":
-        return {"state": "source_specific", "observations": entry.get("observations"), "reason": entry.get("reason")}
+        view = {"state": "present", "value": entry.get("value"), "selected": entry.get("selected"),
+                "has_alternatives": entry.get("has_alternatives"), "rule": entry.get("rule")}
+        if entry.get("has_alternatives"):
+            view["observations"] = entry["observations"]
+        return view
+    if entry.get("state") in {"conflict", "source_specific"}:
+        return {"state": entry.get("state"), "observations": entry.get("observations"), "reason": entry.get("reason")}
     return {"state": entry.get("state"), "reason": entry.get("reason")}
 
 
@@ -152,9 +157,22 @@ def build_bundle(case, ledger, research_question=None):
     occurrences = {row["id"]: row for row in ledger.get("occurrences", [])}
     decisions = {item["work"]: item for item in ledger.get("screening", {}).get("decisions", [])}
     works = ledger.get("works", [])
-    records = [record_view(work, decisions.get(work.get("id"), {}), occurrences) for work in works]
     coverage = ledger.get("coverage", {})
     topic = ledger.get("topic_coverage", {})
+    topic_ids = {work_id for source in topic.get("per_source", {}).values() for work_id in source["works"]}
+    reference_ids = {edge[key]["work"] for edge in ledger.get("reference_edges", []) for key in ("from", "to")
+                     if edge["is_citation"] and edge[key]["work"]}
+    metadata_batches = {batch["id"] for batch in ledger.get("batches", []) if batch.get("role") == "metadata"}
+    records = []
+    for work in works:
+        work_id = work["id"]
+        record = record_view(work, decisions.get(work_id, {}), occurrences)
+        record["evidence_scope"] = [scope for scope, present in (
+            ("topic_search", work_id in topic_ids),
+            ("retained_graph", work_id in reference_ids),
+            ("metadata", any(item["batch"] in metadata_batches for item in record["provenance"])),
+        ) if present]
+        records.append(record)
     gaps = {
         "source_gaps": ledger.get("source_gaps", []),
         "bounded_pages": ledger.get("bounded_pages", []),
@@ -185,6 +203,7 @@ def build_bundle(case, ledger, research_question=None):
         "research_question": research_question,
         "status": STATUS.get(ledger.get("ledger_state"), ledger.get("ledger_state")),
         "records": records,
+        "topic_records": [record for record in records if record["id"] in topic_ids],
         "sources": _source_summary(coverage),
         "coverage": coverage,
         "topic_coverage": topic,
@@ -200,7 +219,8 @@ def build_bundle(case, ledger, research_question=None):
         "uncertainty": gaps,
         "evidence": [{"batch": batch.get("id"), "source": batch.get("source"), "file": batch.get("file"),
                       "state": batch.get("state"), "request": batch.get("request"),
-                      "request_evidence": batch.get("request_evidence"), "rows": batch.get("rows"),
+                      "request_evidence": batch.get("request_evidence"),
+                      "rows": batch.get("retained_rows", batch.get("rows")),
                       "pagination": batch.get("pagination"), "issues": batch.get("issues")}
                      for batch in ledger.get("batches", [])],
         "batches": ledger.get("batches", []),
@@ -208,7 +228,6 @@ def build_bundle(case, ledger, research_question=None):
                    "Consolidated editions by normalized identifiers with conservative title/author/year review, "
                    "kept per-field pointers and per-occurrence source locations, and reported gaps instead of "
                    "filling them from assumptions."),
-        "artifacts": [],
     }
 
 
@@ -240,37 +259,11 @@ def _missing(schema):
     types = _types(schema)
     if "null" in types:
         return None, False, "contract allows null"
-    if "object" in types:
-        return {}, schema.get("minProperties", 0) > 0, "empty object structural placeholder"
-    if "array" in types:
-        return [], schema.get("minItems", 0) > 0, "empty array structural placeholder"
-    return None, True, "required scalar has no supplied evidence"
-
-
-def default_for(schema):
-    if not isinstance(schema, dict):
-        return None
-    if "const" in schema:
-        return schema["const"]
-    if isinstance(schema.get("enum"), list) and schema["enum"]:
-        for preferred in ("unknown", "partial", "blocked", "not_available", "not_provided"):
-            if preferred in schema["enum"]:
-                return preferred
-        return schema["enum"][0]
-    types = _types(schema)
     if "object" in types or "properties" in schema:
-        return {}
+        return {}, True, "no evidence maps to the required object"
     if "array" in types:
-        return []
-    if "integer" in types:
-        return 0
-    if "number" in types:
-        return 0.0
-    if "boolean" in types:
-        return False
-    if "null" in types:
-        return None
-    return ""
+        return [], True, "no evidence maps to the required array"
+    return None, True, "required scalar has no supplied evidence"
 
 
 def resolve_alias(name, value, index):
@@ -297,11 +290,18 @@ def project_value(value, schema, gaps, path, record=False):
             gaps.append({"path": path, "reason": reason, "blocking": blocking})
             return result
         return None
-    if "object" in types or (not types and isinstance(schema.get("properties"), dict)):
-        if not isinstance(value, dict):
-            result, blocking, reason = _missing(schema)
-            gaps.append({"path": path, "reason": "expected object, evidence has another shape", "blocking": blocking})
-            return result
+    if types and not any(TYPES[kind](value) for kind in types if kind in TYPES):
+        if "integer" in types and isinstance(value, str) and re.fullmatch(r"-?[0-9]+", value.strip()):
+            value = int(value)
+        elif "string" in types and type(value) in (int, float) and (type(value) is int or math.isfinite(value)):
+            value = str(value)
+        else:
+            gaps.append({"path": path, "reason": "observed evidence has an incompatible type", "blocking": True})
+            return None
+    if isinstance(schema.get("enum"), list) and value not in schema["enum"]:
+        gaps.append({"path": path, "reason": "observed value does not match the case choices", "blocking": True})
+        return None
+    if isinstance(value, dict) and ("object" in types or isinstance(schema.get("properties"), dict)):
         properties = schema.get("properties")
         if not isinstance(properties, dict):
             return value
@@ -309,63 +309,22 @@ def project_value(value, schema, gaps, path, record=False):
         output = {}
         for name, child in properties.items():
             mapped = resolve_alias(name, value, _REC if record else _TOP)
+            field_path = f"{path}/{escape(name)}"
             if mapped is not None:
                 canonical = _TOP.get(norm(mapped), mapped)
-                output[name] = project_value(value[mapped], child, gaps, f"{path}/{name}",
-                                             record=(canonical == "records" or record))
+                if name in required or value[mapped] is not None or "null" in _types(child):
+                    output[name] = project_value(value[mapped], child, gaps, field_path,
+                                                 record=(canonical in {"records", "topic_records"} or record))
             elif name in required:
                 result, blocking, reason = _missing(child)
                 output[name] = result
-                gaps.append({"path": f"{path}/{name}", "reason": reason, "blocking": blocking})
-            elif schema.get("additionalProperties") is not False:
-                continue
+                gaps.append({"path": field_path, "reason": reason, "blocking": blocking})
         return output
-    if "array" in types:
-        if not isinstance(value, list):
-            value = [value]
+    if isinstance(value, list) and "items" in schema:
         item_schema = schema.get("items")
         return [project_value(item, item_schema, gaps, f"{path}/{index}", record=record)
                 for index, item in enumerate(value)]
-    target = None
-    for kind in ("string", "integer", "number", "boolean", "null"):
-        if kind in types:
-            target = kind
-            break
-    if target is None:
-        if "enum" in schema:
-            return value if value in schema["enum"] else default_for(schema)
-        return value
-    if target == "string":
-        if isinstance(value, str):
-            result = value
-        elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            result = str(value)
-        elif isinstance(value, dict):
-            result = next((str(value[key]) for key in ("value", "text", "name", "id") if value.get(key) is not None), json.dumps(value, ensure_ascii=False))
-        elif isinstance(value, list):
-            result = json.dumps(value, ensure_ascii=False)
-        else:
-            result = str(value)
-    elif target == "integer":
-        try:
-            result = int(value)
-        except (TypeError, ValueError):
-            result = None
-            gaps.append({"path": path, "reason": "value is not an integer and cannot be invented", "blocking": True})
-    elif target == "number":
-        try:
-            result = float(value)
-        except (TypeError, ValueError):
-            result = None
-            gaps.append({"path": path, "reason": "value is not a number and cannot be invented", "blocking": True})
-    elif target == "boolean":
-        result = bool(value)
-    else:
-        result = None
-    if isinstance(schema.get("enum"), list) and result not in schema["enum"]:
-        result, blocking, reason = _missing(schema)
-        gaps.append({"path": path, "reason": reason, "blocking": blocking})
-    return result
+    return value
 
 
 def _find_key(value, key, depth=0):
@@ -385,20 +344,8 @@ def _find_key(value, key, depth=0):
     return None
 
 
-def _contract(case):
-    contract = _find_key(case, "output_contract") if isinstance(case, dict) else None
-    if isinstance(contract, str):
-        try:
-            contract = json.loads(contract)
-        except ValueError:
-            return None
-    if not isinstance(contract, (dict, list)):
-        return None
-    return contract
-
-
 def project(bundle, case):
-    contract = _contract(case)
+    contract, _ = get_contract(case)
     gaps = []
     if contract is None:
         return dict(bundle), gaps
@@ -415,7 +362,7 @@ def project(bundle, case):
                       for item in fields if isinstance(item, (str, dict))}
         result = {}
         for name, declaration in (fields.items() if isinstance(fields, dict) else []):
-            if name in {"files", "artifacts", "deliverables", "notes", "description", "format",
+            if not name or name in {"files", "artifacts", "deliverables", "notes", "description", "format",
                         "additional_requirements"}:
                 continue
             schema = ({key: item for key, item in declaration.items()
@@ -425,11 +372,12 @@ def project(bundle, case):
             mapped = resolve_alias(name, bundle, _TOP)
             if mapped is not None:
                 canonical = _TOP.get(norm(mapped), mapped)
-                result[name] = project_value(bundle[mapped], schema, gaps, f"result/{name}",
-                                             record=(canonical == "records" or _TOP.get(norm(name)) == "records"))
+                if required or bundle[mapped] is not None or "null" in _types(schema):
+                    result[name] = project_value(bundle[mapped], schema, gaps, f"result/{escape(name)}",
+                                                 record=(canonical in {"records", "topic_records"}))
             elif required:
                 result[name], blocking, reason = _missing(schema)
-                gaps.append({"path": f"result/{name}", "reason": reason, "blocking": blocking})
+                gaps.append({"path": f"result/{escape(name)}", "reason": reason, "blocking": blocking})
     case_id = bundle.get("case_id")
     if case_id is not None and "case_id" not in result:
         result["case_id"] = case_id
@@ -494,8 +442,8 @@ def merge_judgments(plan, judgments):
             continue
         if decision == "review" or str(item.get("reason") or "").strip():
             entry = {"work": work, "decision": decision, "reason": item.get("reason")}
-            if item.get("suggested_evidence"):
-                entry["evidence"] = item["suggested_evidence"]
+            if "evidence" in item or "suggested_evidence" in item:
+                entry["evidence"] = item.get("evidence", item.get("suggested_evidence"))
             if isinstance(item.get("priority"), int):
                 entry["priority"] = item["priority"]
             merged[work] = entry
@@ -504,23 +452,29 @@ def merge_judgments(plan, judgments):
     return plan
 
 
-def write_outputs(result_dir, result, report, gaps, overrides=None, final_ok=True, contract_errors=None):
-    from pathlib import Path
+def write_outputs(result_dir, result, report, gaps, overrides=None, final_ok=True, contract_errors=None,
+                  work_dir=None):
     result_dir = Path(result_dir)
+    diagnostics = Path(work_dir) if work_dir else result_dir / ".federation-work"
+    diagnostics.mkdir(parents=True, exist_ok=True)
     blocking = [gap for gap in gaps if gap.get("blocking")]
     written = []
-    target = result_dir / ("result.json" if final_ok else "result.draft.json")
-    write_json(target, result)
-    written.append(str(target))
+    final = result_dir / "result.json"
+    draft = result_dir / "result.draft.json"
+    gap_file = result_dir / "gaps.json"
     if not final_ok:
-        write_json(result_dir / "gaps.json", {"blocking_gaps": blocking,
-                                              "contract_errors": contract_errors or []})
-        written.append(str(result_dir / "gaps.json"))
-    write_json(result_dir / "assemble-report.json",
+        if final.is_file():
+            previous = diagnostics / f"result.previous-{time_ns()}.json"
+            final.replace(previous)
+            report["previous_result"] = str(previous)
+        write_json(draft, result)
+        write_json(gap_file, {"blocking_gaps": blocking, "contract_errors": contract_errors or []})
+        written.extend([str(draft), str(gap_file)])
+    write_json(diagnostics / "assemble-report.json",
                {"final_written": final_ok, "blocking_gaps": len(blocking),
                 "contract_errors": contract_errors or [], "gaps": gaps,
                 "overrides": sorted(overrides or []), "report": report})
-    written.append(str(result_dir / "assemble-report.json"))
+    written.append(str(diagnostics / "assemble-report.json"))
     lines = ["# Federation run report", "",
              f"- Case: {report.get('case_id')}",
              f"- Ledger state: {report.get('ledger_state')}",
@@ -540,6 +494,11 @@ def write_outputs(result_dir, result, report, gaps, overrides=None, final_ok=Tru
         lines += ["", "## Source gaps", ""]
         lines += [f"- {item.get('batch')} ({item.get('source')}): {item.get('state')} {item.get('reason') or ''}".rstrip()
                   for item in report["source_gaps"]]
-    (result_dir / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    written.append(str(result_dir / "report.md"))
+    (diagnostics / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    written.append(str(diagnostics / "report.md"))
+    if final_ok:
+        write_json(final, result)
+        written.append(str(final))
+        draft.unlink(missing_ok=True)
+        gap_file.unlink(missing_ok=True)
     return written

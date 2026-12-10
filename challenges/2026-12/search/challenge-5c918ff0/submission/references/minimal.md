@@ -1,4 +1,4 @@
-# 最小调用示例 v1.1
+# 最小调用示例 v1.2
 
 以下为演示接口的合成输入。先建立工作目录 `demo`，在其中保存两个响应与一个检索计划。示例输出均标注为合成示意，不冒充正式案例结果。
 
@@ -52,7 +52,7 @@ python3 scripts/federate.py discover --input /input --out /app/work/plan.json --
 
 - 台账有两条出现记录和一个出版条目 `doi:10.5555/demo.1`。`joint` 的两个来源命中归并到该条目的 `hits`。DOI 从 Crossref 的 `/message/items/0` 下 `/DOI` 取得；PMID 及摘要可回到 Europe PMC 的 `/resultList/result/0` 下 `/id` 和 `/abstractText`。
 - `judge` 为 `doi:10.5555/demo.1` 给出一行判断模板，`suggested_evidence` 引用实际题名。
-- `assemble` 写 `demo/output/result.json`、`report.md` 和 `assemble-report.json`；记录带来源出现位置和逐字段来源。若没有 `case.json` 契约，输出为完整规范台账视图；有契约时按 `output_contract` 投影，缺失字段列为 gap，不编造内容。
+- `assemble` 写 `demo/output/result.json`，诊断记录写入 `demo/work`。结果带来源位置和逐字段依据。没有可解析契约时输出规范台账视图，有契约时投影并报告原生缺项。
 - 因输入只演示关键词查询，未填判断时条目为 `unassessed`。实际案例由执行者按研究问题填写 `include`/`exclude`/`review` 与理由。
 
 ## 实际案例的快速入口

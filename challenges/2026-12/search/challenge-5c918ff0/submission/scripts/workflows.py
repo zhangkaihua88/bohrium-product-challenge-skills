@@ -58,6 +58,9 @@ def local_test(row, spec):
 
 
 def queries(specs, batches, rows, membership):
+    rows_by_batch = defaultdict(list)
+    for row in rows:
+        rows_by_batch[row["batch"]].append(row)
     results = {}
     for spec in specs:
         key = spec["id"]
@@ -83,11 +86,10 @@ def queries(specs, batches, rows, membership):
                 if spec.get("from_year", 1000) > spec.get("to_year", 2999):
                     raise ValueError("The publication year bounds are reversed")
                 result["predicate"] = {field: spec[field] for field in ("fields", "all", "exclude", "from_year", "to_year") if field in spec}
-            scope_ids = {batch["id"] for batch in scope if batch["state"] in USABLE}
+            scope_ids = [batch["id"] for batch in scope if batch["state"] in USABLE]
+            selected = (row for batch_id in scope_ids for row in rows_by_batch[batch_id])
             hits = defaultdict(list)
-            for row in rows:
-                if row["batch"] not in scope_ids:
-                    continue
+            for row in selected:
                 work = membership.get(row["id"])
                 outcome = local_test(row, spec) if mode == "local" else {"state": "captured_return"}
                 if work is None:
@@ -96,7 +98,13 @@ def queries(specs, batches, rows, membership):
                 if work and outcome["state"] in {"match", "captured_return"}:
                     hits[work].append(row["id"])
             result["hits"] = [{"work": work, "occurrences": occurrences} for work, occurrences in sorted(hits.items())]
+            result["works_in_response_order"] = list(hits)
             result["scope_states"] = {batch["id"]: batch["state"] for batch in scope}
+            result["bounded_batches"] = [batch["id"] for batch in scope
+                                         if batch.get("pagination", {}).get("more_reported_than_selected")]
+            result["request_receipts"] = [{key: batch.get(key) for key in
+                                           ("id", "source_label", "file", "request", "request_evidence", "pagination")}
+                                          for batch in scope]
             incomplete = [batch["id"] for batch in scope if batch["state"] not in {"captured", "observed_empty"}]
             unknowns = sum(item["state"] in {"unknown", "unresolved_record"} for item in result["outcomes"])
             result["incomplete_batches"] = incomplete
@@ -119,7 +127,10 @@ def queries(specs, batches, rows, membership):
         same_scope = set(item["batches"]) == set(prior["batches"]) and item["mode"] == prior["mode"]
         item["iteration"] = {"previous": spec["compare_to"], "added_hits": sorted(after - before),
                              "no_longer_hits": sorted(before - after), "retained_hits": sorted(before & after),
-                             "same_batches_and_mode": same_scope, "states": [prior["state"], item["state"]]}
+                             "same_batches_and_mode": same_scope,
+                             "predicate_changed": item.get("predicate") != prior.get("predicate")
+                             if item["mode"] == prior["mode"] == "local" else None,
+                             "scope": "observed_hits_only", "states": [prior["state"], item["state"]]}
     return results
 
 
@@ -161,6 +172,35 @@ def read_graph(root, specs, resolver):
     return edges, graphs
 
 
+def walk_direction(seeds, edges, direction, depth):
+    origin, destination = ("from", "to") if direction == "backward" else ("to", "from")
+    neighbors = defaultdict(list)
+    for edge in edges:
+        source = edge[origin]["work"]
+        if source and edge[destination]["work"] != source:
+            neighbors[source].append(edge)
+    seen = {seed["work"]: [] for seed in seeds if seed["work"]}
+    queue = deque(sorted(seen))
+    unresolved = []
+    while queue:
+        current = queue.popleft()
+        path = seen[current]
+        if len(path) >= depth:
+            continue
+        for edge in sorted(neighbors[current], key=lambda item: (item[destination]["work"] or "", item["id"])):
+            target = edge[destination]["work"]
+            anchor = {field: edge[field] for field in ("file", "locator", "source_edge_id")}
+            if not target:
+                unresolved.append({"edge": edge["id"], "direction": direction, "from_work": current,
+                                   "endpoint": edge[destination], **anchor})
+            elif target not in seen:
+                seen[target] = [*path, {"edge": edge["id"], "step": direction, "from_work": current,
+                                       "to_work": target, **anchor}]
+                queue.append(target)
+    reached = [{"work": work, "hops": len(path), "path": path} for work, path in sorted(seen.items()) if path]
+    return reached, unresolved
+
+
 def expand(specs, edges, graphs, resolver, query_results):
     results = []
     for spec in specs:
@@ -176,36 +216,24 @@ def expand(specs, edges, graphs, resolver, query_results):
             if not isinstance(spec.get("seeds"), list) or not spec["seeds"]:
                 raise ValueError("Reference expansion needs a nonempty array of saved seed identifiers")
             seeds = [resolver.resolve(value) for value in spec["seeds"]]
-            seen = {seed["work"]: [] for seed in seeds if seed["work"]}
-            unresolved = []
-            hops = defaultdict(list)
-            for edge in edges:
-                if edge["graph"] not in graph_ids or not edge["is_citation"]:
-                    continue
-                left, right = edge["from"]["work"], edge["to"]["work"]
-                if not left or not right:
-                    unresolved.append(edge["id"])
-                elif left != right:
-                    if direction in {"backward", "both"}:
-                        hops[left].append((right, edge["id"], "backward"))
-                    if direction in {"forward", "both"}:
-                        hops[right].append((left, edge["id"], "forward"))
-            queue = deque(sorted(seen))
-            while queue:
-                current = queue.popleft()
-                path = seen[current]
-                if len(path) >= depth:
-                    continue
-                for target, edge, step in sorted(hops[current]):
-                    if target not in seen:
-                        seen[target] = [*path, {"edge": edge, "step": step, "from_work": current, "to_work": target}]
-                        queue.append(target)
-            reached = [{"work": work, "hops": len(path), "path": path} for work, path in sorted(seen.items()) if path]
+            selected_edges = [edge for edge in edges if edge["graph"] in graph_status and edge["is_citation"]]
+            by_direction, unresolved, shortest = {}, [], {}
+            for side in ("backward", "forward") if direction == "both" else (direction,):
+                found, gaps = walk_direction(seeds, selected_edges, side, depth)
+                by_direction[side] = found
+                unresolved.extend(gaps)
+                for item in found:
+                    work = item["work"]
+                    if work not in shortest or item["hops"] < shortest[work]["hops"]:
+                        shortest[work] = item
+            reached = [shortest[work] for work in sorted(shortest)]
             state = "blocked" if not any(seed["work"] for seed in seeds) or all(s == "unavailable" for s in graph_status.values()) else "evaluated"
             if state != "blocked" and (unresolved or any(not seed["work"] for seed in seeds) or any(s != "read" for s in graph_status.values())):
                 state = "partial"
             result.update(state=state, seeds=seeds, direction=direction, max_depth=depth, graph_states=graph_status,
-                          reached=reached, unresolved_edges=unresolved)
+                          reached=reached, paths_by_direction=by_direction,
+                          unresolved_edges=list(dict.fromkeys(item["edge"] for item in unresolved)),
+                          unresolved_edge_evidence=unresolved)
             if key := spec.get("compare_to_query"):
                 query = query_results[key]
                 before = {hit["work"] for hit in query["hits"]}
