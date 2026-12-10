@@ -1,0 +1,4 @@
+{
+  "panels": [{"type": "box_strip", "x": "batch", "y": "mass"}],
+  "layout": {"span": "single", "height_mm": 68}
+}

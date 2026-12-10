@@ -1,0 +1,24 @@
+{
+  "case_id": "synthetic-mass-example",
+  "task": "Show the mass distribution of each batch at Nature single-column width. Retain all six observations.",
+  "data": {"path": "demo.csv"},
+  "data_dictionary": {
+    "batch": {"label": "Batch", "role": "group"},
+    "mass": {"label": "Mass", "unit": "g", "type": "numeric"}
+  },
+  "output_contract": {
+    "schema": {
+      "type": "object",
+      "required": ["case_id", "status", "figure", "figure_caption", "code_path", "statistics", "cleaned_table"],
+      "properties": {
+        "case_id": {"type": "string"},
+        "status": {"type": "string"},
+        "figure": {"type": "string", "format": "pdf"},
+        "figure_caption": {"type": "string"},
+        "code_path": {"type": "string"},
+        "statistics": {"type": "object"},
+        "cleaned_table": {"type": "string"}
+      }
+    }
+  }
+}
