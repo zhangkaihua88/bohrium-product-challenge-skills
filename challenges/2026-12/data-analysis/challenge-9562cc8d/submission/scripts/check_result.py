@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+from collections import defaultdict
 import csv
 import hashlib
 import json
@@ -71,6 +72,54 @@ def _quartile(values, fraction):
     position = (len(ordered) - 1) * fraction
     i = int(position)
     return ordered[i] + (position - i) * (ordered[min(i + 1, len(ordered) - 1)] - ordered[i])
+
+
+def _check_comparison(panel, rows, eligible):
+    from contrasts import compare_means, comparison_spec, pair_positions
+
+    comparison = panel["comparison"]
+    method, labels, pair = comparison_spec(comparison)
+    x, y = panel["x"], panel["y"]
+    errors = []
+    if pair:
+        pairing = [(key, rows[key][x], rows[key][pair]) for key in sorted(eligible)]
+        identities, matched, unmatched = pair_positions(pairing, labels)
+        if (comparison.get("pair_source_rows") != matched or comparison.get("pair_ids") != identities
+                or comparison.get("unmatched_source_rows") != unmatched):
+            errors.append("Pair identities, source positions or unmatched records differ")
+        values = [[float(rows[key][y]) for key in group] for group in matched]
+        if "pair_values" in comparison:
+            expected_pairs = [
+                {"id": label, "reference_source_row": ia, "target_source_row": ib,
+                 "reference_value": a, "target_value": b, "difference": b - a}
+                for label, ia, ib, a, b in zip(identities, *matched, *values)
+            ]
+            expected_unmatched = [
+                {"id": rows[key][pair], "group": rows[key][x], "value": float(rows[key][y]), "source_row": key}
+                for key in unmatched
+            ]
+            if comparison["pair_values"] != expected_pairs or comparison["unmatched_observations"] != expected_unmatched:
+                errors.append("Pair and unmatched tables differ from the source observations")
+        eligible = set(matched[0] + matched[1])
+    else:
+        values = []
+        unit = panel.get("unit")
+        for label in labels:
+            members = [rows[key] for key in sorted(eligible) if rows[key][x] == label]
+            if unit:
+                units = defaultdict(list)
+                for row in members:
+                    units[row[unit]].append(float(row[y]))
+                values.append([stats.mean(values) for values in units.values()])
+            else:
+                values.append([float(row[y]) for row in members])
+    expected = compare_means(method, *values)
+    numerical = ("n_by_group", "n_pairs", "difference", "standard_error", "df", "t", "p_value", "ci95")
+    if comparison["status"] != expected["status"] or any(
+        not _equal(comparison.get(key), expected.get(key)) for key in numerical
+    ):
+        errors.append("Contrast sample, signed change, confidence interval or p-value differs from source")
+    return errors, eligible
 
 
 def _panel_errors(panel, rows):
@@ -180,12 +229,12 @@ def _panel_errors(panel, rows):
             errors.append("Wrong histogram counts or range exclusions")
     if kind == "corr_heatmap":
         columns = panel["columns"]
-        scope = list(rows.values())
+        scope = rows
         if panel["missing_policy"] == "listwise":
-            scope = [row for row in scope if all(row[column] != "" for column in columns)]
+            scope = {key: row for key, row in rows.items() if all(row[column] != "" for column in columns)}
         for i, a in enumerate(columns):
             for j, b in enumerate(columns):
-                paired = [(float(row[a]), float(row[b])) for row in scope if row[a] != "" and row[b] != ""]
+                paired = [(float(row[a]), float(row[b])) for row in scope.values() if row[a] != "" and row[b] != ""]
                 xs, ys = zip(*paired) if paired else ([], [])
                 if panel["pairwise_n"][i][j] != len(paired) or not _equal(
                     panel["matrix"][i][j], _correlation(xs, ys, panel["method"])
@@ -193,13 +242,23 @@ def _panel_errors(panel, rows):
                     errors.append(f"Wrong heatmap cell for {a} / {b}")
         if panel["color_limits"] != [-1.0, 1.0]:
             errors.append("Correlation color limits are incorrect")
+        if "column_source_rows" in panel:
+            members = {column: [key for key, row in scope.items() if row[column] != ""] for column in columns}
+            union = sorted({key for group in members.values() for key in group})
+            if panel["column_source_rows"] != members or ids != union or panel["n"] != len(union):
+                errors.append("Heatmap source-row membership or population does not match the input")
     if kind not in {"corr_heatmap", "line"}:
-        required = [column for column in (x, y, group_name, panel.get("unit")) if column]
+        comparison = panel.get("comparison")
+        pair = comparison.get("pair") if comparison else None
+        required = [column for column in (x, y, group_name, panel.get("unit"), pair) if column]
         expected = {
             key for key, row in rows.items()
             if all(row[column] != "" for column in required)
             and all(panel["axis_scales"][axis] != "log" or float(row[panel[axis]]) > 0 for axis in ("x", "y"))
         }
+        if comparison:
+            problems, expected = _check_comparison(panel, rows, expected)
+            errors.extend(problems)
         if set(ids) != expected:
             errors.append("The plotted sample does not match the recorded per-panel inclusion rules")
     return errors
@@ -245,11 +304,55 @@ def _replay(out, canonical, add):
         if process.returncode != 0:
             return
         rels = [canonical["cleaned_data"]["path"], canonical["panel_values"]["path"]]
+        for panel in canonical.get("elements", []):
+            comparison = panel.get("comparison") or {}
+            rels.extend(comparison[key] for key in ("pair_values_path", "unmatched_observations_path") if key in comparison)
         for figure in canonical["figures"]:
             rels.extend(figure[key] for key in ("png", "pdf", "svg", "tiff", "caption_path") if key in figure)
         for relative in rels:
             regenerated = work / "output" / relative
             add(f"replay {relative}", regenerated.is_file() and _sha(regenerated) == _sha(_path(out, relative)))
+
+
+def _svg_fill(element, default):
+    style = dict(part.strip().split(":", 1) for part in element.get("style", "").split(";") if ":" in part)
+    return style.get("fill", element.get("fill", default)).strip().lower()
+
+
+def _svg_heatmap_errors(svg, panel, minimum_pt):
+    from matplotlib import colormaps
+    from matplotlib.colors import to_hex
+
+    from charts import correlation_label, text_contrast
+
+    namespace = "{http://www.w3.org/2000/svg}"
+    prefix = f"viz-{panel['panel']}"
+    nodes = {node.get("id"): node for node in svg.iter() if node.get("id")}
+    mesh = nodes.get(prefix + "-heatmap-cells")
+    cells = [] if mesh is None else mesh.findall(namespace + "path")
+    matrix = panel["matrix"]
+    if len(cells) != len(matrix)**2:
+        return ["The SVG needs one editable path per heatmap cell"]
+    palette = colormaps[panel["cmap"]]
+    errors = []
+    for i, row in enumerate(matrix):
+        for j, value in enumerate(row):
+            fill = _svg_fill(cells[i * len(matrix) + j], "")
+            expected = "#e2e2e2" if value is None else to_hex(palette((value + 1) / 2))
+            if fill != expected:
+                errors.append(f"Cell {i},{j} has a different fill from the mapped coefficient")
+            if panel["annotate"] or value is None:
+                anchor = nodes.get(f"{prefix}-cell-{i}-{j}")
+                text = None if anchor is None else anchor.find(namespace + "text")
+                if text is None or "".join(text.itertext()) != correlation_label(value):
+                    errors.append(f"Cell {i},{j} lacks the correct signed editable label")
+                else:
+                    size = re.search(r"\bfont(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px\b", text.get("style", ""))
+                    if not size or float(size.group(1)) < minimum_pt - 0.01:
+                        errors.append(f"Cell {i},{j} label is smaller than the requested publication size")
+                    if fill.startswith("#") and text_contrast(_svg_fill(text, "#000000"), fill) < 4.5:
+                        errors.append(f"Cell {i},{j} label contrast is below 4.5:1")
+    return errors
 
 
 def check(result_path, out, min_dpi=300, *, replay=False):
@@ -264,11 +367,12 @@ def check(result_path, out, min_dpi=300, *, replay=False):
 
     try:
         data = _read(result_path)
-        canonical = data["canonical"]
-        fields = data["output_contract_echo"]
+        envelope = data if "canonical" in data and "output_contract_echo" in data else _read(_path(out, "run-evidence.json"))
+        canonical = envelope["canonical"]
+        fields = envelope["output_contract_echo"]
         add("case identifier", data.get("case_id") not in (None, "") and canonical["case_id"] == data["case_id"])
         add("complete run", canonical.get("status") == "complete", data.get("status"))
-        add("contract fields", all(key in data for key in fields["fields"]) and not fields["missing_required"],
+        add("contract fields", all(key in data for key in fields["resolved"]) and not fields["missing_required"],
             fields["missing_required"])
         manifest = _read(_path(out, canonical["run_manifest"]["path"]))
         for name, expected in manifest["sha256"].items():
@@ -278,12 +382,16 @@ def check(result_path, out, min_dpi=300, *, replay=False):
         table = canonical["cleaned_data"]
         table_file = _path(out, table["path"])
         if "case_snapshot" in canonical.get("code", {}):
-            from contract import resolve_result
+            from contract import closed_properties, resolve_result, result_document
 
             case, plan, spec, location, clean, decisions = _read_source_decisions(out, canonical)
             reconstructed = resolve_result(case, canonical, plan.get("field_map", {}), spec)
             declarations = reconstructed["output_contract_echo"]
-            mismatched = [key for key in declarations["fields"] if key not in data or data[key] != reconstructed[key]]
+            document = result_document(reconstructed, spec)
+            mismatched = [key for key in declarations["fields"] if (key in data) != (key in document)
+                          or data.get(key) != document.get(key)]
+            if closed_properties(spec) is not None:
+                mismatched.extend(sorted(set(data) - set(document)))
             add("case contract from the captured input",
                 declarations.get("schema_recognized") and not declarations["missing_required"] and not mismatched,
                 {"schema_recognized": declarations.get("schema_recognized"),
@@ -303,9 +411,38 @@ def check(result_path, out, min_dpi=300, *, replay=False):
         ledger = _read(_path(out, canonical["panel_values"]["path"]))
         expected_panels = [letter for figure in canonical["figures"] for letter in figure["element_ids"]]
         add("panel coverage", bool(ledger) and [panel["panel"] for panel in ledger] == expected_panels)
+        if "case_snapshot" in canonical.get("code", {}):
+            requests = {panel["id"]: panel for panel in plan["panels"]}
+            mismatched = []
+            for panel in ledger:
+                request = requests.get(panel["panel"], {})
+                compared = panel.get("comparison") or {}
+                expected_comparison = request.get("comparison") or {}
+                if expected_comparison:
+                    from contrasts import comparison_spec
+
+                    method, groups, pair = comparison_spec(expected_comparison)
+                    expected_comparison = {"method": method, "groups": groups, "pair": pair}
+                if any(panel.get(key) != request.get(key) for key in ("type", "x", "y", "group", "unit")) or any(
+                    compared.get(key) != value for key, value in expected_comparison.items()
+                ):
+                    mismatched.append(panel["panel"])
+            add("executed panel plan", set(requests) == {panel["panel"] for panel in ledger} and not mismatched,
+                {"mismatched_panels": mismatched})
         for panel in ledger:
             errors = _panel_errors(panel, rows)
             add(f"panel {panel['panel']} {panel['type']}", not errors, errors)
+            comparison = panel.get("comparison") or {}
+            if "pair_values" in comparison:
+                from contrasts import PAIR_EVIDENCE
+
+                for field, (_, columns) in PAIR_EVIDENCE.items():
+                    file = _path(out, comparison[field + "_path"])
+                    with file.open(encoding="utf-8", newline="") as stream:
+                        reader = csv.DictReader(stream)
+                        expected = [{key: str(item[key]) for key in columns} for item in comparison[field]]
+                        add(f"panel {panel['panel']} {field} CSV",
+                            reader.fieldnames == list(columns) and list(reader) == expected)
         for figure in canonical["figures"]:
             name, width = figure["id"], figure["export"]["width_mm"]
             requested_dpi = figure["export"]["dpi"]
@@ -337,6 +474,10 @@ def check(result_path, out, min_dpi=300, *, replay=False):
                 and b"/Subtype /Type3" not in pdf and (b"/FontFile2" in pdf or b"/FontFile3" in pdf))
             svg = ElementTree.parse(_path(out, figure["svg"]))
             add(f"{name} editable SVG labels", bool(svg.findall(".//{http://www.w3.org/2000/svg}text")))
+            heatmaps = [panel for panel in ledger if panel["figure"] == name and "cmap" in panel]
+            for panel in heatmaps:
+                errors = _svg_heatmap_errors(svg, panel, figure["export"].get("min_text_pt", 6.5))
+                add(f"{name} panel {panel['panel']} SVG heatmap geometry, encoding and text", not errors, errors[:12])
             caption = _path(out, figure["caption_path"]).read_text(encoding="utf-8")
             add(f"{name} caption", caption.strip() == figure["caption"].strip()
                 and all(f"({panel})" in caption for panel in figure["element_ids"])
@@ -355,9 +496,16 @@ def main():
     parser.add_argument("--out", default="/app/output")
     parser.add_argument("--min-dpi", type=int, default=300)
     parser.add_argument("--replay", action="store_true", help="Also regenerate figures using the captured input and plan")
+    parser.add_argument("--summary", action="store_true", help="Print counts and failed checks only")
     args = parser.parse_args()
     report = check(Path(args.result).resolve(), Path(args.out).resolve(), args.min_dpi, replay=args.replay)
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.summary:
+        failed = [item for item in report["checks"] if not item["passed"]]
+        output = {"checks": len(report["checks"]), "passed": len(report["checks"]) - len(failed),
+                  "failures": report["failures"], "failure_details": failed[:10]}
+    else:
+        output = report
+    print(json.dumps(output, ensure_ascii=False, indent=2))
     return 1 if report["failures"] else 0
 
 

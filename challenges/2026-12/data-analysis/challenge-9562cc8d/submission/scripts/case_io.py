@@ -16,6 +16,9 @@ from pathlib import Path
 TABLE_SUFFIXES = {".csv", ".tsv", ".txt", ".data", ".json", ".jsonl", ".sqlite", ".sqlite3", ".db", ".xls", ".xlsx"}
 DB_SUFFIXES = {".sqlite", ".sqlite3", ".db"}
 SOURCE_KEYS = ("source", "data", "dataset", "datasets", "input", "inputs", "files", "resources", "database", "sqlite", "materials")
+SOURCE_OPTIONS = ("table", "query", "sql", "delimiter", "encoding", "header", "columns", "sheet", "records_key")
+REFERENCE_KEYS = {"data_dictionary", "dictionary", "output_contract", "schema", "description", "citation", "doi", "role"}
+SUPPORTING_ROLES = {"auxiliary", "reference", "metadata", "schema", "dictionary", "data_dictionary", "readme", "documentation"}
 NON_DATA_NAMES = {"case.json", "config.json", "challenge.json", "output_contract.json", "data_dictionary.json", "schema.json"}
 NUMERIC_TYPES = {"numeric", "number", "float", "integer", "continuous", "int"}
 TEXT_TYPES = {"category", "categorical", "label", "string", "text", "identifier"}
@@ -99,18 +102,31 @@ def inventory(root):
     return entries
 
 
-def _file_references(node):
-    if isinstance(node, str) and Path(node).suffix.lower() in TABLE_SUFFIXES:
-        if Path(node).name.lower() not in NON_DATA_NAMES:
-            yield node
+def _file_reference(value):
+    return (isinstance(value, str) and Path(value).suffix.lower() in TABLE_SUFFIXES
+            and Path(value).name.lower() not in NON_DATA_NAMES)
+
+
+def _source_declarations(node, role=""):
+    if _file_reference(node):
+        yield role, {"path": node}
     elif isinstance(node, dict):
-        for key, value in node.items():
-            if key not in {"data_dictionary", "dictionary", "output_contract", "schema", "description", "citation", "doi"}:
-                yield from _file_references(value)
+        role = str(node.get("role") or role).lower().replace("-", "_").replace(" ", "_")
+        if role in SUPPORTING_ROLES:
+            return
+        options = {key: node[key] for key in SOURCE_OPTIONS if key in node}
+        path = next((node[key] for key in ("path", "file", "filename") if _file_reference(node.get(key))), None)
+        if path:
+            yield role, {"path": path, **options}
+        else:
+            for key, value in node.items():
+                if key not in REFERENCE_KEYS and key not in SOURCE_OPTIONS:
+                    for inherited_role, child in _source_declarations(value, role):
+                        yield inherited_role, {**options, **child}
     elif isinstance(node, list):
         for value in node:
             if not isinstance(value, dict) or not {"records", "rows"}.intersection(value):
-                yield from _file_references(value)
+                yield from _source_declarations(value, role)
 
 
 def _records(node):
@@ -125,34 +141,43 @@ def _records(node):
 
 
 def select_source(case, plan, root):
+    declarations = [(role, spec) for key in SOURCE_KEYS if key in case
+                    for role, spec in _source_declarations(case[key], "primary" if key == "source" else "")]
     explicit = plan.get("source")
     if explicit is not None:
         explicit = {"path": explicit} if isinstance(explicit, str) else explicit
         if not isinstance(explicit, dict) or "path" not in explicit:
             raise CaseError("plan.source needs a path")
-        return dict(explicit), None
+        declared = [spec for _, spec in declarations if spec["path"] == explicit["path"]]
+        options = {}
+        for key in SOURCE_OPTIONS:
+            values = [spec[key] for spec in declared if key in spec]
+            if values and all(value == values[0] for value in values):
+                options[key] = values[0]
+            elif values and key not in explicit:
+                raise CaseError(f"Conflicting declarations for {key!r} in {explicit['path']!r}; set it in plan.source")
+        if "query" in explicit or "sql" in explicit or ("table" in explicit and explicit["table"] != options.get("table")):
+            for key in ("query", "sql"):
+                options.pop(key, None)
+        return {**options, **explicit}, None
 
-    references = dict.fromkeys(
-        filename for key in SOURCE_KEYS if key in case for filename in _file_references(case[key])
-    )
+    primary = [spec for role, spec in declarations if role in {"primary", "main"}]
+    references = primary or [spec for _, spec in declarations]
     inline = next(
         (found for key in ("records", "rows", "data", "table")
          if (found := _records(case.get(key))) is not None),
         None,
     )
     if references:
-        if len(references) != 1:
-            raise CaseError(f"Several referenced tables: {list(references)}. Select plan.source.path explicitly.")
-        path = next(iter(references))
-        details = next(
-            (case[key] for key in SOURCE_KEYS
-             if isinstance(case.get(key), dict) and path in list(_file_references(case[key]))),
-            {},
-        )
-        source = {"path": path}
-        for key in ("table", "query", "sql", "delimiter", "encoding", "header", "columns", "sheet", "records_key"):
-            if key in details:
-                source[key] = details[key]
+        names = sorted({item["path"] for item in references})
+        if len(names) != 1:
+            raise CaseError(f"Several referenced tables: {names}. Select plan.source.path explicitly.")
+        source = {"path": names[0]}
+        for reference in references:
+            for key, value in reference.items():
+                if key in source and source[key] != value:
+                    raise CaseError(f"Conflicting declarations for {key!r} in {names[0]!r}; set it in plan.source")
+                source[key] = value
         for key in ("table", "query", "sql"):
             if isinstance(case.get(key), str) and key not in source:
                 source[key] = case[key]
@@ -291,6 +316,8 @@ def load_table(case, plan, root, case_path):
 def data_dictionary(case, plan, root, frame):
     raw = plan.get("dictionary", case.get("data_dictionary", case.get("dataDictionary", case.get("columns", {}))))
     path = None
+    if isinstance(raw, dict) and isinstance(raw.get("path"), str) and set(raw) <= {"path", "description", "format"}:
+        raw = raw["path"]
     if isinstance(raw, str):
         path = input_path(root, raw)
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -388,6 +415,9 @@ def prepare_table(raw, dictionary, cleaning, panels):
             requested_groups.add(panel["group"])
         if panel.get("unit"):
             requested_groups.add(panel["unit"])
+        comparison = panel.get("comparison")
+        if isinstance(comparison, dict) and comparison.get("method") == "paired_t":
+            requested_groups.add(comparison.get("pair"))
         if kind == "corr_heatmap":
             requested_numbers.update(panel.get("columns", []))
     casts = []

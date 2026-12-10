@@ -2,7 +2,9 @@
 
 ## 找到真实输入
 
-用 `--inspect` 获得本地文件和 SQLite 表名，再读任务及字典。首选与任务明确对应的文件或查询。将相对于案例输入目录的 `source.path` 写入计划。SQLite 可以指定 `table` 或只读 `query`，原查询会写入来源记录。多表库没有显式选择时会返回可诊断状态。CSV 可按需声明 `delimiter`、`encoding`、`header` 和 `columns`。字典可在案例中内联，也可由计划的 `dictionary` 提供表头到说明、标签、单位、类型和角色的映射。
+用 `--inspect` 获得本地文件、SQLite 表名和处理后的样本数。案例 `source` 或材料角色 `primary` 可明确选择主表。在计划中使用相对于输入目录的 `source.path`。SQLite 指定 `table` 或只读 `query`，查询原文会保留。出现多个同等级候选时，选择任务对应的表再运行。CSV 可声明 `delimiter`、`encoding`、`header` 和 `columns`。字典可内联、使用 `{"path":"fields.json"}` 指向本地文件，或写入计划的 `dictionary`。
+
+`analysis_plan` 可登记 `source`、`cleaning`、`layout`、`panels` 和 `field_map`。补充计划中的布局、清洗和字段映射按键合并。含 `id`、`type` 的完整 `required_panels` 可作为出图计划。交付前核对缺失面板与图形设置的异常记录。
 
 ## 写需要的面板
 
@@ -14,7 +16,7 @@
 | 观测配对与相关 | `scatter` 加 `x`、`y`，可加 `group` | 颜色和点形同时编码分组。按 `correlation` 选 `pearson`、`spearman` 或 `none`。分组时用 `correlation_scope` 选择 `groups`、`pooled` 或 `both`。仅明确需要时指定拟合。 |
 | 按顺序记录的变化 | `line` 加 `x`、`y`，可加 `group` | 组内按 x 排序。重复 x 时使用散点，或按任务要求先做显式汇总。时点间线段只表示连接，应在图注解释缺测间隔。 |
 | 类别计数和构成 | `bar_count` 加 `x` | `normalize: true` 时使用具有类别标签的记录数为分母。用条长比较类别和直接标签确认映射。 |
-| 多变量关联 | `corr_heatmap` 加 `columns` | 选明确定义的列。类别代码和 ID 应单列说明。色标固定在 −1 到 1，保留逐格配对 n。可用 `method` 选 Pearson/Spearman，`missing` 选 `pairwise` 或 `listwise`。 |
+| 多变量关联 | `corr_heatmap` 加 `columns` | 选明确定义的列。色标固定在 −1 到 1，保存逐格配对 n 和每列有效源行。可用 `method` 选 Pearson/Spearman，`missing` 选 `pairwise` 或 `listwise`。 |
 
 对于散点或折线，可用 `xscale: "log"` 或 `yscale: "log"` 显式声明显示对数轴。箱线只支持 y 对数轴。清洗日志和面板数据会记录排除，线性拟合需要明确分析尺度。均值柱和标题的统计口径以案例为准。未提供能支持推断的设计或检验条件时，报告描述统计、关联及局限。
 
@@ -22,9 +24,13 @@
 
 同一张图的 `layout` 可设 `span` 为 `single` 或 `double`，并覆盖 `width_mm`、`height_mm`、`columns` 和 `dpi`。用 `separate: true` 单独导出每个面板，用 `formats: ["tiff"]` 额外导出 TIFF。面板可声明唯一的 `id`（a 到 h）。Nature 预设宽 89 或 183 mm，450 dpi，以 PDF 或 SVG 作为可编辑文件。数值列给出实际单位。SVG 的编辑端需要可用字体。 [Nature 终稿指南](https://www.nature.com/nature/for-authors/final-submission)
 
+用 `min_text_pt` 指定最低目标字号。多面板各自为轴标签和图例留空间。长组名在单栏内仍冲突时，图中使用短编号，并在组别键中保留全名和计数。热图默认用亮度单调的 Cividis，并对小矩阵标注带符号的数值。可选 `"cmap":"coolwarm"` 使用发散色谱和带符号标签，或用 `"annotate":true` 为大矩阵加注。实际网格太密时可增大画布或分面。导出 SVG 的单元格轮廓、颜色、标签和文字对比度会被回读。
+
 ## 检查输出契约
 
 常用字段名和别名会按声明的结构或类型填入。用 `field_map` 将特有字段映射到 `canonical` 的路径。例如 `{"pearson_r":"statistics.panels.b.groups.0.r"}`。嵌套结果也可按子字段映射，例如 `{"counts":{"n":"statistics.n_rows_analysed"}}`。数组下标从零起。检查 `output_contract_echo.missing_required`。有关键字段未满足时补齐真实分析，或交付带原因的部分结果。
+
+在根模式声明 `additionalProperties: false` 时，`result.json` 按声明交付，运行详情与字段核验记录写入 `run-evidence.json`。封闭模式需声明平台要求的 `case_id`。必填 TIFF 字段可直接触发对应导出。
 
 ## 复跑及独立核验
 

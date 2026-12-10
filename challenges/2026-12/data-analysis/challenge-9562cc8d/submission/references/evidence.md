@@ -14,4 +14,10 @@
 
 SD 使用分母 `n − 1`。SEM 用样本 SD 除以 `√n`。95% t 区间的临界值通过 t 分布的尾概率求解，大自由度采用渐近公式。核心执行无需 SciPy。每个组按单位均值等权汇总。具体分析设计由题面或声明的单位提供，成图和描述统计本身无法验证独立假设。 [R 统计文档](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/TDist.html) · [NIST 不完全 Beta 函数](https://dlmf.nist.gov/8.17)
 
+明确要求一次均值比较时，可在均值或分布面板写 `"comparison":{"method":"welch_t","groups":["A","B"]}`。配对比较用 `"comparison":{"method":"paired_t","groups":["Before","After"],"pair":"specimen_id"}`。差值方向始终为后一组减前一组。按字面标识和组别连接，每个标识在每一组各有一条测量。未配对记录保留在清洗表与台账，图件统计使用完整对。接受一个预先声明的双侧比较。输出效应、95% CI、p 和假设，标准误为零或样本不足时记录不可估。 [配对 t 方法](https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm) · [Welch t 方法](https://itl.nist.gov/div898/handbook/eda/section3/eda353.htm)
+
+每个配对面板附两张 CSV，分别列出匹配 ID、两次测量的源行与变化，以及未配对的 ID、组别和值。对应路径位于 `statistics.panels.<面板>.comparison`。独立回读按源行复算两张表，并核对生成的图注。没有未配对记录时，第二张表保留表头。
+
+相关热图每个系数的源行是两个 `column_source_rows` 列表的交集。SVG 回读检查网格的矢量路径、颜色映射、数值符号和至少 4.5:1 的标签对比度。灰度预览用于核对不同系列的形状或纹理、线型和数值。 [文字对比度计算依据](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+
 默认回读先从源快照重做选表和清洗，再用独立统计函数检查面板的计数、均值、误差界、相关性和导出尺寸。可选 `--replay` 使用保存的计划重新生成成图，对比 SVG、PDF、PNG、TIFF 及数值台账的字节。跨环境时核对软件和字体，优先比较数值和物理规格。对整个可写目录的长期存档，使用目录之外的可信哈希。
