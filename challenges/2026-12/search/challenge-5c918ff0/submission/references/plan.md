@@ -1,4 +1,4 @@
-# 运行接口 v1.2.0
+# 运行接口 v1.5.0
 
 从 Skill 目录运行 `python3 scripts/federate.py --help`。`--input` 指向真实材料根目录，读入 UTF-8（可带 BOM），脚本使用 Python 3.10+ 标准库，仅处理本地材料。
 
@@ -14,7 +14,7 @@
 
 - `case_id` 取自 `case.json` 的 `case_id`/`id`/`task_id`，否则用输入目录名。
 - 每个来源有唯一 `id`、`source`、`file`、`role`，并按需写 `adapter`、`pointer`、`request`、`request_evidence`、`snapshot`。
-- `search` 表示实际检索回执，查询参数和位置从声明、清单或响应原字段提取。定位明细默认用 `metadata`。案例声明的 `queries`、`references`、`expand` 和 `imports` 在批次有效时优先。
+- `search` 表示实际检索回执，查询参数和位置从声明、清单或响应原字段提取。源声明给出已保存的查询也可确定检索角色。定位明细默认用 `metadata`。案例声明的 `queries`、`references`、`expand` 和 `imports` 在批次有效时优先。
 - `case.json` 的 `sources`、嵌套的 `materials.responses` 等可用 `file` 或 `path` 声明文件、`id`、`source`、`role`、`adapter`、`pointer`、`request` 和 `state`。只有状态的超时或不可用来源也会进入缺口。
 - 显式 `imports` 或 `local_membership` 声明的前后文件用来计算本地入库。命名为 `previous` 或 `current` 的书目批次也可比较，以识别结果为参考并用真实材料确认范围。
 - 引用页从根 `request.source` 和 `request.id` 提取种子。普通保留的引用边可使用 `from` 和 `to`，也可使用 `citing_id` 和 `cited_id`，并可在 `reference_graph` 指定定位。
@@ -31,16 +31,18 @@
 - 有 `--judgments` 时把判断并入计划并重放台账，写 `WORKDIR/ledger.final.json` 与 `WORKDIR/plan.final.json`；结果始终与最终台账一致。
 - 把台账投影到 `output_contract`。字段按精确名、规范名和别名匹配（如 `records`/`papers`/`candidates`、`source_records`/`provenance`、`venue`/`journal`、`year`/`publication_year`）；递归处理对象、数组、`required`、`type`、`enum`、`const`、`items`、`additionalProperties`。
 - 每个记录包含可回查的 `source_records`（occurrence、batch、source、file、locator）和 `field_sources`（逐字段状态、选值、原指针）。
-- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。在同一个输出目录重跑失败时，旧 `result.json` 归档到工作目录。工作目录中的 `assemble-report.json` 记录缺项、错误和待人工核查的约束。
+- 无证据的必需事实标为缺项，具有阻塞缺项或契约错误时写 `result.draft.json`。重跑失败时，已有的 `result.json` 保留在原位置。工作目录中的 `assemble-report.json` 记录缺项、错误和待人工核查的约束。
 - 输出检查包含结构、可解析原始证据和明确声明的文件。通过后写 `result.json`。`--native FILE` 可校验手工生成的原生 JSON。`--override FILE` 替换指定原生字段后重新检查。额外表格或报告由执行者按题面提供。
 - 没有可读 `output_contract` 时写完整规范台账视图，保留全部证据，供执行者按原文契约再投影。
+
+`check` 核对已写出的原生结果。声明为输入的材料留在输入目录。缺失的显式可选附件允许省略。证据可用 `json_pointer` 给出原 JSON 文件内的绝对位置，或用 `locator` 配合字段指针。
 
 ## 响应选择与来源
 
 `case_id` 采用案例标识。`sources` 为批次数组。每批用唯一 `id`、`source` 和相对输入根目录的 `file` 标识。`role` 取 `search` 或 `metadata`，默认 `metadata`。仅将实际主题查询的返回集合用作 `search`；只凭已知 DOI/PMID 获取的明细、引用列表中的文献元数据及出版商页面可作 `metadata`。同一来源的批次使用一致的库名。已知库名归一为 `crossref`、`europe_pmc`、`publisher`，命名出版商可通过 `adapter: "publisher"` 使用同一映射。
 
 - JSON 使用 `pointer` 指向数组或一个对象，如 `/responses/0/records`。使用 RFC 6901，`~0` 代表 `~`，`~1` 代表 `/`。Crossref `message.items`、Crossref DOI 明细 `message`、Europe PMC `resultList.result` 自动识别。其他文件显式选择，根对象用 `""`。CSV/TSV 保留记录末尾的物理行号，JSONL 保留行号，HTML 保留 meta 元素行号。`format` 可显式指定。
-- `request` 保留实际参数和检索式，`request_evidence` 记录原始出处，`snapshot` 可记录组织方的采集标签或时间。脚本同时独立保留响应中实际存在的查询、`hitCount`、总条数及游标。`observed_empty` 表示确实读到所选的空响应；没有响应文件时用 `not_provided`、`not_run`、`rate_limited`、`permission_denied`、`timeout`、`unavailable` 或 `error`，附 `reason`。局部响应可标 `partial`。总命中数和本次读取页的行数均按原口径列出。
+- `request` 保留实际参数和检索式，`request_evidence` 记录原始出处，`snapshot` 可记录组织方的采集标签或时间。脚本同时独立保留响应中实际存在的查询、`hitCount`、总条数及游标。`observed_empty` 表示确实读到所选的空响应。失败来源保留状态及原因，失败的图或成员快照记为 `unavailable`。总命中数和本次读取页的行数按原口径列出。
 - `fields` 为可选映射。如 `{"title":"/Title","doi":["/DOI","/doi"],"year":"/Publication Year"}`。列表表示有序备选。标准字段可见下表。自带标识 `record_id`、`doc_id`、`paper_id`、`work_id`、`uid`、`id` 会用于回溯；`PMID:1234`、`MED:1234` 和 DOI 链接可作引用端点。以多种标识查到不同条目时须报告歧义。
 
 | 字段 | Crossref | Europe PMC | 出版商 |

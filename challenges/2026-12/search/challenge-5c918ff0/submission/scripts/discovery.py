@@ -353,7 +353,7 @@ def discover(root, case_path=None):
             except (OSError, UnicodeError) as exc:
                 unclassified.append({"file": rel, "reason": f"unreadable HTML: {exc}"})
                 continue
-            if 'name="citation_' in text or "name='citation_" in text or 'property="citation_' in text:
+            if re.search(r"""\b(?:name|property)\s*=\s*["']?citation_""", text, flags=re.IGNORECASE):
                 payloads[path] = {"__html__": True}
             else:
                 unclassified.append({"file": rel, "reason": "HTML without citation_ metadata"})
@@ -422,6 +422,8 @@ def discover(root, case_path=None):
         if adapter is None and isinstance(payload, dict) and (
                 response_http_status(payload) is not None or error_only(payload)):
             adapter, pointer, kind = "generic", "", "error_response"
+        if adapter is None and declared_row and isinstance(declared_row.get("pointer"), str):
+            adapter, pointer, kind = "generic", declared_row["pointer"], "record_list"
         if adapter is None:
             edge = _find_edge_array(payload)
             if isinstance(graph_file, str) and rel == _norm_rel(graph_file):
@@ -469,17 +471,15 @@ def discover(root, case_path=None):
         embedded_evidence = None
         if request is None and kind in {"works_list", "search_list"}:
             request, embedded_evidence = _embedded_search(payload, adapter)
+        if declared_row and declared_row.get("request"):
+            request = declared_row["request"]
         role = "search" if request else "metadata"
         if kind in {"reference_list", "work_detail"}:
             role = "metadata"
-        if kind in {"record_list", "error_response"} and request:
-            role = "search"
         if declared_row:
             role = declared_row.get("role", role)
             adapter = declared_row.get("adapter", adapter)
             pointer = declared_row.get("pointer", pointer)
-            if declared_row.get("request"):
-                request = declared_row["request"]
         if role not in {"search", "metadata"}:
             warnings.append({"file": rel, "issue": f"unknown role {role!r}; treated as metadata"})
             role = "metadata"
@@ -495,9 +495,9 @@ def discover(root, case_path=None):
                     "crossref": "Crossref", "europe_pmc": "Europe PMC",
                     "publisher": _publisher_name(url), "generic": path.stem}[adapter],
                 "file": rel, "role": role}
-        if adapter != "generic":
+        if adapter != "generic" or (declared_row and declared_row.get("adapter") == "generic"):
             spec["adapter"] = adapter
-        if pointer:
+        if pointer or (declared_row and declared_row.get("pointer") == ""):
             spec["pointer"] = pointer
         if request:
             spec["request"] = request

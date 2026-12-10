@@ -29,6 +29,7 @@ TYPES = {"object": lambda item: isinstance(item, dict), "array": lambda item: is
          "null": lambda item: item is None}
 
 CONTRACT_KEYS = ("output_contract", "result_contract", "contract")
+EXAMPLE_KEYS = {"example", "examples", "output_example", "output_examples"}
 FILE_KEYS = ("file", "path", "filename")
 POINTER_KEYS = ("pointer", "json_pointer")
 PLURAL_POINTER_KEYS = ("edge_pointers", "pointers")
@@ -165,7 +166,8 @@ def _walk_contract_candidates(value, path="", depth=0):
                 if key in CONTRACT_KEYS:
                     yield level, f"{current_path}/{key}", child
             for key, child in reversed(list(item.items())):
-                stack.append((f"{current_path}/{key}", child, level + 1))
+                if key.casefold() not in EXAMPLE_KEYS:
+                    stack.append((f"{current_path}/{key}", child, level + 1))
         elif isinstance(item, list):
             for index in range(len(item) - 1, -1, -1):
                 stack.append((f"{current_path}/{index}", item[index], level + 1))
@@ -467,7 +469,8 @@ def _artifact_declarations(case, result):
     order = []
     for value in declarations:
         for descriptor in _iter_descriptors(value):
-            if not isinstance(descriptor, dict):
+            if (descriptor.get("direction") == "input"
+                    or descriptor.get("role") in ("input", "source", "reference", "material")):
                 continue
             name = _relative_name(descriptor)
             key = name.replace("\\", "/") if isinstance(name, str) else None
@@ -530,6 +533,8 @@ def check_artifacts(case, result, output_dir, pending_result=False):
             errors.append(f"artifact {name!r}: resolves outside the output directory")
             continue
         if not target.exists():
+            if descriptor.get("required") is False or descriptor.get("optional") is True:
+                continue
             errors.append(f"artifact {name!r}: declared file is missing")
             continue
         if not target.is_file():
@@ -646,24 +651,19 @@ def _quote(anchor):
 
 
 def _json_pointers(anchor):
-    pointers = []
-    pointer = next((anchor[key] for key in POINTER_KEYS if isinstance(anchor.get(key), str)), None)
-    locator = next((anchor[key] for key in LOCATOR_KEYS if isinstance(anchor.get(key), str)), None)
-    locator_pointer = locator if _pointer_like(locator) else None
-    if _pointer_like(pointer):
-        pointers.append(pointer)
-    if locator_pointer is not None:
-        pointers.append(locator_pointer)
-    if locator_pointer is not None and isinstance(pointer, str) and pointer.strip():
-        field = pointer.strip()
-        if not field.startswith("/"):
-            field = "/" + field
-        pointers.append(locator_pointer.rstrip("/") + field)
-    ordered = []
-    for item in pointers:
-        if item not in ordered:
-            ordered.append(item)
-    return ordered
+    absolute = anchor.get("json_pointer")
+    if _pointer_like(absolute):
+        return [absolute]
+    pointer, locator = anchor.get("pointer"), anchor.get("locator")
+    if _pointer_like(locator):
+        if pointer is None or pointer == "":
+            return [locator]
+        if isinstance(pointer, str) and pointer:
+            if locator and (pointer == locator or pointer.startswith(locator + "/")):
+                return [pointer]
+            joined = locator + (pointer if pointer.startswith("/") else "/" + pointer)
+            return list(dict.fromkeys([joined, pointer])) if _pointer_like(pointer) else [joined]
+    return [pointer] if _pointer_like(pointer) else []
 
 
 def _plural_pointers(anchor):

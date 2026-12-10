@@ -1,4 +1,4 @@
-# 最小调用示例 v1.2
+# 最小调用示例 v1.5.0
 
 以下为演示接口的合成输入。先建立工作目录 `demo`，在其中保存两个响应与一个检索计划。示例输出均标注为合成示意，不冒充正式案例结果。
 
@@ -36,8 +36,7 @@ python3 scripts/federate.py run --input demo --plan demo/plan.json --out demo/le
 python3 scripts/federate.py judge --input demo --ledger demo/ledger.json --out demo/judgments.json
 python3 scripts/federate.py assemble --input demo --plan demo/plan.json --ledger demo/ledger.json \
   --judgments demo/judgments.json --out demo/output --work demo/work
-python3 scripts/federate.py check --input demo --plan demo/work/plan.final.json --ledger demo/work/ledger.final.json \
-  --result demo/output/result.json
+python3 scripts/federate.py check --input demo --plan demo/work/plan.final.json --ledger demo/work/ledger.final.json
 ```
 
 真实案例的输入根目录通常还包含 `requests.json`（请求、URL、SHA-256）和 `case.json`（`case_id`、研究问题、`output_contract`）。此时可以把第一步替换为自动发现：

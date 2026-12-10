@@ -93,6 +93,19 @@ def brief_anchor(selected):
     return evidence
 
 
+def import_view(comparison, doi_by_work):
+    """Keep the snapshot entries in source order with a case-ready DOI."""
+    view = {key: comparison[key] for key in ("id", "state", "present_in_both", "only_observed_in_previous",
+                                             "only_observed_in_current", "error", "reason") if key in comparison}
+    for key in ("previous", "current"):
+        if key in comparison:
+            side = comparison[key]
+            view[key] = side | {"observed_entries": [
+                row | brief_anchor(row) | {"doi": doi_by_work.get(row["work"])} for row in side["observed_entries"]
+            ]}
+    return view
+
+
 def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_dir=None, plan_path=None):
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -152,10 +165,25 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                         "evidence": evidence, **({"field_conflicts": conflicts} if conflicts else {})})
     preview = None
     if get_contract(case)[0] is not None:
-        draft, gaps = project(bundle, case)
-        write_json(work / "result.preview.json", {"result": draft, "unmapped": gaps})
-        preview = {"file": "result.preview.json", "blocking_fields": [gap["path"] for gap in gaps if gap.get("blocking")]}
+        try:
+            draft, gaps = project(bundle, case)
+            write_json(work / "result.preview.json", {"result": draft, "unmapped": gaps})
+            preview = {"file": "result.preview.json",
+                       "blocking_fields": [gap["path"] for gap in gaps if gap.get("blocking")]}
+        except (TypeError, KeyError, ValueError) as exc:
+            preview = {"issue": f"Use the case's native output contract directly. Could not project a preview: {exc}"}
     topic_sources = ledger["topic_coverage"]["per_source"]
+    doi_by_work = {record["id"]: record["fields"]["doi"] for record in records}
+
+    def dois(ids):
+        return [doi for work in ids if (doi := doi_by_work[work])]
+
+    shared = []
+    for overlap in ledger["topic_coverage"]["overlaps"]:
+        left, right = overlap["sources"]
+        editions = sorted(set(topic_sources[left]["works"]) & set(topic_sources[right]["works"]))
+        shared.append({"sources": [left, right], "editions": editions, "dois": dois(editions)})
+    outside_topic = [item["id"] for item in records if "topic_search" not in item["scope"]]
     summary = {
         "case_id": ledger.get("case_id"),
         "ledger_state": ledger.get("ledger_state"),
@@ -167,13 +195,12 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
                    "unique_editions": ledger["coverage"].get("unique_editions"),
                    "topic_raw_occurrences": ledger.get("topic_coverage", {}).get("raw_occurrences"),
                    "topic_unique_editions": ledger.get("topic_coverage", {}).get("unique_editions")},
-        "topic_coverage": {key: {"editions": value["works"], "only_here": value["exclusive_in_inputs"]}
+        "topic_coverage": {key: {"editions": value["works"], "only_here": value["exclusive_in_inputs"],
+                                 "dois": dois(value["works"]), "only_here_dois": dois(value["exclusive_in_inputs"])}
                            for key, value in topic_sources.items()},
-        "topic_shared": [{"sources": item["sources"],
-                          "editions": sorted(set(topic_sources[item["sources"][0]]["works"]) &
-                                             set(topic_sources[item["sources"][1]]["works"]))}
-                         for item in ledger["topic_coverage"]["overlaps"]],
-        "outside_topic": [item["id"] for item in records if "topic_search" not in item["scope"]],
+        "topic_shared": shared,
+        "outside_topic": outside_topic,
+        "outside_topic_dois": dois(outside_topic),
         "queries": [{key: item[key] for key in ("id", "state", "mode", "predicate", "batches",
                                                "works_in_response_order", "iteration", "bounded_batches", "error")
                      if key in item} | {"hits": len(item["hits"])} for item in ledger["queries"]],
@@ -190,11 +217,14 @@ def prepare_case(root, work, case_path=None, judgments=None, limit=None, result_
         "reference_edges": [{key: edge[key] for key in ("id", "source_edge_id", "file", "locator", "observed_relation", "from", "to", "is_citation")}
                             for edge in ledger["reference_edges"]],
         "reference_expansions": ledger["reference_expansions"],
-        "import_comparisons": [{key: item[key] for key in ("id", "state", "present_in_both", "only_observed_in_previous",
-                                                         "only_observed_in_current", "previous", "current") if key in item}
-                               for item in ledger["local_import_comparisons"]],
-        "quality_claims": [claim for claim in ledger["quality"]["observed_claims"] if claim.get("target") or claim.get("claim") in
-                           {"type", "publication_status"}],
+        "import_comparisons": [import_view(item, doi_by_work) for item in ledger["local_import_comparisons"]],
+        "quality_claims": [
+            claim | {"doi": doi_by_work.get(claim["work"]),
+                     "target_doi": doi_by_work.get((claim.get("target") or {}).get("work")),
+                     "evidence": claim["evidence"] | brief_anchor(claim["evidence"])}
+            for claim in ledger["quality"]["observed_claims"]
+            if claim.get("target") or claim["claim"] in {"type", "publication_status"}
+        ],
     }
     write_json(work / "summary.json", summary)
     lines = ["# Prepared federation run", "",

@@ -75,7 +75,8 @@ STRONG_STATUS_POINTERS = (
     "/error/statusCode", "/errorResponse/code",
 )
 WEAK_STATUS_POINTERS = ("/status", "/code", "/response/status", "/response/code", "/meta/status")
-ERROR_STATUS = {"error", "failed", "failure", "unauthorized", "forbidden", "timeout", "rate_limited"}
+ERROR_STATUS = {"error", "failed", "failure", "unauthorized", "forbidden", "timeout", "rate_limited",
+                "permission_denied", "unavailable", "not_provided", "not_run"}
 ROW_HINTS = {"doi", "DOI", "pmid", "PMID", "title", "author", "authors", "items",
              "resultList", "referenceList", "members"}
 
@@ -322,6 +323,7 @@ def read_rows(root, spec, adapter="generic"):
             # leave the row count genuinely unknown instead of counting it as 1.
             if status is not None:
                 metadata["observed_response"]["/http_status"] = status
+            metadata["response_unavailable"] = True
             metadata["selector"] = spec.get("pointer")
             rows = []
         else:

@@ -9,7 +9,6 @@ import copy
 import math
 import re
 from pathlib import Path
-from time import time_ns
 
 from contract import TYPES, get_contract
 from sources import CORE_FIELDS, escape, write_json
@@ -464,9 +463,7 @@ def write_outputs(result_dir, result, report, gaps, overrides=None, final_ok=Tru
     gap_file = result_dir / "gaps.json"
     if not final_ok:
         if final.is_file():
-            previous = diagnostics / f"result.previous-{time_ns()}.json"
-            final.replace(previous)
-            report["previous_result"] = str(previous)
+            report["previous_result"] = str(final)
         write_json(draft, result)
         write_json(gap_file, {"blocking_gaps": blocking, "contract_errors": contract_errors or []})
         written.extend([str(draft), str(gap_file)])

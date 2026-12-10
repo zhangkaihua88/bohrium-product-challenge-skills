@@ -146,6 +146,9 @@ def read_graph(root, specs, resolver):
         key = spec["id"]
         try:
             rows, source, issues = read_rows(root, spec)
+            if source.get("response_unavailable"):
+                graphs[key] = source | {"state": "unavailable", "rows": None, "issues": issues}
+                continue
             graphs[key] = source | {"state": "partial" if issues else "read", "rows": len(rows), "issues": issues}
             for index, (locator, row, _) in enumerate(rows, 1):
                 left_path, right_path = spec.get("from", "/from"), spec.get("to", "/to")
@@ -273,13 +276,17 @@ def quality(rows, membership, resolver):
 
 def collect(root, spec, batches, rows, membership, resolver):
     selected = defaultdict(list)
-    unresolved, provenance = [], []
+    unresolved, provenance, observed_entries = [], [], []
     scope = batch_scope(spec["batches"], batches) if "batches" in spec else []
     ids = {batch["id"] for batch in scope if batch["state"] in USABLE}
     gaps = [batch["id"] for batch in scope if batch["state"] not in {"captured", "observed_empty"}]
     for row in rows:
         if row["batch"] in ids:
-            if work := membership.get(row["id"]):
+            work = membership.get(row["id"])
+            observed_entries.append({"work": work, "occurrence": row["id"], "file": row["file"],
+                                     "locator": row["locator"], "pointer": "",
+                                     "state": "resolved" if work else "unmatched"})
+            if work:
                 selected[work].append(row)
             else:
                 unresolved.append({"occurrence": row["id"], "issues": row["issues"]})
@@ -287,13 +294,17 @@ def collect(root, spec, batches, rows, membership, resolver):
     if "file" in spec:
         try:
             entries, source, issues = read_rows(root, spec)
-            read_file = True
             provenance.append(source)
             unresolved.extend(issues)
+            read_file = not source.get("response_unavailable")
+            if not read_file:
+                unresolved.append({"file": source["file"], "reason": "Membership capture unavailable",
+                                   "observed_response": source.get("observed_response", {})})
             for locator, entry, _ in entries:
                 raw = get(entry, spec["field"]) if "field" in spec else entry
                 match = resolver.resolve(raw)
                 evidence = {"file": source["file"], "locator": locator, "pointer": spec.get("field", ""), **match}
+                observed_entries.append(evidence)
                 if match["work"]:
                     selected.setdefault(match["work"], [])
                     provenance.append(evidence)
@@ -306,7 +317,7 @@ def collect(root, spec, batches, rows, membership, resolver):
     state = "unavailable" if not read_file and not ids else "partial" if unresolved or gaps else "observed"
     return selected, {"batches": {batch["id"]: batch["state"] for batch in scope}, "membership_evidence": provenance,
                       "unresolved": unresolved, "unavailable_or_partial_batches": gaps,
-                      "observed_members": sorted(selected), "state": state}
+                      "observed_members": sorted(selected), "observed_entries": observed_entries, "state": state}
 
 
 def compare_imports(root, specs, batches, rows, membership, resolver, priorities):
