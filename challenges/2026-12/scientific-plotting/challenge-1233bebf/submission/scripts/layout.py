@@ -43,7 +43,7 @@ def distance(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
-def ordered_layers(nodes, edges, draft, vertical):
+def ordered_layers(nodes, edges, draft, vertical, locked_order=()):
     ids = [node["id"] for node in nodes]
     index = {key: n for n, key in enumerate(ids)}
     incoming, outgoing = defaultdict(set), defaultdict(set)
@@ -54,9 +54,10 @@ def ordered_layers(nodes, edges, draft, vertical):
             continue
         adjacent[src].add(dst)
         adjacent[dst].add(src)
-        if edge["start"] == "none" and edge["end"] != "none" and not edge.get("feedback"):
-            outgoing[src].add(dst)
-            incoming[dst].add(src)
+        if (edge["start"] == "none") != (edge["end"] == "none") and not edge.get("feedback"):
+            tail, head = (src, dst) if edge["start"] == "none" else (dst, src)
+            outgoing[tail].add(head)
+            incoming[head].add(tail)
 
     left = set(ids)
     ranks = {node["id"]: node["rank"] for node in nodes if "rank" in node}
@@ -77,6 +78,7 @@ def ordered_layers(nodes, edges, draft, vertical):
     for key in ids:
         rows[auto_rank[key]].append(key)
     explicit = {node["id"]: node["order"] for node in nodes if "order" in node}
+    explicit.update({key: i for i, key in enumerate(locked_order)})
     anchors = draft.get("anchors", {})
     hint = {k: anchors[k][0 if vertical else 1] for k in ids if k in anchors}
     layers = [rows[rank] for rank in sorted(rows)]
@@ -113,9 +115,26 @@ def distribute(sizes, start, end, preferred_gap, minimum_gap, center=None):
     return centers
 
 
-def place(nodes, edges, draft, dims, region, flow):
+def layer_orders(nodes, edges, draft, flow):
     vertical = flow in ("TB", "BT")
     layers = ordered_layers(nodes, edges, draft, vertical)
+    yield layers
+    fixed = {n["id"] for n in nodes if "order" in n} | draft.get("anchors", {}).keys()
+    if len(edges) <= 24:
+        unlocked = [i for i, row in enumerate(layers) if len(row) > 1 and fixed.isdisjoint(row)]
+        for i in reversed(unlocked[-4:]):
+            reverse = list(reversed(layers[i]))
+            flipped = [*layers[:i], reverse, *layers[i+1:]]
+            adjusted = ordered_layers(nodes, edges, draft, vertical, locked_order=reverse)
+            yield adjusted
+            if flipped != adjusted:
+                yield flipped
+
+
+def place(nodes, edges, draft, dims, region, flow, layers=None):
+    vertical = flow in ("TB", "BT")
+    if layers is None:
+        layers = ordered_layers(nodes, edges, draft, vertical)
     u, v = (1, 0) if vertical else (0, 1)
     low, high = (region.left, region.top), (region.right, region.bottom)
     widths = [max(dims[node][u] for node in row) for row in layers]
@@ -146,6 +165,13 @@ def place(nodes, edges, draft, dims, region, flow):
                 row_center += (high[v] - low[v]) * min(0.18, max(-0.18, offset))
         values = distribute([dims[node][v] for node in layer], low[v], high[v],
                             92, 35, row_center)
+        if reference_cross is not None and len(layer) > 1 and all(key in hints for key in layer):
+            lane = min(range(len(layer)), key=lambda i: abs(hints[layer[i]][v] - reference_cross))
+            if abs(hints[layer[lane]][v] - reference_cross) <= 0.04:
+                span_left = values[0] - dims[layer[0]][v] // 2
+                span_right = values[-1] - dims[layer[-1]][v] // 2 + dims[layer[-1]][v]
+                shift = round(max(low[v] - span_left, min(high[v] - span_right, cross_center - values[lane])))
+                values = [value + shift for value in values]
         for cross, key in zip(values, layer, strict=True):
             x, y = (cross, position) if vertical else (position, cross)
             w, h = dims[key]
@@ -234,7 +260,7 @@ def channels(a, b, obstacles, border, loop):
             yield (a, (x, ay), (x, y), (bx, y), b)
 
 
-def route(edges, boxes, border, flow, draft):
+def route(edges, boxes, border, flow, draft, order="default"):
     blocks = [box.pad(10) for box in boxes.values()]
     occupied = defaultdict(set)
     drawn = []
@@ -260,18 +286,31 @@ def route(edges, boxes, border, flow, draft):
                 edge["end"] == "none" or edge["start"] != "none",
                 distance(boxes[src].center, boxes[dst].center))
 
-    for edge in sorted(edges, key=priority):
+    def ordering(edge):
+        is_feedback, loop, symmetric, length = priority(edge)
+        if order == "feedback-first":
+            return not is_feedback, loop, symmetric, -length
+        if order == "long-first":
+            return -length, loop, symmetric
+        return is_feedback, loop, symmetric, length
+
+    for edge in sorted(edges, key=ordering):
         src, dst = edge["source"], edge["target"]
         loop = src == dst
         src_hint, dst_hint = preferred(src, dst, edge.get("feedback", False), loop)
+        ports = edge.get("ports", {})
+        source_sides = ((ports["source"],) if "source" in ports else
+                        (src_hint, *(side for side in DIRECTIONS if side != src_hint)))
+        target_sides = ((ports["target"],) if "target" in ports else
+                        (dst_hint, *(side for side in DIRECTIONS if side != dst_hint)))
         best = None
-        for s in (src_hint, *(k for k in DIRECTIONS if k != src_hint)):
+        for s in source_sides:
             su = occupied[src, s]
             start = port(boxes[src], s, su, 4 if edge["start"] == "bar" else 0)
             if start is None:
                 continue
             a, a_out, a_id = start
-            for t in (dst_hint, *(k for k in DIRECTIONS if k != dst_hint)):
+            for t in target_sides:
                 tu = occupied[dst, t] | ({a_id} if loop and t == s else set())
                 end = port(boxes[dst], t, tu, 4 if edge["end"] == "bar" else 0)
                 if end is None:
@@ -286,7 +325,7 @@ def route(edges, boxes, border, flow, draft):
                 bias = (int(s != src_hint) + int(t != dst_hint)) * 48
                 if loop and s != t:
                     bias += 12
-                if best and best[0] <= distance(a, b) + bias:
+                if best and best[0][0] == 0 and best[0][1] <= distance(a, b) + bias:
                     continue
                 for middle in channels(a_out, b_out, blocks, border, loop):
                     inner = trim(middle)
@@ -303,17 +342,17 @@ def route(edges, boxes, border, flow, draft):
                            if i[0] == j[0] == k[0] or i[1] == j[1] == k[1]):
                         continue
                     score = sum(distance(i, j) for i, j in spans) + 27 * (len(points) - 2) + bias
-                    if best and score >= best[0]:
+                    if best and best[0][0] == 0 and score >= best[0][1]:
                         continue
                     level = [conflict(i, j, k, l) for i, j in spans for k, l in drawn]
                     if 2 in level:
                         continue
-                    score += 320 * level.count(1)
+                    score = level.count(1), score
                     if best is None or score < best[0]:
-                        best = (score, points, s, t, a_id, b_id, level.count(1))
+                        best = (score, points, s, t, a_id, b_id)
         if best is None:
             raise ValueError(f"No clear stroke for {edge['id']}; give its nodes more room")
-        _, points, s, t, a_id, b_id, crossing = best
+        (crossing, _), points, s, t, a_id, b_id = best
         occupied[src, s].add(a_id)
         occupied[dst, t].add(b_id)
         result[edge["id"]] = (points, crossing)

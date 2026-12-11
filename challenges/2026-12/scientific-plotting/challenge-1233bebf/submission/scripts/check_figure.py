@@ -6,6 +6,10 @@ import json
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
+import zlib
+
+from layout import conflict
+from raster import read_png
 
 
 NS = "{http://www.w3.org/2000/svg}"
@@ -57,6 +61,21 @@ def on_port(p, previous, r, gap):
 def visible_text(group, expected):
     rows = [line.text or "" for line in group.findall(NS + "text")]
     return rows and re.fullmatch(r"\s*".join(map(re.escape, rows)), expected) is not None
+
+
+def text_regions(group, size, description):
+    width, height = size
+    for text in group.findall(NS + "text"):
+        if not (text.text or "").strip():
+            continue
+        x, y, font = (float(text.attrib[key]) for key in ("x", "y", "font-size"))
+        measured = float(text.get("data-check-width", font * 0.62 * len(text.text)))
+        row_height = float(text.get("data-check-height", font * 1.31))
+        left, top = round(x - measured / 2) - 2, round(y - row_height / 2)
+        right, bottom = round(x + measured / 2) + 3, round(y + row_height / 2) + 1
+        must(0 <= left < right <= width and 0 <= top < bottom <= height,
+             f"{description} extends beyond the canvas")
+        yield (left, top, right, bottom), text.attrib["fill"], description
 
 
 def marker_probes(shape, kind, tip, previous):
@@ -116,23 +135,78 @@ def stroke_probes(path, dash):
         traveled += length
 
 
-def verify_raster(path, size, witnesses):
+def stroke_gaps(path, dash):
+    traveled = 0
+    period = sum(dash)
+    for a, b in pairwise(path):
+        length = abs(b[0] - a[0]) + abs(b[1] - a[1])
+        samples = [step for step in range(18, int(length) - 17)
+                   if abs((traveled + step) % period - (dash[0] + dash[1] // 2)) < 0.51]
+        for step in samples[::max(1, len(samples) // 6)]:
+            at = step / length
+            yield (a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at), (a, b)
+        traveled += length
+
+
+def near_segment(loc, segment, radius=6):
+    (a, b), (x, y) = segment, loc
+    return (min(a[0], b[0]) - radius <= x <= max(a[0], b[0]) + radius
+            and min(a[1], b[1]) - radius <= y <= max(a[1], b[1]) + radius)
+
+
+def color_matches(pixel, target, tolerance):
+    return max(abs(actual - expected) for actual, expected in zip(pixel, target)) <= tolerance
+
+
+def verify_raster(path, size, witnesses, gaps, text_rows, color_witnesses, terminals):
     try:
         from PIL import Image
-    except ImportError as exc:
-        raise ValueError("Pixel checks require Pillow; inspect the final raster with the available viewer") from exc
-    with Image.open(path) as loaded:
-        must(loaded.size == size, f"Raster is {loaded.size}, expected {size}")
-        image = loaded.convert("RGB")
+    except ImportError:
+        image = read_png(path)
+        lossless = True
+    else:
+        with Image.open(path) as loaded:
+            lossless = loaded.format == "PNG"
+            image = loaded.convert("RGB")
+    must(image.size == size, f"Raster is {image.size}, expected {size}")
     for loc, color, reason in witnesses:
-        r, g, b = bytes.fromhex(color.lstrip("#"))
+        target = bytes.fromhex(color.lstrip("#"))
         x, y = map(round, loc)
         matches = []
         for px in range(max(0, x - 1), min(size[0], x + 2)):
             for py in range(max(0, y - 1), min(size[1], y + 2)):
-                rgb = image.getpixel((px, py))
-                matches.append(max(abs(rgb[0] - r), abs(rgb[1] - g), abs(rgb[2] - b)) <= 58)
+                matches.append(color_matches(image.getpixel((px, py)), target, 58))
         must(any(matches), f"Raster paint missing at {x},{y} ({reason})")
+    for (x, y), color, reason in gaps:
+        target = bytes.fromhex(color.lstrip("#"))
+        must(not color_matches(image.getpixel((round(x), round(y))), target, 35),
+             f"Raster dash gap filled at {x:g},{y:g} ({reason})")
+    for (x, y), color, name in terminals:
+        target = bytes.fromhex(color.lstrip("#"))
+        must(color_matches(image.getpixel((round(x), round(y))), target, 58),
+             f"Raster paint missing at {x:g},{y:g} ({name} connected terminal stem)")
+    for area, color, reason in text_rows:
+        target = bytes.fromhex(color.lstrip("#"))
+        left, top, right, bottom = area
+        matches = 0
+        for flat in range((right - left) * (bottom - top)):
+            row, col = divmod(flat, right - left)
+            if color_matches(image.getpixel((left + col, top + row)), target, 38):
+                matches += 1
+                if matches == 2:
+                    break
+        must(matches >= 2, f"Raster text missing in {reason}")
+    if lossless:
+        for name, (color, locations) in color_witnesses.items():
+            target = tuple(bytes.fromhex(color.lstrip("#")))
+            matched = any(
+                tuple(image.getpixel((x, y))) == target
+                for cx, cy in locations
+                for x in range(max(0, round(cx) - 1), min(size[0], round(cx) + 2))
+                for y in range(max(0, round(cy) - 1), min(size[1], round(cy) + 2))
+            )
+            must(matched, f"Raster stroke core does not match specified color {color} for {name}")
+    return len(color_witnesses) if lossless else 0
 
 
 def inspect_scope(source, revised, editable_mask):
@@ -154,6 +228,79 @@ def inspect_scope(source, revised, editable_mask):
                 "changed_pixels": sum(change.histogram()[1:])}
 
 
+def inspect_stroke(group, edge, default_color, size, witnesses, color_witnesses, terminals, regions=None):
+    key = edge["id"]
+    w, h = size
+    paths = [c for c in group.findall(NS + "polyline") if not c.get("data-marker")]
+    must(len(paths) == 1, f"{key} needs one continuous stroke")
+    path = points(paths[0])
+    must(len(path) >= 2 and all((a[0] == b[0]) != (a[1] == b[1]) for a, b in pairwise(path))
+         and all(0 < x < w and 0 < y < h for x, y in path), f"{key} path invalid")
+    ink = edge.get("color", default_color).lower()
+    must(paths[0].get("stroke", "").lower() == ink, f"{key} visible stroke color changed")
+    pattern = PATTERNS[edge.get("style", "solid")]
+    must(paths[0].get("stroke-dasharray") == pattern, f"{key} changed line style")
+    dash = list(map(int, pattern.split())) if pattern else None
+    marks = [m for m in group if m.get("data-marker")]
+    expected_marks = {s for s in ("start", "end") if edge[s] != "none"}
+    must(len(marks) == len(expected_marks) and {m.get("data-marker") for m in marks} == expected_marks,
+         f"{key} incorrect number or side of markers")
+    for side, port, prior in (("start", path[0], path[1]), ("end", path[-1], path[-2])):
+        kind = edge[side]
+        if regions is not None:
+            role = "source" if side == "start" else "target"
+            node = edge[role]
+            must(on_port(port, prior, regions[node], 4 if kind == "bar" else 0),
+                 f"{key} {side} does not connect to {node}")
+            expected_port = edge.get("ports", {}).get(role)
+            out = ("N" if prior[1] < port[1] else "S") if prior[0] == port[0] else (
+                "W" if prior[0] < port[0] else "E")
+            must(expected_port is None or expected_port == out, f"{key} uses the wrong {role} port")
+        if kind == "none":
+            continue
+        shape = next(m for m in marks if m.get("data-marker") == side)
+        must(shape.get("data-kind") == kind and shape.get("stroke", "").lower() == ink,
+             f"{key} {side} changed marker type or color")
+        if shape.tag == NS + "polygon":
+            must(shape.get("fill", "").lower() == ink, f"{key} {side} changed marker fill")
+        for xy in marker_probes(shape, kind, port, prior):
+            witnesses.append((xy, ink, f"{key} {side} {kind}"))
+    samples = list(stroke_probes(path, dash))
+    for xy in samples:
+        witnesses.append((xy, ink, f"{key} stroke"))
+    if dash and edge["end"] in {"bar", "open", "none"}:
+        a, b = path[-2:]
+        length = abs(a[0] - b[0]) + abs(a[1] - b[1])
+        if length >= 12:
+            # Verify ink along the approach to the terminal, beyond the marker's own paint.
+            probe = tuple(y + 3 * (x - y) / length for x, y in zip(a, b))
+            terminals.append((probe, ink, key))
+    if "color" in edge and samples:
+        name = f"edge {key}" if regions is not None else f"legend {key}"
+        color_witnesses[name] = ink, samples
+    return path, dash, ink
+
+
+def inspect_rank_order(nodes, regions, flow):
+    vertical = flow in ("TB", "BT")
+    primary, cross = (1, 0) if vertical else (0, 1)
+    direction = 1 if flow in ("TB", "LR") else -1
+
+    def center(node, axis):
+        extent = regions[node["id"]]
+        return (extent[axis] + extent[axis + 2]) // 2
+
+    ranked = [node for node in nodes if "rank" in node]
+    for a, b in combinations(ranked, 2):
+        delta = a["rank"] - b["rank"]
+        physical = (center(a, primary) - center(b, primary)) * direction
+        must(delta * physical > 0 if delta else physical == 0,
+             f"Rank placement changed for {a['id']} and {b['id']}")
+        if not delta and "order" in a and "order" in b and a["order"] != b["order"]:
+            must((a["order"] - b["order"]) * (center(a, cross) - center(b, cross)) > 0,
+                 f"Same-rank order changed for {a['id']} and {b['id']}")
+
+
 def inspect(graph, svg, raster=None):
     root = ET.parse(svg).getroot()
     must(root.tag == NS + "svg", "Expected SVG proof")
@@ -163,14 +310,17 @@ def inspect(graph, svg, raster=None):
     actual = "portrait" if h > w else "landscape" if w > h else "square"
     must(actual == expect and (w, h) == (layout.get("width", w), layout.get("height", h)),
          "Wrong canvas orientation or dimensions")
+    witnesses, texts, lines, leaders, terminals = [], [], [], [], []
+    color_witnesses = {}
     if layout.get("title"):
         must(visible_text(root, layout["title"]), "Visible title changed")
+        texts.extend(text_regions(root, (w, h), "title"))
     node_groups = groups(root, "data-node", [n["id"] for n in graph["nodes"]])
     regions = {}
-    witnesses = []
     for n in graph["nodes"]:
         group = node_groups[n["id"]]
         must(visible_text(group, n["label"]), f"Node {n['id']} visible text changed")
+        texts.extend(text_regions(group, (w, h), f"node {n['id']}"))
         rect = group.find(NS + "rect")
         l, t, r, b = box(rect)
         must(0 < l < r < w and 0 < t < b < h, f"Node {n['id']} extends outside canvas")
@@ -179,48 +329,66 @@ def inspect(graph, svg, raster=None):
     for a, b in combinations(regions.values(), 2):
         must(max(a[0], b[0]) >= min(a[2], b[2]) or max(a[1], b[1]) >= min(a[3], b[3]),
              "Node boxes overlap")
+    inspect_rank_order(graph["nodes"], regions, layout["flow"])
 
     edges = groups(root, "data-edge", [edge["id"] for edge in graph["edges"]])
     label_groups = groups(root, "data-edge-label", [edge["id"] for edge in graph["edges"] if edge.get("label")])
+    default_color = graph.get("style", {}).get("edge", "#2b4357")
     for edge in graph["edges"]:
         key = edge["id"]
         group = edges[key]
         source, target = edge["source"], edge["target"]
         must(group.get("data-source") == source and group.get("data-target") == target,
              f"{key} changed endpoint IDs")
-        paths = [c for c in group.findall(NS + "polyline") if not c.get("data-marker")]
-        must(len(paths) == 1, f"{key} needs one continuous stroke")
-        path = points(paths[0])
-        must(len(path) >= 2 and all((a[0] == b[0]) != (a[1] == b[1]) for a, b in pairwise(path))
-             and all(0 < x < w and 0 < y < h for x, y in path), f"{key} path invalid")
-        marks = [m for m in group if m.get("data-marker")]
-        expected_marks = {s for s in ("start", "end") if edge[s] != "none"}
-        must(len(marks) == len(expected_marks) and {m.get("data-marker") for m in marks} == expected_marks,
-             f"{key} incorrect number or side of markers")
-        for side, port, prior, node in (("start", path[0], path[1], source),
-                                        ("end", path[-1], path[-2], target)):
-            kind = edge[side]
-            must(on_port(port, prior, regions[node], 4 if kind == "bar" else 0),
-                 f"{key} {side} does not connect to {node}")
-            if kind == "none":
-                continue
-            shape = next(m for m in marks if m.get("data-marker") == side)
-            must(shape.get("data-kind") == kind, f"{key} {side} changed marker type")
-            for xy in marker_probes(shape, kind, port, prior):
-                witnesses.append((xy, shape.attrib["stroke"], f"{key} {side} {kind}"))
+        path, dash, ink = inspect_stroke(group, edge, default_color, (w, h),
+                                         witnesses, color_witnesses, terminals, regions)
+        lines.append((key, path, dash, ink))
         must(not any(hit(a, b, region) for a, b in pairwise(path) for region in regions.values()),
              f"{key} runs through a node")
-        pattern = PATTERNS[edge.get("style", "solid")]
-        must(paths[0].get("stroke-dasharray") == pattern, f"{key} changed line style")
-        dash = list(map(int, pattern.split())) if pattern else None
-        for xy in stroke_probes(path, dash):
-            witnesses.append((xy, paths[0].attrib["stroke"], f"{key} stroke"))
         if key in label_groups:
-            must(visible_text(label_groups[key], edge["label"]), f"{key} visible edge label changed")
+            label = label_groups[key]
+            must(visible_text(label, edge["label"]), f"{key} visible edge label changed")
+            texts.extend(text_regions(label, (w, h), f"edge {key}"))
+            leaders.extend(segment for leader in label.findall(NS + "polyline")
+                           for segment in pairwise(points(leader)))
+    crossings = 0
+    for (first, a, _, _), (second, b, _, _) in combinations(lines, 2):
+        intersections = [conflict(*one, *two) for one in pairwise(a) for two in pairwise(b)]
+        must(2 not in intersections, f"{first} and {second} share overlapping strokes")
+        crossings += intersections.count(1)
+    legend = graph.get("legend", [])
+    legend_groups = groups(root, "data-legend", [entry["id"] for entry in legend])
+    graph_y = [y for region in regions.values() for y in (region[1], region[3])]
+    graph_y.extend(y for _, path, _, _ in lines for _, y in path)
+    for entry in legend:
+        key = entry["id"]
+        group = legend_groups[key]
+        must(visible_text(group, entry["label"]), f"{key} visible legend text changed")
+        legend_text = list(text_regions(group, (w, h), f"legend {key}"))
+        texts.extend(legend_text)
+        path, dash, ink = inspect_stroke(group, entry, default_color, (w, h),
+                                         witnesses, color_witnesses, terminals)
+        legend_y = [y for _, y in path]
+        legend_y.extend(y for area, _, _ in legend_text for y in (area[1], area[3]))
+        correct_side = (max(legend_y) < min(graph_y) if layout.get("legend_position") == "top"
+                        else min(legend_y) > max(graph_y))
+        must(correct_side, f"Legend {key} overlaps the graph or is on the wrong side")
+        lines.append((f"legend {key}", path, dash, ink))
+    gaps, exact_colors = [], 0
     if raster:
-        verify_raster(raster, (w, h), witnesses)
+        segments = [(i, segment) for i, (_, path, _, _) in enumerate(lines) for segment in pairwise(path)]
+        segments += [(-1, segment) for segment in leaders]
+        for i, (key, path, dash, ink) in enumerate(lines):
+            if dash:
+                for loc, own in stroke_gaps(path, dash):
+                    if not any(near_segment(loc, seg) for j, seg in segments if (i, own) != (j, seg)):
+                        gaps.append((loc, ink, key))
+        exact_colors = verify_raster(raster, (w, h), witnesses, gaps, texts, color_witnesses, terminals)
     return {"canvas": [w, h], "nodes": len(regions), "edges": len(edges),
-            "edge_labels": len(label_groups), "raster_pixels_checked": len(witnesses) if raster else 0}
+            "edge_labels": len(label_groups), "legend_entries": len(legend),
+            "edge_crossings": crossings, "raster_pixels_checked": len(witnesses) if raster else 0,
+            "raster_gap_checks": len(gaps), "raster_text_rows": len(texts) if raster else 0,
+            "raster_exact_stroke_colors": exact_colors, "raster_terminal_checks": len(terminals) if raster else 0}
 
 
 def main():
@@ -243,7 +411,7 @@ def main():
             report["scope"] = inspect_scope(args.protected_source, args.raster, args.editable_mask)
         must(report, "Choose geometry or protected-area verification")
         print(json.dumps(report, ensure_ascii=False))
-    except (ValueError, KeyError, AttributeError, OSError, ET.ParseError) as exc:
+    except (ValueError, KeyError, AttributeError, OSError, ET.ParseError, zlib.error) as exc:
         parser.exit(1, f"Figure check failed: {exc}\n")
 
 

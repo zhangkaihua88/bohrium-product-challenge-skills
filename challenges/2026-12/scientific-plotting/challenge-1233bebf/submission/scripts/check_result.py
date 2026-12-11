@@ -7,9 +7,11 @@ import mimetypes
 import os
 from pathlib import Path, PurePosixPath
 import re
-import struct
 import tempfile
 import xml.etree.ElementTree as ET
+import zlib
+
+from raster import read_png
 
 
 def read(path):
@@ -40,7 +42,8 @@ def check_schema(value, schema, at="$"):
         raise ValueError(f"{at} is outside the allowed values")
     if isinstance(value, dict):
         properties = schema.get("properties", {})
-        for key in schema.get("required", []):
+        required = schema.get("required", [])
+        for key in required if isinstance(required, list) else ():
             if key not in value:
                 raise ValueError(f"Required field {at}.{key} is missing")
         for key, item in value.items():
@@ -78,13 +81,15 @@ def check_contract(contract, result):
             continue
         for row in rows:
             field = {"name": row} if isinstance(row, str) else row
-            if not isinstance(field, dict) or field.get("required", True) is False:
+            if not isinstance(field, dict):
                 continue
             name = field.get("name", field.get("key", field.get("field")))
             if not isinstance(name, str):
                 continue
             if name not in result:
-                raise ValueError(f"Required field {name} is missing")
+                if field.get("required", True) is not False:
+                    raise ValueError(f"Required field {name} is missing")
+                continue
             check_schema(result[name], field, "$." + name)
 
 
@@ -152,16 +157,12 @@ def inspect_image(file):
     try:
         from PIL import Image
     except ImportError:
-        # On a minimal runner a PNG can still be checked structurally.
-        with file.open("rb") as handle:
-            header = handle.read(24)
-            if header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" or len(header) != 24:
-                raise ValueError(f"Install an available image decoder to inspect {file.name}")
-            size = struct.unpack(">II", header[16:24])
-            handle.seek(-12, os.SEEK_END)
-            if handle.read(12) != b"\x00\x00\x00\x00IEND\xaeB`\x82" or min(size) <= 0:
-                raise ValueError(f"Incomplete PNG: {file.name}")
-        return "PNG", size
+        image = read_png(file)
+        pixel = image.rows[0][:image.channels]
+        total = pixel * image.size[0]
+        if all(row == total for row in image.rows):
+            raise ValueError(f"Image is a blank solid color: {file.name}")
+        return "PNG", image.size
     with Image.open(file) as img:
         kind, size = img.format, img.size
         img.verify()
@@ -241,7 +242,7 @@ def main():
                 if pending and pending.exists():
                     pending.unlink()
         print(json.dumps({"case_id": case["case_id"], "observations": observations}, ensure_ascii=False))
-    except (KeyError, ValueError, OSError, TypeError, ET.ParseError, struct.error) as exc:
+    except (KeyError, ValueError, OSError, TypeError, ET.ParseError, zlib.error) as exc:
         parser.exit(1, f"Contract or artifact check failed: {exc}\n")
 
 

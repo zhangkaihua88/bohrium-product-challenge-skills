@@ -15,7 +15,11 @@
   "edges": [
     {"id": "e1", "source": "input", "target": "read", "start": "none", "end": "arrow"},
     {"id": "e2", "source": "read", "target": "ref", "start": "arrow", "end": "arrow",
-     "style": "dashed", "label": "交叉校验"}
+     "style": "dashed", "label": "交叉校验", "color": "#3b5771"}
+  ],
+  "legend": [
+    {"id": "peer", "label": "双向校验", "start": "arrow", "end": "arrow",
+     "style": "dashed", "color": "#3b5771"}
   ]
 }
 ```
@@ -23,10 +27,13 @@
 - `orientation` 选 `portrait`、`landscape` 或 `square`。主轴 `flow` 选 `TB`、`BT`、`LR` 或 `RL`。一起给定 `width` 和 `height` 才固定尺寸。案例确有主标题或 DPI 时填写 `layout.title` 或 `layout.dpi`。
 - 边始、末记号显式选择 `none`、`arrow`、`open`、`bar`、`circle`、`diamond`。画在 `source` 或 `target` 的一端取决于输入图例。前端是第一个字段 `start`。确属布局反馈的边可加 `feedback: true`，箭头方向始终由这条边的实际端点和记号决定。
 - `style` 可选 `solid`、`dashed`、`dotted`。未知记号、复杂汇接、复合节点、图片内嵌图案及按像素锁定的版式由图像编辑处理，并逐项回看。脚本主绘图元是圆角矩形、直角连线及显式端记号。
+- `meaning` 可记录输入给出的关系含义，`label` 用于实际图上的文字。虚线结束处留短线段贴住规定端记号，主线仍保留间断。PNG 验收抽查连接处中心像素。
 - `rank` 指主流向上的阶段，`order` 指同层内从左到右或从上到下的次序。按案例具体要求设置，有变化时可协商留白和层间距。支持多条并行关系及自环，各自用独立的边 ID。
+- 用 `"ports":{"source":"N","target":"E"}` 等字段指定连线从节点哪一侧发出、到达。可单独约束一端，值为 `N/E/S/W`。草稿中主列节点所在位置接近时，渲染器对齐主列并保留侧支顺序。
 - 如案例要求保留特定颜色，使用 `style` 对象中的 `background`、`node_fill`、`node_border`、`ink`、`edge`，值为 `#RRGGBB`。个别节点可覆写 `fill` 和 `border`。
+- 当原图或案例给出图例时，使用可选的 `legend` 保留其文字、顺序、线型和两端记号。每条边和图例色标可用 `color` 保留指定线色。图例默认放底部，`layout.legend_position` 支持 `top` 或 `bottom`。画布为图例留出独立空间。
 - 生图草稿的可选 `draft.json` 示例为 `{"anchors":{"input":[0.34,0.16],"read":[0.34,0.46],"ref":[0.62,0.48]},"cross_center":0.40,"feedback_side":"E"}`。位置是原图或草稿观察的单位画布坐标，反馈通道用 `N/E/S/W`。草稿不会覆盖图稿清单中的关系及文字。
-- 稀疏布局的标签紧邻关系线。空间不足时，较远的文字用细引线指回来源线，并避开节点和其他关系。几何回读可按端部实际形状核对 T 端、折线、环及虚线；掩膜检查要求源图、可编辑掩膜和成图使用同一坐标。
+- 稀疏布局的标签紧邻关系线。空间不足时，较远的文字用细引线指回来源线，并避开节点和其他关系。几何回读逐条核对实际端记号和线段。像素回读抽查虚线间隙和逐行文字是否存在，PNG 还核对显式指定的边和图例线芯色值。打开图稿逐字确认文字。掩膜检查要求源图、可编辑掩膜和成图使用同一坐标。
 
 ## 交付绑定
 
@@ -43,3 +50,7 @@
 ```
 
 文件型修改说明用 `"kind":"notes"`，附属工件可用 `"kind":"file"`。字段使用 JSON Pointer 表达，包括嵌套对象或数组元素。结果写到案例根输出目录，`case_id` 直接从案例复制。绑定可检查普通必填字段列表、常见 JSON Schema 字段类型和实际产物。自由文本契约和复杂 Schema 条件继续按案例人工或用提供的验证工具核对。
+
+`revise.py` 可从结构化 `target_layout`、节点与关系清单自动准备图稿，并从常见必填字段和文件名约束写出完整结果。复杂输入用 `--graph`，复杂绑定用 `--plan`。能解析的权威清单会用于核对 `--graph` 的节点标签、端点、记号、线型和图例。若已有文件型说明，传 `--notes`。独立的 `check_result.py` 可处理案例要求的额外工件。
+
+Python 3.10 或以上运行。PNG 优先用 Pillow。没有 Pillow 时可使用已安装的 librsvg、rsvg-convert、Inkscape 或 Chromium 系浏览器，成功生成后使用标准库复核 8 位 RGB 或 RGBA PNG 的像素。PNG 经不同渲染器导出的指纹可不同。运行环境仍要提供覆盖输入标签的字体。
