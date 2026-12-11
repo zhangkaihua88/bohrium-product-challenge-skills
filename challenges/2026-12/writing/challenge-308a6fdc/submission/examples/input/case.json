@@ -1,0 +1,10 @@
+{
+  "case_id": "demo-temperature",
+  "output_contract": {
+    "draft_file": "string",
+    "sources": "array",
+    "changes": "array",
+    "uncertainties": "array",
+    "status": "string"
+  }
+}
