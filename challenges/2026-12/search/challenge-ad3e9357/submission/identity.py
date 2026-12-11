@@ -31,6 +31,15 @@ def application(value):
     return None
 
 
+def typed_application_query(value, jurisdiction=None):
+    raw = folded(value)
+    if jurisdiction == "US" and re.fullmatch(r"\d{2}\s*[/\-]\s*\d{1,3}(?:,\d{3}|\d{3})", raw):
+        return application("US" + raw)
+    if jurisdiction is None and re.fullmatch(r"\d{2}\s*/\s*\d{3},\d{3}", raw):
+        return application("US" + raw)
+    return application(raw)
+
+
 def publication(value):
     """Return (authority, number, kind) or None. Empty authority is a query only."""
     raw = folded(value)
@@ -82,15 +91,23 @@ def stage(parts):
     return "unknown"
 
 
-def number_hits(value, role, records):
+def number_hits(value, role, records, jurisdiction=None):
     """Find exact or explicitly underspecified matches by role, preserving versions."""
     roles = {"auto", "document", "publication", "grant", "application", "priority"}
     if role not in roles:
         raise ValueError(f"Unsupported number role: {role}")
+    if jurisdiction is not None:
+        jurisdiction = folded(jurisdiction)
+        if not re.fullmatch(r"[A-Z]{2}", jurisdiction):
+            raise ValueError("Query jurisdiction must be a two-letter office")
     parts = publication(value) if role in {"auto", "document", "publication", "grant"} else None
+    if parts and jurisdiction:
+        parts = publication(jurisdiction + parts[1] + parts[2]) if not parts[0] else parts if parts[0] == jurisdiction else None
     raw = folded(value)
-    appears_typed = raw.startswith("PCT") or bool(re.match(r"^US\s*\d{2}\s*[/\-]", raw))
-    app = application(value) if role in {"application", "priority"} or (role == "auto" and appears_typed) else None
+    appears_typed = raw.startswith("PCT") or bool(re.fullmatch(r"(?:US\s*\d{2}\s*[/\-]|\d{2}\s*/)\s*\d{3},?\d{3}", raw))
+    app = typed_application_query(value, jurisdiction) if role in {"application", "priority"} or (role == "auto" and appears_typed) else None
+    if app and jurisdiction and not app.startswith(jurisdiction) and not app.startswith("PCT/"):
+        app = None
     if role == "auto" and appears_typed:
         parts = None
     hits = []
@@ -107,13 +124,16 @@ def number_hits(value, role, records):
             })
             if role_matches and serial == known_serial and (not office or office == known_office) and (not kind or kind == known_kind):
                 match = "exact_document" if office and kind else "underspecified_document"
-                comparison.append({"role": "document", "match": match, "raw": record["document_number_raw"]})
+                comparison.append({"role": "document", "match": match, "raw": record["document_number_raw"],
+                                   "evidence": record.get("evidence")})
         if app and role != "priority" and app == record["application_number"]:
-            comparison.append({"role": "application", "match": "typed_application", "raw": record["application_number_raw"]})
+            comparison.append({"role": "application", "match": "typed_application", "raw": record["application_number_raw"],
+                               "evidence": record.get("application_evidence")})
         if app and role != "application":
             for item in record["priorities"]:
                 if item["number"] == app:
-                    comparison.append({"role": "priority", "match": "claimed_priority", "raw": item["raw"]})
+                    comparison.append({"role": "priority", "match": "claimed_priority", "raw": item["raw"],
+                                       "evidence": item["evidence"]})
         if comparison:
             hits.append({"record_id": record["record_id"], "document_id": record["document_id"], "matches": comparison})
     ambiguous = len(hits) > 1 and any(
