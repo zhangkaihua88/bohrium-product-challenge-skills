@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import subprocess
 import zlib
@@ -119,9 +120,9 @@ def _pdf_media_box(data: bytes) -> tuple[float, float, float, float] | None:
 
 
 def _pdf_fonts(data: bytes) -> dict[str, Any]:
-    # Count font objects and test a window around each for an embedded font
-    # program.  This is intentionally conservative: a font only counts as
-    # embedded when the file carries a FontFile stream or is Type 3.
+    # Merge Type0 and its CIDFont descendant into one logical font keyed by
+    # BaseFont.  A descendant object carries the FontFile stream, so looking
+    # only at the Type0 dictionary produced false "not embedded" results.
     fonts: list[dict[str, Any]] = []
     for match in re.finditer(rb"/Type\s*/Font\b", data):
         window = data[match.start(): match.start() + 4000]
@@ -129,26 +130,26 @@ def _pdf_fonts(data: bytes) -> dict[str, Any]:
         subtype = subtype_match.group(1).decode("latin-1") if subtype_match else "unknown"
         base_match = re.search(rb"/BaseFont\s*/([^\s/<>\[\]()]+)", window)
         base = base_match.group(1).decode("latin-1") if base_match else ""
+        base = re.sub(r"^[A-Z]{6}\+", "", base)
         embedded = bool(re.search(rb"/FontFile[23]?\b|/CharProcs\b", window))
         if subtype == "Type3":
             embedded = True
         fonts.append({"subtype": subtype, "base_font": base, "embedded": embedded})
-    # Deduplicate on (subtype, base_font, embedded).
-    unique: dict[tuple[str, str, bool], dict[str, Any]] = {}
+    merged: dict[str, dict[str, Any]] = {}
     for font in fonts:
-        unique[(font["subtype"], font["base_font"], font["embedded"])] = font
-    values = list(unique.values())
-    fontfile_count = len(re.findall(rb"/FontFile[23]?\b", data))
+        base = font["base_font"] or f"<{font['subtype']}>"
+        if base not in merged:
+            merged[base] = {"subtype": font["subtype"], "base_font": font["base_font"], "embedded": font["embedded"]}
+        else:
+            merged[base]["embedded"] = merged[base]["embedded"] or font["embedded"]
+    values = list(merged.values())
     if values:
-        # Type 3 glyph procedures and FontFile streams both embed the glyphs.
-        # A Type0 font keeps its FontFile in a descendant object, so the
-        # global count is a better fallback than a per-object window.
-        all_embedded = all(f["embedded"] for f in values) or fontfile_count >= len(values)
+        all_embedded = all(f["embedded"] for f in values)
     else:
         all_embedded = None
     return {
         "count": len(values),
-        "embedded_count": sum(1 for f in values if f["embedded"]) if all_embedded is not True else len(values),
+        "embedded_count": sum(1 for f in values if f["embedded"]),
         "all_embedded": all_embedded,
         "fonts": values[:50],
     }
@@ -180,13 +181,27 @@ def _pdf_color_mode(data: bytes) -> str | None:
 
 
 def _pdf_transparency(data: bytes) -> bool:
-    for match in re.finditer(rb"/(?:ca|CA)\s+([\d.]+)", data):
-        try:
-            if float(match.group(1)) < 0.999:
-                return True
-        except ValueError:
-            pass
-    return b"/SMask" in data
+    """Detect transparency without treating unused ExtGState definitions as use."""
+    used_states: set[bytes] = set()
+    for stream in _pdf_streams(data):
+        for match in re.finditer(rb"/([A-Za-z0-9]+)\s+gs\b", stream):
+            used_states.add(match.group(1))
+    for name in used_states:
+        pattern = re.compile(
+            rb"/" + re.escape(name) + rb"\s*<<(.{0,800}?)>>",
+            re.DOTALL,
+        )
+        for match in pattern.finditer(data):
+            for opacity in re.finditer(rb"/(?:ca|CA)\s+([\d.]+)", match.group(1)):
+                try:
+                    if float(opacity.group(1)) < 0.999:
+                        return True
+                except ValueError:
+                    pass
+    # A soft mask is meaningful only when actually referenced by an object.
+    if re.search(rb"/SMask\s+\d+\s+\d+\s+R\b", data):
+        return True
+    return False
 
 
 def _pdf_line_widths(data: bytes) -> list[float]:
@@ -216,6 +231,8 @@ def _pdf_image_info(data: bytes) -> list[dict[str, Any]]:
 
 
 def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
+    if os.environ.get("EXPORT_DISABLE_PYMUPDF", "").lower() in {"1", "true", "yes", "on"}:
+        return None
     try:
         import fitz  # type: ignore
     except Exception:
@@ -291,6 +308,7 @@ def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
 
         # Line widths from vector drawings.
         widths: list[float] = []
+        transparency_used = False
         try:
             drawings = page.get_drawings()
             result["drawing_count"] = len(drawings)
@@ -298,8 +316,13 @@ def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
                 width = drawing.get("width")
                 if width is not None and width > 0:
                     widths.append(float(width))
+                for key in ("fill_opacity", "stroke_opacity"):
+                    opacity = drawing.get(key)
+                    if opacity is not None and float(opacity) < 0.999:
+                        transparency_used = True
         except Exception:
             result["drawing_count"] = 0
+        result["transparent"] = transparency_used
         try:
             result["text_chars"] = len(page.get_text("text").strip())
         except Exception:
@@ -317,13 +340,14 @@ def _tiff_content_fraction(image: Any) -> float:
         from PIL import Image
 
         if image.mode in ("RGBA", "LA"):
+            # Composite onto white first: an RGBA image with alpha=255 and a
+            # white RGB plane is still blank.  Counting alpha visibility alone
+            # misclassified it as content.
             rgba = image.convert("RGBA")
-            alpha = rgba.getchannel("A")
-            hist = alpha.histogram()
-            total = max(1, sum(hist))
-            visible = total - (hist[0] if hist else 0)
-            return visible / total
-        gray = image.convert("L")
+            background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            gray = Image.alpha_composite(background, rgba).convert("L")
+        else:
+            gray = image.convert("L")
         hist = gray.histogram()
         total = max(1, sum(hist))
         dark = sum(hist[:250]) if len(hist) > 250 else sum(hist)
@@ -373,7 +397,7 @@ def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = No
             metrics["effective_dpi"] = min(dpi_x, dpi_y)
         metrics["color_mode"] = _mode_to_color(image.mode)
         metrics["has_alpha"] = image.mode in ("RGBA", "LA") or "transparency" in image.info
-        metrics["transparent"] = bool(metrics["has_alpha"])
+        metrics["transparent"] = bool("transparency" in image.info and image.mode not in ("RGBA", "LA"))
         if metrics["has_alpha"]:
             try:
                 alpha = image.convert("RGBA").getchannel("A")
@@ -382,6 +406,8 @@ def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = No
                 metrics["alpha_min"] = int(lo)
                 metrics["alpha_max"] = int(hi)
                 metrics["alpha_center"] = int(center)
+                # An alpha band that is fully opaque is not transparency.
+                metrics["transparent"] = bool(int(lo) < 255)
             except Exception:
                 pass
         metrics["compression"] = _norm_compression(image.info.get("compression"))
@@ -495,6 +521,15 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     metrics["vector"] = bool(vector_ops) or bool(re.search(rb"/FontFile[23]?\b", data))
     metrics["vector_element_count"] = vector_ops
     metrics["page_count"] = len(re.findall(rb"/Type\s*/Page\b(?!s)", data)) or 1
+    structural_ok = bool(
+        data.startswith(b"%PDF-")
+        and b"%%EOF" in data
+        and (b"startxref" in data or b"/Type /Catalog" in data or b"/Type/Catalog" in data)
+    )
+    metrics["render_ok"] = structural_ok
+    metrics["render_ok_source"] = "PDF structure (header, xref/catalog, EOF); no rasterizer available"
+    metrics["is_blank"] = vector_ops == 0 and int(metrics.get("raster_image_count") or 0) == 0
+    metrics["content_fraction"] = None
 
     if prep:
         metrics["missing_glyphs"] = [w for w in prep.get("warnings", []) if "glyph" in w.lower()]
@@ -502,7 +537,11 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     mu = _pdf_pymupdf_metrics(path)
     if mu:
         metrics["render_ok"] = True
+        metrics["render_ok_source"] = "PyMuPDF opened and rasterized the page"
         metrics["pymupdf"] = mu
+        if mu.get("transparent") is not None:
+            metrics["transparent"] = bool(mu["transparent"]) or bool(metrics.get("transparent"))
+            metrics["has_alpha"] = metrics["transparent"]
         if mu.get("page_width_pt"):
             metrics["page_width_pt"] = mu["page_width_pt"]
             metrics["page_height_pt"] = mu["page_height_pt"]
@@ -604,10 +643,11 @@ def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     has_text = bool(re.search(r"\b(?:show|TJ|Tj)\b", text))
     metrics["font_count"] = max(begin_fonts, len(font_types), 1 if findfont else 0)
     metrics["embedded_font_count"] = max(begin_fonts, sum(1 for t in font_types if t in (3, 42)))
-    if metrics["font_count"] == 0 and not has_text:
+    if metrics["font_count"] == 0:
         metrics["fonts_embedded"] = None
     else:
-        metrics["fonts_embedded"] = metrics["embedded_font_count"] > 0
+        # All fonts must be embedded, not merely one of several.
+        metrics["fonts_embedded"] = metrics["embedded_font_count"] >= metrics["font_count"]
     metrics["font_types"] = font_types
 
     metrics["transparent"] = bool(re.search(r"\bsetalpha\b|/SMask|/ca\s+0?\.[0-9]", text))
@@ -622,7 +662,6 @@ def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     metrics["vector"] = vector_ops > 0
     metrics["vector_element_count"] = len(re.findall(r"\b(?:stroke|fill|show|glyphshow)\b", text))
     metrics["is_blank"] = vector_ops == 0 and int(metrics.get("raster_image_count") or 0) == 0
-    metrics["is_blank"] = vector_ops == 0 and metrics.get("raster_image_count", 0) == 0
     metrics["content_fraction"] = None
 
     widths = []
@@ -684,6 +723,14 @@ def inspect_file(path: Path, req: Requirements, prep: dict[str, Any] | None = No
     metrics["requested_format"] = fmt
     metrics["file"] = path.name
     metrics["file_path"] = str(path)
+    if prep:
+        clipped = int((prep.get("layout_fit") or {}).get("clipped_text_count") or 0)
+        metrics["clipped_text_count"] = clipped
+        if clipped:
+            metrics["text_clipping"] = True
+            metrics["text_clipping_source"] = (
+                f"{clipped} text artist(s) cross their clip box before export"
+            )
     try:
         metrics["file_size_bytes"] = path.stat().st_size
         metrics["file_size_mb"] = round(path.stat().st_size / (1024.0 * 1024.0), 6)

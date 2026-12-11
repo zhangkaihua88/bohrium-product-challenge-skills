@@ -280,6 +280,43 @@ def _nudge_texts(fig: Figure, width_in: float, height_in: float) -> list[str]:
     return notes
 
 
+def _detect_clipped_texts(fig: Figure) -> dict[str, Any]:
+    """Find clip_on text whose rendered bbox crosses its clip box."""
+    count = 0
+    examples: list[str] = []
+    try:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for text in fig.findobj(Text):
+            try:
+                if not text.get_visible() or not text.get_text().strip() or not text.get_clip_on():
+                    continue
+                clip_path = text.get_clip_path()
+                if clip_path is not None:
+                    clip_box = clip_path.get_window_extent(renderer)
+                else:
+                    clip_box = text.get_clip_box()
+                if clip_box is None:
+                    continue
+                box = text.get_window_extent(renderer)
+                intersects = not (
+                    box.x1 <= clip_box.x0 or box.x0 >= clip_box.x1
+                    or box.y1 <= clip_box.y0 or box.y0 >= clip_box.y1
+                )
+                if intersects and (
+                    box.x0 < clip_box.x0 - 1 or box.x1 > clip_box.x1 + 1
+                    or box.y0 < clip_box.y0 - 1 or box.y1 > clip_box.y1 + 1
+                ):
+                    count += 1
+                    if len(examples) < 10:
+                        examples.append(text.get_text()[:60])
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return {"clipped_text_count": count, "clipped_text_examples": examples}
+
+
 def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | None = None) -> dict[str, Any]:
     """Reduce clipping while keeping the figure's physical size fixed.
 
@@ -337,10 +374,13 @@ def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | No
         "bottom": max(0.0, canvas.y0 - after.y0),
         "top": max(0.0, after.y1 - canvas.y1),
     }
+    clipped = _detect_clipped_texts(fig)
     return {
         "overflow_before_in": {k: round(v, 4) for k, v in overflow_before.items()},
         "overflow_after_in": {k: round(v, 4) for k, v in overflow_after.items()},
         "fits": max(overflow_after.values()) < 0.01,
+        "clipped_text_count": clipped["clipped_text_count"],
+        "clipped_text_examples": clipped["clipped_text_examples"],
         "notes": notes,
     }
 
@@ -382,6 +422,7 @@ def prepare_figure(fig: Figure, req: Requirements) -> tuple[dict[str, Any], list
     info["transparent"] = req.transparent
 
     fit = fit_layout(fig, width_in, height_in)
+    fit.update(_detect_clipped_texts(fig))
     info["layout_fit"] = fit
     notes.extend(fit.get("notes", []))
     info["warnings"] = list(getattr(fig, "_export_warnings", []))
@@ -574,13 +615,13 @@ def _save_pdf(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
             },
         )
         source = tmp
-        if req.color_mode in ("cmyk", "gray"):
+        if req.color_mode in ("cmyk", "gray", "rgb"):
             try:
                 import fitz  # type: ignore
 
                 doc = fitz.open(str(tmp))
                 try:
-                    doc.recolor(4 if req.color_mode == "cmyk" else 1)
+                    doc.recolor({"cmyk": 4, "gray": 1, "rgb": 3}[req.color_mode])
                 finally:
                     save_kwargs = {"garbage": 4, "deflate": req.compression != "none"}
                     if req.compression == "none":
@@ -770,7 +811,7 @@ def _save_eps(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
             },
         )
         data = tmp.read_bytes()
-        if req.color_mode in ("cmyk", "gray"):
+        if req.color_mode in ("cmyk", "gray", "rgb"):
             data = _convert_eps_color(data, req.color_mode)
             notes.append(f"converted EPS color operators to {req.color_mode}")
         try:
@@ -818,6 +859,13 @@ def _convert_eps_color(data: bytes, mode: str) -> bytes:
     elif mode == "gray":
         text = re.sub(r"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+setrgbcolor", rgb_to_gray, text)
         text = re.sub(r"%%DocumentProcessColors:.*", "%%DocumentProcessColors: Black", text)
+    elif mode == "rgb":
+        text = re.sub(
+            r"([\d.]+)\s+setgray",
+            lambda m: f"{float(m.group(1)):.6f} {float(m.group(1)):.6f} {float(m.group(1)):.6f} setrgbcolor",
+            text,
+        )
+        text = re.sub(r"%%DocumentProcessColors:.*", "", text)
     return text.encode("latin-1", errors="replace")
 
 

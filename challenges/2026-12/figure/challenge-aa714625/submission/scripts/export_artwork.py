@@ -103,6 +103,11 @@ def _failure_report(req, output_dir: Path, error: str, trace: str = "") -> None:
     }
     result["status"] = "failed"
     result["error"] = error
+    contract = req.output_contract if req else {}
+    schema = contract.get("json_schema") if isinstance(contract, dict) else None
+    if isinstance(schema, dict) and schema.get("additionalProperties") is False:
+        allowed = set((schema.get("properties") or {}).keys())
+        result = {key: value for key, value in result.items() if key in allowed}
     write_result(result, result_path)
 
 
@@ -151,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
 
         review = _review_counts(fig)
         result = build_result(req, figure_name, "preflight.json", "result.json", preflight, review)
-        result["_meta"]["notes"] = preflight["notes"]
+        if isinstance(result.get("_meta"), dict):
+            result["_meta"]["notes"] = preflight["notes"]
         write_result(result, output_dir / "result.json")
 
         print(json.dumps(to_jsonable({

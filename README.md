@@ -18,7 +18,7 @@
 | 2026 年 12 月 | 学术写作 | 学术论文写作 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-308a6fdc-v1.0.0/challenges/2026-12/writing/challenge-308a6fdc/submission) |
 | 2026 年 12 月 | 科研绘图 | 文字修正与中英双语排版 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-f2630d48-v1.0.0/challenges/2026-12/scientific-plotting/challenge-f2630d48/submission) |
 | 2026 年 12 月 | 科研绘图 | 关系图的箭头校正与版面重排 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-1233bebf-v1.0.0/challenges/2026-12/scientific-plotting/challenge-1233bebf/submission) |
-| 2026 年 12 月 | 科研绘图 | 规范导出与文件检查 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-aa714625-v1.0.0/challenges/2026-12/figure/challenge-aa714625/submission) |
+| 2026 年 12 月 | 科研绘图 | 规范导出与文件检查 | [v1.1.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-aa714625-v1.1.0/challenges/2026-12/figure/challenge-aa714625/submission) |
 | 2026 年 12 月 | 科研绘图 | 曲线图片的数据恢复与可编辑重绘 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-c429b75d-v1.0.0/challenges/2026-12/scientific-plotting/challenge-c429b75d/submission) |
 
 ## 目录约定
@@ -26,4 +26,5 @@
 - 每道题使用 `challenges/<赛期>/<赛道>/<官方题号>/`，目录内的 `README.md` 记录题目与版本。
 - `submission/` 存放完整可提交作品。使用说明和最小示例放在该题自己的目录内。
 - 发布标签采用 `<赛期>-<题号>-v<版本>`。同题更新沿用原目录，历史标签保留，正式链接指向对应标签下的 `submission/`。
+
 

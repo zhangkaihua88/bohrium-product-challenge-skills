@@ -200,14 +200,6 @@ def build_checks(req: Requirements, metrics: dict[str, Any]) -> list[dict[str, A
                 method="EPS image operator and converted PDF color space",
                 note="the EPS vector operators are CMYK but the embedded bitmap remains RGB",
             ))
-        if fmt == "eps" and req.color_mode == "cmyk" and metrics.get("image_color_hint") == "colorimage":
-            checks.append(_check(
-                "embedded_image_colorspace", "CMYK image data",
-                "RGB colorimage (not converted)", False,
-                label="embedded raster colour space",
-                method="EPS colorimage scan",
-                note="vector operators were converted; the embedded raster remains RGB",
-            ))
 
     # Compression.
     if req.compression is not None:

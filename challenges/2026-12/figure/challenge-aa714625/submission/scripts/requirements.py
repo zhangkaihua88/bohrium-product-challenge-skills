@@ -11,14 +11,24 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
 
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_UNIT_RE = re.compile(r"^\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([a-zA-Z%]*)\s*$")
+_LEN_TOKEN_RE = re.compile(
+    r"([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*(mm|cm|in|inch|inches|pt|px|um|µm|μ m|μm)?",
+    re.IGNORECASE,
+)
+
+
 def _norm_key(value: Any) -> str:
-    text = str(value).strip().lower()
-    for ch in ("-", " ", ".", "/", "\\"):
+    text = _CAMEL.sub("_", str(value).strip())
+    text = text.lower()
+    for ch in ("-", " ", ".", "/", "\\", "(", ")", "[", "]", ":"):
         text = text.replace(ch, "_")
     while "__" in text:
         text = text.replace("__", "_")
@@ -29,12 +39,14 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
 
-def _walk_dicts(obj: Any, depth: int = 0, max_depth: int = 4) -> Iterable[tuple[str, Any]]:
+def _walk_dicts(obj: Any, depth: int = 0, max_depth: int = 8) -> Iterable[tuple[str, Any]]:
     """Yield ``(path, value)`` for dictionary/list leaves and containers."""
     if depth > max_depth:
         return
     if isinstance(obj, dict):
         for key, value in obj.items():
+            if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"}:
+                continue
             path = _norm_key(key)
             if isinstance(value, (dict, list)):
                 yield path, value
@@ -55,6 +67,8 @@ def _candidate_paths(obj: dict[str, Any]) -> dict[str, list[Any]]:
         found.setdefault(_norm_key(key), []).append(value)
 
     for key, value in obj.items():
+        if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"}:
+            continue
         if isinstance(value, dict):
             add(key, value)
             for sub_key, sub_value in value.items():
@@ -98,72 +112,192 @@ def _pick_any(candidates: dict[str, list[Any]], aliases: Iterable[str], kinds: I
     return None
 
 
+def _unwrap_scalar(value: Any) -> Any:
+    """Unwrap common dictionary forms such as ``{"type": "lzw"}``."""
+    if isinstance(value, dict):
+        for key in ("value", "val", "type", "kind", "name", "method", "mode",
+                    "compression", "colorspace", "color_space", "space",
+                    "embedded", "required", "enabled", "allow"):
+            if key in value:
+                nested = value[key]
+                if isinstance(nested, (str, bool, int, float)):
+                    return nested
+                if isinstance(nested, dict):
+                    return _unwrap_scalar(nested)
+        if "mb" in value:
+            return value["mb"]
+        if "mib" in value:
+            return value["mib"]
+    return value
+
+
+def _unwrap(value: Any) -> Any:
+    """Pull a scalar out of common ``{value/type/kind/name: ...}`` forms."""
+    if isinstance(value, dict):
+        for key in ("value", "val", "type", "kind", "name", "method", "mode", "compression", "format"):
+            candidate = value.get(key)
+            if candidate is not None and not isinstance(candidate, (dict, list)):
+                return candidate
+    return value
+
+
+def _pick_unwrapped(candidates: dict[str, list[Any]], aliases: Iterable[str]) -> Any:
+    for alias in aliases:
+        for value in candidates.get(_norm_key(alias), []):
+            unwrapped = _unwrap(value)
+            if unwrapped is not None and unwrapped != "":
+                return unwrapped
+    return None
+
+
+def _unit_aliases(unit: str | None) -> str | None:
+    if not unit:
+        return None
+    text = _norm_key(unit).replace("μ", "u").replace("µ", "u")
+    if text in {"in", "inch", "inches", "imperial"}:
+        return "in"
+    if text in {"cm", "centimeter", "centimetre", "centimeters", "centimetres"}:
+        return "cm"
+    if text in {"mm", "millimeter", "millimetre", "millimeters", "millimetres"}:
+        return "mm"
+    if text in {"pt", "point", "points"}:
+        return "pt"
+    if text in {"px", "pixel", "pixels"}:
+        return "px"
+    if text in {"um", "micrometer", "micrometre", "micrometers", "micrometres", "micron", "microns"}:
+        return "um"
+    return None
+
+
 def _to_float(value: Any) -> float | None:
+    quantity = _quantity(value)
+    return quantity[0] if quantity else None
+
+
+def _quantity(value: Any) -> tuple[float, str | None] | None:
+    """Parse a scalar, ``"90 mm"`` or ``{"value": 90, "unit": "mm"}``."""
     if _is_number(value):
-        return float(value)
+        return float(value), None
     if isinstance(value, str):
-        text = value.strip().lower().replace("μ", "u").replace("µ", "u")
-        for token in ("inches", "inch", "in.", "dpi", "ppi", "pt", "px", "cm", "mm", "um"):
-            text = text.replace(token, "")
-        text = text.strip()
+        text = value.strip()
+        match = _UNIT_RE.match(text)
+        if not match:
+            return None
         try:
-            return float(text)
+            number = float(match.group(1))
         except ValueError:
             return None
+        return number, _unit_aliases(match.group(2)) or None
     if isinstance(value, dict):
-        return _to_float(value.get("value", value.get("val")))
+        number_value = value.get("value", value.get("val", value.get("number")))
+        pair = _quantity(number_value)
+        if pair:
+            unit = value.get("unit", value.get("units"))
+            if isinstance(unit, dict):
+                unit = unit.get("length", unit.get("value"))
+            return pair[0], _unit_aliases(unit) or pair[1]
+        for key in ("width", "height", "w", "h"):
+            if key in value:
+                return _quantity(value[key])
+    return None
+
+
+def _pick_quantity(candidates: dict[str, list[Any]], aliases: Iterable[str]) -> tuple[float, str | None] | None:
+    for alias in aliases:
+        norm = _norm_key(alias)
+        for value in candidates.get(norm, []):
+            quantity = _quantity(value)
+            if quantity is None:
+                continue
+            unit = quantity[1]
+            if unit is None:
+                for suffix in ("mm", "cm", "pt", "px", "um", "in"):
+                    if norm.endswith("_" + suffix):
+                        unit = suffix
+                        break
+            return quantity[0], unit
     return None
 
 
 def _pick_number(candidates: dict[str, list[Any]], aliases: Iterable[str]) -> float | None:
-    """Find a numeric leaf, accepting scalar or ``{value: ...}`` forms."""
-    for alias in aliases:
-        for value in candidates.get(_norm_key(alias), []):
-            number = _to_float(value)
-            if number is not None:
-                return number
+    quantity = _pick_quantity(candidates, aliases)
+    return quantity[0] if quantity else None
+
+
+def _unit_scale(unit: str | None, dpi: float | None) -> float | None:
+    """Return inches per unit; ``None`` means the unit is unknown."""
+    canonical = _unit_aliases(unit or "in")
+    if canonical == "in":
+        return 1.0
+    if canonical == "cm":
+        return 1.0 / 2.54
+    if canonical == "mm":
+        return 1.0 / 25.4
+    if canonical == "pt":
+        return 1.0 / 72.0
+    if canonical == "px":
+        return 1.0 / (dpi or 72.0)
+    if canonical == "um":
+        return 1.0 / 25400.0
     return None
 
 
-def _unit_scale(unit: str | None, dpi: float | None) -> float:
-    """Return inches per unit."""
-    unit = _norm_key(unit or "in")
-    if unit in {"in", "inch", "inches", "inch_", "imperial"}:
-        return 1.0
-    if unit in {"cm", "centimeter", "centimetre", "centimeters"}:
-        return 1.0 / 2.54
-    if unit in {"mm", "millimeter", "millimetre", "millimeters"}:
-        return 1.0 / 25.4
-    if unit in {"pt", "point", "points"}:
-        return 1.0 / 72.0
-    if unit in {"px", "pixel", "pixels"}:
-        return 1.0 / (dpi or 72.0)
-    return 1.0
-
-
 def _size_pair(raw: Any) -> tuple[float, float] | None:
-    if isinstance(raw, (list, tuple)) and len(raw) >= 2 and _is_number(raw[0]) and _is_number(raw[1]):
-        return float(raw[0]), float(raw[1])
+    pair = _size_quantities(raw)
+    if pair:
+        return pair[0][0], pair[1][0]
+    return None
+
+
+def _size_quantities(raw: Any) -> list[tuple[float, str | None]] | None:
+    """Return two ``(value, unit)`` quantities from a size-like value."""
+    if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+        first = _quantity(raw[0])
+        second = _quantity(raw[1])
+        if first and second:
+            return [first, second]
     if isinstance(raw, dict):
-        if "value" in raw or "val" in raw:
-            value = raw.get("value", raw.get("val"))
-            pair = _size_pair(value)
+        if "value" in raw or "val" in raw or "number" in raw:
+            pair = _size_quantities(raw.get("value", raw.get("val", raw.get("number"))))
             if pair:
+                unit = raw.get("unit", raw.get("units"))
+                if isinstance(unit, dict):
+                    unit = unit.get("length", unit.get("value"))
+                canonical = _unit_aliases(unit)
+                if canonical:
+                    return [(pair[0][0], canonical), (pair[1][0], canonical)]
                 return pair
         w = raw.get("width", raw.get("w"))
         h = raw.get("height", raw.get("h"))
-        if isinstance(w, dict):
-            w = w.get("value", w.get("val"))
-        if isinstance(h, dict):
-            h = h.get("value", h.get("val"))
-        if _is_number(w) and _is_number(h):
-            return float(w), float(h)
+        first = _quantity(w)
+        second = _quantity(h)
+        if first and second:
+            unit = raw.get("unit", raw.get("units"))
+            if isinstance(unit, dict):
+                unit = unit.get("length", unit.get("value"))
+            canonical = _unit_aliases(unit)
+            if canonical:
+                if first[1] is None:
+                    first = (first[0], canonical)
+                if second[1] is None:
+                    second = (second[0], canonical)
+            return [first, second]
     if isinstance(raw, str):
-        parts = [p for p in raw.replace("x", " ").replace("×", " ").replace(",", " ").split() if p]
-        nums = [_to_float(p) for p in parts]
-        nums = [n for n in nums if n is not None]
-        if len(nums) >= 2:
-            return nums[0], nums[1]
+        matches = _LEN_TOKEN_RE.findall(raw)
+        quantities: list[tuple[float, str | None]] = []
+        for number_text, unit_text in matches:
+            try:
+                quantities.append((float(number_text), _unit_aliases(unit_text) or None))
+            except ValueError:
+                continue
+        if len(quantities) >= 2:
+            first, second = quantities[0], quantities[1]
+            # "180 x 120 mm" applies the trailing unit to both numbers.
+            if first[1] is None and second[1] is not None:
+                first = (first[0], second[1])
+            if second[1] is None and first[1] is not None:
+                second = (second[0], first[1])
+            return [first, second]
     return None
 
 
@@ -307,7 +441,20 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
         "file_name", "filename", "output_file", "output_filename", "output_name",
         "target_file", "artifact_name", "name", "file",
     ], "string")
-    fmt = _norm_format(_pick_any(candidates, ["format", "file_format", "export_format", "output_format", "type"], ["string", "dict"]))
+    fmt_raw = _unwrap_scalar(_pick_any(candidates, [
+        "format", "file_format", "export_format", "output_format",
+    ], ["string", "dict"]))
+    fmt = _norm_format(fmt_raw)
+    if fmt not in {"tiff", "pdf", "eps", "png", "jpg", "jpeg", "svg"}:
+        fmt = None
+    if fmt is None:
+        # ``type`` is only accepted when its value is a real format name; it
+        # is also a common key inside compression/colour dictionaries.
+        for value in candidates.get("type", []):
+            candidate = _norm_format(_unwrap_scalar(value))
+            if candidate in {"tiff", "pdf", "eps", "png", "jpg", "jpeg", "svg"}:
+                fmt = candidate
+                break
     if fmt is None and file_name:
         fmt = _norm_format(Path(file_name).suffix.lstrip("."))
     if fmt is None:
@@ -325,97 +472,106 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
             "output_dpi", "min_dpi", "target_dpi", "ppi", "resolution_ppi",
         ])
 
-    unit = _pick(candidates, ["unit", "units", "size_unit", "dimension_unit", "length_unit"], "string") or "in"
-    if _norm_key(unit) == "in":
-        for suffix in ("mm", "cm", "pt", "px", "um"):
-            if any(_norm_key(f"width_{suffix}") in candidates for _ in [0]) or any(
-                _norm_key(k) == f"width_{suffix}" for k in candidates
-            ):
-                unit = suffix
-                break
-    scale = _unit_scale(unit, dpi)
+    def _default_size_unit(document: dict[str, Any]) -> str | None:
+        for key, value in document.items():
+            if _norm_key(key) in {"unit", "units", "size_unit", "dimension_unit", "length_unit"}:
+                if isinstance(value, str):
+                    return value
+                if isinstance(value, dict):
+                    for sub in ("length", "size", "value"):
+                        if isinstance(value.get(sub), str):
+                            return value[sub]
+        for key, value in document.items():
+            if _norm_key(key) in {"physical_size", "figure_size", "size", "canvas_size", "page_size", "dimensions", "dimension"} and isinstance(value, dict):
+                for sub in ("unit", "units"):
+                    if isinstance(value.get(sub), str):
+                        return value[sub]
+                    if isinstance(value.get(sub), dict):
+                        for inner in ("length", "size", "value"):
+                            if isinstance(value[sub].get(inner), str):
+                                return value[sub][inner]
+        return None
 
-    width_value = _pick(candidates, [
-        "width_in", "width_inches", "width_inch", "physical_width", "page_width",
-        "figure_width", "width", "w", "width_mm", "width_cm", "width_pt", "width_px",
-        "width_um", "width_pt_", "canvas_width",
-    ], "number")
-    height_value = _pick(candidates, [
-        "height_in", "height_inches", "height_inch", "physical_height", "page_height",
-        "figure_height", "height", "h", "height_mm", "height_cm", "height_pt", "height_px",
-        "height_um", "canvas_height",
-    ], "number")
-    width = _to_float(width_value)
-    height = _to_float(height_value)
-    if width is None:
-        width = _pick_number(candidates, [
-            "width_in", "width_inches", "width_inch", "physical_width", "page_width",
-            "figure_width", "width", "w", "width_mm", "width_cm", "width_pt", "width_px",
-            "width_um", "canvas_width",
-        ])
-    if height is None:
-        height = _pick_number(candidates, [
-            "height_in", "height_inches", "height_inch", "physical_height", "page_height",
-            "figure_height", "height", "h", "height_mm", "height_cm", "height_pt", "height_px",
-            "height_um", "canvas_height",
-        ])
+    default_unit = _default_size_unit(raw)
+
+    def _to_inches(number: float | None, unit: str | None, label: str) -> float | None:
+        if number is None:
+            return None
+        resolved = unit or default_unit
+        canonical = _unit_aliases(resolved) if resolved else None
+        if canonical is None:
+            if resolved:
+                notes.append(f"unknown unit {resolved!r} for {label}; treated as inches")
+            elif dpi and number > 100 and 0.3 <= number / dpi <= 100:
+                # No unit anywhere: a large value with a dpi is almost
+                # certainly a pixel count.
+                notes.append(f"{label} looked like pixels; converted with dpi")
+                return number / dpi
+            canonical = "in"
+        scale = _unit_scale(canonical, dpi) or 1.0
+        return number * scale
+
+    width_aliases = [
+        "width_in", "width_inches", "width_inch", "width_mm", "width_cm", "width_pt",
+        "width_px", "width_um", "physical_width", "page_width", "figure_width",
+        "canvas_width", "width", "w",
+    ]
+    height_aliases = [
+        "height_in", "height_inches", "height_inch", "height_mm", "height_cm", "height_pt",
+        "height_px", "height_um", "physical_height", "page_height", "figure_height",
+        "canvas_height", "height", "h",
+    ]
+    width_quantity = _pick_quantity(candidates, width_aliases)
+    height_quantity = _pick_quantity(candidates, height_aliases)
+    width = _to_inches(width_quantity[0], width_quantity[1], "width") if width_quantity else None
+    height = _to_inches(height_quantity[0], height_quantity[1], "height") if height_quantity else None
     if width is None or height is None:
-        pair = None
         for key in ("physical_size", "figure_size", "size", "canvas_size", "page_size", "dimensions", "dimension"):
             for value in candidates.get(_norm_key(key), []):
-                pair = _size_pair(value)
-                if pair:
-                    break
-            if pair:
+                quantities = _size_quantities(value)
+                if not quantities:
+                    continue
+                width_unit = quantities[0][1] or quantities[1][1]
+                height_unit = quantities[1][1] or quantities[0][1]
+                if width is None:
+                    width = _to_inches(quantities[0][0], width_unit, "width")
+                if height is None:
+                    height = _to_inches(quantities[1][0], height_unit, "height")
                 break
-        if pair:
-            width, height = pair
+            if width is not None and height is not None:
+                break
     if width is None or height is None:
-        px_pair = None
         for key in ("pixel_size", "pixels", "resolution_px", "image_size"):
             for value in candidates.get(_norm_key(key), []):
                 px_pair = _size_pair(value)
-                if px_pair:
-                    break
-            if px_pair:
+                if px_pair and dpi:
+                    if width is None:
+                        width = px_pair[0] / dpi
+                    if height is None:
+                        height = px_pair[1] / dpi
+                    notes.append("pixel size converted to inches with dpi")
                 break
-        if px_pair and dpi:
-            width, height = px_pair[0] / dpi, px_pair[1] / dpi
-            scale = 1.0
-    if width is not None and width > 100:
-        # Values above 100 are almost certainly pixels, not inches.
-        if dpi:
-            width = width / dpi
-            scale = 1.0
-            notes.append("width looked like pixels; converted with dpi")
-    if height is not None and height > 100:
-        if dpi:
-            height = height / dpi
-            scale = 1.0
-            notes.append("height looked like pixels; converted with dpi")
-    if width is not None:
-        width *= scale
-    if height is not None:
-        height *= scale
+            if width is not None and height is not None:
+                break
     if width is not None and width <= 0:
         width = None
     if height is not None and height <= 0:
         height = None
 
-    color_mode = _norm_color(_pick_any(candidates, [
+    color_mode = _norm_color(_unwrap_scalar(_pick_any(candidates, [
         "color_mode", "colour_mode", "colorspace", "color_space", "colour_space",
         "color", "colour", "mode", "color_model",
-    ], ["string", "dict"]))
-    compression = _norm_compression(_pick_any(candidates, [
+    ], ["string", "dict"])))
+    compression = _norm_compression(_unwrap_scalar(_pick_any(candidates, [
         "compression", "compress", "tiff_compression", "pdf_compression",
         "compression_method", "compression_type",
-    ], ["string", "bool"]), fmt)
+    ], ["string", "bool", "dict"])), fmt)
 
-    font_mode_raw = _pick_any(candidates, [
+    font_mode_raw = _unwrap_scalar(_pick_any(candidates, [
         "font_embedded", "fonts_embedded", "embed_fonts", "embed_font",
         "font_embedding", "font_mode", "font_handling", "font_policy", "embed",
         "embedded", "fonts",
-    ], ["bool", "string"])
+    ], ["bool", "string", "dict"]))
     font_embedded = _norm_bool(font_mode_raw, strings_true={"embedded", "embed", "outline", "outlined", "path", "paths"})
     font_mode = None
     if isinstance(font_mode_raw, str):
@@ -464,25 +620,42 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
             if transparent is None:
                 transparent = False
 
-    min_lw = _to_float(_pick(candidates, [
+    min_lw_quantity = _pick_quantity(candidates, [
         "min_line_width_pt", "min_linewidth_pt", "line_width_pt", "linewidth_pt",
-        "min_line_width", "min_linewidth", "linewidth", "line_width",
-        "min_pt", "minimum", "min",
-    ], "number"))
-    if min_lw is None:
-        min_lw = _pick_number(candidates, [
-            "min_line_width_pt", "min_linewidth_pt", "line_width_pt", "linewidth_pt",
-            "min_line_width", "min_linewidth", "linewidth", "line_width", "min_pt",
-        ])
-    max_size = _to_float(_pick(candidates, [
+        "min_line_width", "min_linewidth", "linewidth", "line_width", "min_pt",
+    ])
+    min_lw = None
+    if min_lw_quantity:
+        lw_value, lw_unit = min_lw_quantity
+        lw_unit = _unit_aliases(lw_unit or "pt") or "pt"
+        # Line widths are reported in points.
+        min_lw = lw_value * {
+            "pt": 1.0, "in": 72.0, "cm": 72.0 / 2.54,
+            "mm": 72.0 / 25.4, "um": 72.0 / 25400.0, "px": 72.0 / (dpi or 72.0),
+        }.get(lw_unit, 1.0)
+
+    max_size = None
+    size_limit_raw = _pick_any(candidates, [
         "max_file_size_mb", "file_size_limit_mb", "max_size_mb", "max_file_size",
-        "file_size_max_mb", "limit_mb", "max_mb",
-    ], "number"))
-    if max_size is None:
-        max_size = _pick_number(candidates, [
-            "max_file_size_mb", "file_size_limit_mb", "max_size_mb", "max_file_size",
-            "file_size_max_mb", "limit_mb", "max_mb", "max_mb_",
-        ])
+        "file_size_max_mb", "limit_mb", "max_mb", "file_size", "max_size",
+    ], ["number", "string", "dict"])
+    if isinstance(size_limit_raw, dict):
+        for key, factor in (("gb", 1024.0), ("mb", 1.0), ("mib", 1.0),
+                            ("max_mb", 1.0), ("max_size_mb", 1.0), ("limit_mb", 1.0),
+                            ("kb", 1.0 / 1024.0), ("bytes", 1.0 / (1024.0 * 1024.0))):
+            if key in size_limit_raw:
+                value = _to_float(size_limit_raw[key])
+                if value is not None:
+                    max_size = value * factor
+                break
+        if max_size is None:
+            value = _to_float(size_limit_raw.get("value", size_limit_raw.get("val")))
+            if value is not None:
+                unit = _norm_key(size_limit_raw.get("unit", "mb"))
+                max_size = value * {"gb": 1024.0, "mb": 1.0, "kb": 1 / 1024.0,
+                                    "bytes": 1 / (1024.0 * 1024.0)}.get(unit, 1.0)
+    else:
+        max_size = _to_float(size_limit_raw)
     if max_size is None:
         max_kb = _to_float(_pick(candidates, [
             "max_file_size_kb", "max_size_kb", "file_size_max_kb", "limit_kb",
@@ -527,8 +700,18 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
                 break
         if contract:
             break
-    if contract is None and isinstance(raw.get("output_contract"), dict):
-        contract = raw["output_contract"]
+    if contract is None:
+        def _find_contract(node: Any, depth: int = 0) -> dict[str, Any] | None:
+            if depth > 6 or not isinstance(node, dict):
+                return None
+            for key, value in node.items():
+                if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"} and isinstance(value, dict):
+                    return value
+                nested = _find_contract(value, depth + 1)
+                if nested:
+                    return nested
+            return None
+        contract = _find_contract(raw)
 
     if width is None or height is None:
         notes.append("physical size missing; figure's own size will be used")

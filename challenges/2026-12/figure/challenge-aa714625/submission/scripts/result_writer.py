@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +11,70 @@ from .requirements import Requirements
 from .jsonutil import to_jsonable
 
 
+_ROOT_SCHEMA: dict[str, Any] = {}
+
+
 def _norm(name: str) -> str:
     text = str(name).strip().lower()
     for ch in ("-", " ", ".", "/", "\\"):
         text = text.replace(ch, "_")
     return text.strip("_")
+
+
+def _pointer(root: Any, ref: str) -> Any:
+    if not isinstance(ref, str) or not ref.startswith("#"):
+        return None
+    node = root
+    for part in ref.lstrip("#").strip("/").split("/"):
+        if not part:
+            continue
+        part = part.replace("~1", "/").replace("~0", "~")
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            return None
+    return node
+
+
+def _merge_schema(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    for key, value in extra.items():
+        if key == "properties" and isinstance(value, dict):
+            base.setdefault("properties", {})
+            if isinstance(base["properties"], dict):
+                base["properties"].update(value)
+        elif key == "required" and isinstance(value, list):
+            base["required"] = list(dict.fromkeys(list(base.get("required", [])) + value))
+        elif key not in base:
+            base[key] = value
+    return base
+
+
+def _expand(schema: dict[str, Any] | None) -> dict[str, Any]:
+    """Resolve $ref/allOf/anyOf/oneOf into a plain inline schema."""
+    if not isinstance(schema, dict):
+        return {}
+    root = _ROOT_SCHEMA or schema
+    out = dict(schema)
+    if "$ref" in out:
+        target = _pointer(root, out.pop("$ref"))
+        if isinstance(target, dict):
+            out = _merge_schema(dict(target), out)
+    if "allOf" in out:
+        branches = out.pop("allOf") or []
+        merged: dict[str, Any] = {}
+        for branch in branches:
+            merged = _merge_schema(merged, _expand(branch))
+        out = _merge_schema(merged, out)
+    for combinator in ("anyOf", "oneOf"):
+        if combinator in out:
+            branches = out.pop(combinator) or []
+            if branches:
+                chosen = _expand(branches[0])
+                out = _merge_schema(chosen, out)
+            break
+    return out
 
 
 def _context(req: Requirements, figure_name: str, preflight_name: str, result_name: str,
@@ -41,6 +101,7 @@ def _context(req: Requirements, figure_name: str, preflight_name: str, result_na
         "sha256": metrics.get("sha256"),
         "fonts_embedded": metrics.get("fonts_embedded"),
         "transparent": metrics.get("transparent"),
+        "vector": metrics.get("vector"),
         "min_line_width_pt": metrics.get("min_line_width_pt") or req.min_line_width_pt,
         "checks": preflight.get("checks", []),
         "review": review or {},
@@ -89,7 +150,7 @@ def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
         return ctx["compression"]
     if key in {"file_size_mb", "size_mb"}:
         return ctx["file_size_mb"]
-    if key in {"file_size_bytes", "size_bytes"}:
+    if key in {"file_size_bytes", "size_bytes", "byte_size"}:
         return ctx["file_size_bytes"]
     if key in {"sha256", "hash"}:
         return ctx["sha256"]
@@ -97,6 +158,8 @@ def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
         return ctx["fonts_embedded"]
     if key in {"transparent", "transparency"}:
         return ctx["transparent"]
+    if key in {"vector", "is_vector", "keep_vector"}:
+        return ctx["vector"]
     if key in {"min_line_width_pt", "line_width_pt", "linewidth_pt"}:
         return ctx["min_line_width_pt"]
     if key in {"checks", "measurements", "metrics", "items"}:
@@ -114,8 +177,10 @@ def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
         return schema["enum"][0]
 
     kind = schema.get("type")
+    if isinstance(kind, list):
+        kind = next((item for item in kind if item != "null"), "null")
     if kind == "string":
-        return ""
+        return "provided" if int(schema.get("minLength", 0)) > 0 else ""
     if kind == "integer":
         return 0
     if kind == "number":
@@ -198,19 +263,22 @@ def _fill_object(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
 
 
 def _fill_value(name: str, schema: dict[str, Any] | None, ctx: dict[str, Any]) -> Any:
-    schema = schema or {}
+    schema = _expand(schema)
     kind = schema.get("type")
+    if isinstance(kind, list):
+        kind = next((item for item in kind if item not in {"null"}), None)
     if kind == "object" or (kind is None and "properties" in schema):
         return _fill_object(name, schema, ctx)
-    if kind == "array":
-        items = schema.get("items")
-        if isinstance(items, dict) and items.get("type") == "object":
-            if _norm(name) in {"outputs", "artifacts_list"}:
-                return _fill_object(name, items, ctx)
-            return [_fill_object(name, items, ctx)]
-        if _norm(name) in {"checks", "measurements", "metrics", "items"}:
+    if kind == "array" or (kind is None and "items" in schema):
+        items = _expand(schema.get("items"))
+        key = _norm(name)
+        if key in {"outputs", "artifacts_list"}:
+            return _fill_object(name, items, ctx)
+        if key in {"checks", "measurements", "metrics", "items"}:
             return ctx["checks"]
-        return []
+        min_items = int(schema.get("minItems", 0) or 0)
+        count = max(min_items, 1 if items else 0)
+        return [_fill_value(name, items, ctx) for _ in range(count)]
     if kind is None and "properties" in schema:
         return _fill_object(name, schema, ctx)
     return _fill_scalar(name, schema, ctx)
@@ -235,12 +303,11 @@ def _type_ok(value: Any, kind: str) -> bool:
 
 
 def _ensure_required(value: Any, schema: dict[str, Any], ctx: dict[str, Any]) -> None:
-    if not isinstance(schema, dict):
-        return
+    schema = _expand(schema)
     if isinstance(value, dict):
         properties = schema.get("properties", {})
         for required_key in schema.get("required", []):
-            prop_schema = properties.get(required_key, {})
+            prop_schema = _expand(properties.get(required_key, {}))
             if required_key not in value:
                 value[required_key] = _fill_value(required_key, prop_schema, ctx)
             if isinstance(value[required_key], str) and value[required_key] == "" and int(prop_schema.get("minLength", 0)) > 0:
@@ -248,32 +315,53 @@ def _ensure_required(value: Any, schema: dict[str, Any], ctx: dict[str, Any]) ->
             _ensure_required(value[required_key], prop_schema, ctx)
         for prop_name, prop_schema in properties.items():
             if prop_name in value:
-                _ensure_required(value[prop_name], prop_schema, ctx)
+                _ensure_required(value[prop_name], _expand(prop_schema), ctx)
     elif isinstance(value, list):
-        items = schema.get("items")
-        if isinstance(items, dict):
-            for item in value:
-                _ensure_required(item, items, ctx)
+        items = _expand(schema.get("items"))
+        min_items = int(schema.get("minItems", 0) or 0)
+        while len(value) < min_items:
+            value.append(_fill_value("", items, ctx))
+        for item in value:
+            _ensure_required(item, items, ctx)
 
 
 def _validate_schema(value: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
     errors: list[str] = []
+    schema = _expand(schema)
     if not isinstance(schema, dict):
         return errors
     kind = schema.get("type")
-    if kind and not _type_ok(value, kind):
+    if isinstance(kind, list):
+        if not any(_type_ok(value, item) for item in kind):
+            errors.append(f"{path}: expected one of {kind}, got {type(value).__name__}")
+            return errors
+    elif kind and not _type_ok(value, kind):
         errors.append(f"{path}: expected {kind}, got {type(value).__name__}")
         return errors
+    if "const" in schema and value != schema["const"]:
+        errors.append(f"{path}: {value!r} != const {schema['const']!r}")
     if "enum" in schema and value not in schema["enum"]:
         errors.append(f"{path}: {value!r} not in enum {schema['enum']}")
-    if kind == "string" and isinstance(value, str):
+    if isinstance(value, str):
         if "minLength" in schema and len(value) < int(schema["minLength"]):
             errors.append(f"{path}: string shorter than minLength {schema['minLength']}")
-    if kind in ("number", "integer") and isinstance(value, (int, float)):
+        if "maxLength" in schema and len(value) > int(schema["maxLength"]):
+            errors.append(f"{path}: string longer than maxLength {schema['maxLength']}")
+        if "pattern" in schema:
+            try:
+                if not re.search(str(schema["pattern"]), value):
+                    errors.append(f"{path}: string does not match pattern {schema['pattern']!r}")
+            except re.error:
+                pass
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
             errors.append(f"{path}: {value} < minimum {schema['minimum']}")
         if "maximum" in schema and value > schema["maximum"]:
             errors.append(f"{path}: {value} > maximum {schema['maximum']}")
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            errors.append(f"{path}: {value} <= exclusiveMinimum {schema['exclusiveMinimum']}")
+        if "exclusiveMaximum" in schema and value >= schema["exclusiveMaximum"]:
+            errors.append(f"{path}: {value} >= exclusiveMaximum {schema['exclusiveMaximum']}")
     if isinstance(value, dict):
         for required_key in schema.get("required", []):
             if required_key not in value:
@@ -291,24 +379,41 @@ def _validate_schema(value: Any, schema: dict[str, Any], path: str = "$") -> lis
             errors.append(f"{path}: fewer than minItems {schema['minItems']}")
         if "maxItems" in schema and len(value) > int(schema["maxItems"]):
             errors.append(f"{path}: more than maxItems {schema['maxItems']}")
-        items = schema.get("items")
-        if isinstance(items, dict):
+        if schema.get("uniqueItems"):
+            serialized = [json.dumps(to_jsonable(item), sort_keys=True, ensure_ascii=False) for item in value]
+            if len(serialized) != len(set(serialized)):
+                errors.append(f"{path}: items are not unique")
+        items = _expand(schema.get("items"))
+        if items:
             for index, item in enumerate(value):
                 errors.extend(_validate_schema(item, items, f"{path}[{index}]"))
     return errors
 
 
+def _contract_schema(contract: dict[str, Any]) -> dict[str, Any] | None:
+    schema = contract.get("json_schema") if isinstance(contract, dict) else None
+    if isinstance(schema, dict):
+        return schema
+    if isinstance(contract, dict) and any(key in contract for key in ("type", "properties", "$ref", "allOf", "anyOf", "oneOf")):
+        return contract
+    return None
+
+
 def build_result(req: Requirements, figure_name: str, preflight_name: str,
                  result_name: str, preflight: dict[str, Any],
                  review: dict[str, Any] | None = None) -> dict[str, Any]:
+    global _ROOT_SCHEMA
     ctx = _context(req, figure_name, preflight_name, result_name, preflight, review)
     contract = req.output_contract or {}
-    schema = contract.get("json_schema") if isinstance(contract, dict) else None
+    schema = _contract_schema(contract) if isinstance(contract, dict) else None
     required_fields = contract.get("required_fields") if isinstance(contract, dict) else None
+    _ROOT_SCHEMA = schema or {}
 
     result: dict[str, Any] = {}
-    if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
-        for prop_name, prop_schema in schema["properties"].items():
+    expanded: dict[str, Any] = {}
+    if isinstance(schema, dict):
+        expanded = _expand(schema)
+        for prop_name, prop_schema in (expanded.get("properties") or {}).items():
             result[prop_name] = _fill_value(prop_name, prop_schema, ctx)
     elif isinstance(contract, dict) and contract:
         # A plain field -> spec mapping is also accepted.
@@ -319,37 +424,44 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
                 result[prop_name] = _fill_value(prop_name, prop_schema, ctx)
             else:
                 result[prop_name] = _fill_scalar(prop_name, {}, ctx)
+    closed = bool(expanded.get("additionalProperties") is False)
 
-    if "case_id" not in result and req.case_id is not None:
-        result["case_id"] = req.case_id
-    result.setdefault("status", ctx["status"])
-    result.setdefault("artifacts", {"figure": figure_name, "preflight": preflight_name})
-    result.setdefault("outputs", [
-        {"path": figure_name, "role": "figure", "format": req.fmt, "byte_size": ctx.get("file_size_bytes")},
-        {"path": preflight_name, "role": "preflight", "format": "json", "byte_size": ctx.get("preflight_size_bytes")},
-    ])
-    result.setdefault("all_pass", ctx["all_pass"])
-    result.setdefault("preflight", preflight_name)
+    if not closed:
+        if "case_id" not in result and req.case_id is not None:
+            result["case_id"] = req.case_id
+        result.setdefault("status", ctx["status"])
+        result.setdefault("artifacts", {"figure": figure_name, "preflight": preflight_name})
+        result.setdefault("outputs", [
+            {"path": figure_name, "role": "figure", "format": req.fmt, "byte_size": ctx.get("file_size_bytes")},
+            {"path": preflight_name, "role": "preflight", "format": "json", "byte_size": ctx.get("preflight_size_bytes")},
+        ])
+        result.setdefault("all_pass", ctx["all_pass"])
+        result.setdefault("preflight", preflight_name)
 
     # Make sure every required field is present even when the schema did not
     # describe it.
     if isinstance(required_fields, list):
         for field_name in required_fields:
+            prop_schema = _expand((schema or {}).get("properties", {}).get(field_name, {}))
             if field_name not in result:
-                result[field_name] = _fill_value(field_name, (schema or {}).get("properties", {}).get(field_name, {}), ctx)
-            prop_schema = (schema or {}).get("properties", {}).get(field_name, {})
+                result[field_name] = _fill_value(field_name, prop_schema, ctx)
             if isinstance(result.get(field_name), str) and result[field_name] == "" and int(prop_schema.get("minLength", 0)) > 0:
                 result[field_name] = "provided"
+
     contract_errors: list[str] = []
     if isinstance(schema, dict):
-        required_names = list(dict.fromkeys(list(schema.get("required", [])) + list(required_fields or [])))
-        validation_schema = dict(schema)
+        expanded = _expand(schema)
+        required_names = list(dict.fromkeys(list(expanded.get("required", [])) + list(required_fields or [])))
+        validation_schema = dict(expanded)
         validation_schema["required"] = required_names
         _ensure_required(result, validation_schema, ctx)
         for field_name in required_names:
-            prop_schema = (schema.get("properties", {}) or {}).get(field_name, {})
+            prop_schema = _expand((expanded.get("properties", {}) or {}).get(field_name, {}))
             if isinstance(result.get(field_name), str) and result[field_name] == "" and int(prop_schema.get("minLength", 0)) > 0:
                 result[field_name] = "provided"
+        if closed:
+            allowed = set((expanded.get("properties") or {}).keys())
+            result = {key: value for key, value in result.items() if key in allowed}
         contract_errors = _validate_schema(result, validation_schema)
         if contract_errors and result.get("status") == "success":
             result["status"] = "partial"
@@ -373,11 +485,9 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
             )
         },
     }
-    if isinstance(schema, dict) and schema.get("additionalProperties") is False:
-        allowed = set(schema.get("properties", {}))
-        result = {key: value for key, value in result.items() if key in allowed}
-    else:
+    if not closed:
         result["_meta"] = meta
+    _ROOT_SCHEMA = {}
     return result
 
 

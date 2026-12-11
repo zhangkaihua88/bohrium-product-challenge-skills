@@ -115,8 +115,9 @@ python export_artwork.py <要求.json> <作图脚本.py> <输出目录>
 
 `scripts/result_writer.py` 优先遵循输入里的 `output_contract`：
 
-- 有 `json_schema` 时按 properties 生成字段；
+- 有 `json_schema` 时按 properties 生成字段；支持本地 `$ref`、`allOf`/`anyOf`/`oneOf`、联合 `type` 和 `minItems`；
 - 有 `required_fields` 时保证字段存在；
+- `additionalProperties: false` 时只输出声明字段，不写入 `_meta`/`status` 等额外键；
 - 没有契约时写出通用结构：`case_id`、`status`、`artifacts.figure`、`artifacts.preflight`、`outputs`、`all_pass`、`preflight`、`_meta`。
 
 `status` 为 `success`（全部适用检查通过）或 `partial`（有失败项但文件已生成）；导出崩溃时写 `failed`。`_meta` 保留要求摘要、失败项和契约回显，不写任何凭证。
@@ -125,10 +126,12 @@ python export_artwork.py <要求.json> <作图脚本.py> <输出目录>
 
 - **只报告实测值**。不要用“应该通过”代替测量；不要在报告里写“已在 Adobe/Photoshop 中验证”，除非确实运行过。
 - **不伪造分辨率**。不要把位图插值放大或只改 dpi 头标签说成原生高分辨率；有效 dpi 由像素数/物理尺寸计算。
+- **单位绑定**。尺寸单位跟随 `size`/`width`/`height` 对象解析，支持 `mm/cm/in/pt/px/um` 和逐维单位；不要把线宽的 `unit` 用到尺寸上。
 - **矢量优先**。PDF/EPS 默认保留矢量；内嵌位图单独报告有效 dpi。
-- **字体**：Type 42 或 Type 3 都算嵌入；要求 outline 时接受轮廓。字体缺失时回退并在 `notes` 记录。
+- **字体**：Type 42 或 Type 3 都算嵌入；Type0 与 CIDFont 按 BaseFont 合并；要求 outline 时接受轮廓。字体缺失时回退并在 `notes` 记录。
 - **EPS 透明**：EPS 没有标准 alpha；要求透明时如实报告不支持，不用假 pass。
-- **CMYK PDF**：依赖 PyMuPDF 的 `recolor(4)`；不可用时导出 RGB 并在 `color_mode` 检查中失败，绝不谎报 CMYK。
+- **CMYK/RGB/灰度 PDF**：PyMuPDF 可用时按要求的色彩空间 `recolor`；不可用时导出并以真实算子判定，绝不谎报。
+- **无 PyMuPDF**：PDF 用 header/xref/EOF 结构校验可读性，并用内容流算子判断空白；内嵌图 dpi 无法测量时如实标不可用。
 - **文件大小**：实测最终文件；TIFF 在无固定压缩要求时尝试更小的无损编码，PDF 有 PyMuPDF 时做最大 deflate/garbage collection。
 - **失败也要交付**：即使图导出失败，也写 `preflight.json` 和 `result.json`，让 Harness 能看到真实失败状态。
 
@@ -142,7 +145,7 @@ python export_artwork.py <要求.json> <作图脚本.py> <输出目录>
 ## 6. 依赖
 
 - 必需：Python 3.10+、matplotlib、numpy、Pillow。
-- 推荐：PyMuPDF（PDF 的 CMYK/灰度重着色、内嵌图有效 dpi、文字裁切检查）。缺失时基础 PDF 仍可导出，相关检查会如实标为不可用或失败。
+- 推荐：PyMuPDF（PDF 的 RGB/CMYK/灰度重着色、内嵌图有效 dpi、文字裁切检查）。缺失时基础 PDF 仍可导出：可读性按 PDF 结构标记判断，空白按内容流判断，字体按对象/Type0 合并测量；内嵌图有效 dpi 会如实标为不可用。
 - 可选外部工具（仅用于独立复核，不是运行必需）：`pdfinfo`、`pdffonts`、`epstopdf`。
 
 详细字段表见 [references/requirements-schema.md](references/requirements-schema.md)。

@@ -9,8 +9,8 @@
 | `case_id` | `case_id`, `caseId`, `id` | 原样写回 `preflight.json`/`result.json` |
 | `file_name` | `file_name`, `filename`, `output_file`, `output_name` | 可含子目录；无扩展名时按格式补 |
 | `format` | `format`, `file_format`, `export_format`, `output_format`, `type` | `tiff`/`pdf`/`eps`，可从文件名推断 |
-| `width_in` / `height_in` | `width_in`, `width`, `physical_width`, `page_width`, `width_mm`, `width_cm`, `width_pt`, `width_px` | 配合 `unit` 换算为英寸 |
-| `unit` | `unit`, `units`, `size_unit`, `dimension_unit` | `in`/`cm`/`mm`/`pt`/`px` |
+| `width_in` / `height_in` | `width_in`, `width`, `physical_width`, `page_width`, `width_mm`, `width_cm`, `width_pt`, `width_px`, `width_um` | 单位可来自字段名、`{value, unit}` 或尺寸对象 |
+| `unit` | `unit`, `units`, `size_unit`, `dimension_unit` | `in`/`cm`/`mm`/`pt`/`px`/`um`；只作用于尺寸，不受线宽单位影响 |
 | `dpi` | `dpi`, `resolution`, `resolution_dpi`, `resolution_ppi`, `raster_dpi`, `target_dpi` | 可为数字或 `{value: 600}` |
 | `color_mode` | `color_mode`, `colorspace`, `color_space`, `colour_mode`, `mode` | 归一为 `rgb`/`cmyk`/`gray` |
 | `compression` | `compression`, `compress`, `tiff_compression`, `pdf_compression` | 归一为 `lzw`/`deflate`/`none`/`jpeg`/`packbits`/`ccitt` |
@@ -110,6 +110,10 @@
 
 字段填充规则：
 
+- 支持本地 `$ref`（`#/definitions/...`、`#/$defs/...`）、`allOf`、`anyOf`/`oneOf`（取第一个分支）、`type: [..]` 联合类型；
+- 按 `required`/`required_fields` 递归补齐；数组按 `minItems` 生成元素，`items` 为对象时补其必填字段；
+- `additionalProperties: false` 时只输出 `properties` 声明的字段；`_meta`/`status` 等额外字段不会写入；
+- 违约时 `_meta.contract_satisfied=false` 并在 `_meta.contract_validation_errors` 中给出路径；闭包契约不写 `_meta`，错误只保留在 preflight 的 notes/metrics。
 - 名称含 `figure`/`image`/`output`/`file`/`png`/`tif`/`pdf`/`eps` → 图文件相对路径
 - 名称含 `preflight`/`report`/`check`/`log` → `preflight.json`
 - `case_id` → 原值
