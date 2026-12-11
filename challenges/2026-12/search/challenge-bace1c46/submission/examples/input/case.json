@@ -1,0 +1,5 @@
+{
+  "case_id": "demo-survey",
+  "objective": "合成示例。评价图书馆午间使用时长与任务完成比例的横断面关联。",
+  "output_contract": {"required_fields": ["case_id", "status", "assessments", "candidates", "sources", "uncertainty"]}
+}

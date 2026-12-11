@@ -1,0 +1,25 @@
+{
+  "status": "complete",
+  "scope": "合成示例，评价一次横断面调查的描述性关联。",
+  "candidates": [{"paper_id":"demo-1","title":"图书馆午间使用调查","source_paths":["study.md"],"decision":"include","reason":"原文报告了目标结局的组间差异。"}],
+  "assessments": [{
+    "paper_id":"demo-1", "target":"午间使用频率与任务完成比例的横断面关联", "design":"observational", "design_basis":"一次性自报调查。",
+    "access":"full_text", "source_paths":["study.md"], "scope_limit":"人工编写的短篇接口示例。", "result_fact":{"n_analyzed":40,"difference_percentage_points":8,"adjusted":false,"interval":null},
+    "rows":[
+      {"criterion_id":"D1","rating":"low","rationale":"一次性调查可描述同一时点的关联。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"这是在一间图书馆进行的一次性横断面问卷调查。","locator":"方法"}]},
+      {"criterion_id":"D2","rating":"some_concerns","rationale":"分析了 40 名自愿入组者，仅适用于该样本；总受邀人数无记录。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"40 名自愿作答的学生进入分析","locator":"方法"}]},
+      {"criterion_id":"E1","rating":"some_concerns","rationale":"两项测量都靠同一问卷自报，存在同源测量风险。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"午间使用时长和任务完成均由同一份匿名问卷自报。","locator":"方法"}]},
+      {"criterion_id":"E2","rating":"some_concerns","rationale":"报告 8 个百分点差异，精度无法判断。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"也没有为该差异报告置信区间。","locator":"结果"}]},
+      {"criterion_id":"E3","rating":"some_concerns","rationale":"只能复核未调整比较，无法比较模型敏感性。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"仅报告未调整组间差异。","locator":"结果"}]},
+      {"criterion_id":"B1","rating":"insufficient","rationale":"报告已分析人数，缺失机制无法评定。","searched":["方法与结果两段"],"gap":"需要各组招募、测量和有效数据数以及排除原因。"},
+      {"criterion_id":"B2","rating":"some_concerns","rationale":"同一来源自报可能导致两项测量误差相关。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"午间使用时长和任务完成均由同一份匿名问卷自报。","locator":"方法"}]},
+      {"criterion_id":"B3","rating":"insufficient","rationale":"当前记录无法确认预设的结局和分析。","searched":["方法与结果两段"],"gap":"需要有日期的调查方案与原始分析计划。"},
+      {"criterion_id":"B4","rating":"some_concerns","rationale":"学业负荷未测量，且仅报告未调整比较，剩余混杂方向未知。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"问卷未记录学业负荷","locator":"结果"}]},
+      {"criterion_id":"B5","rating":"some_concerns","rationale":"单点志愿样本可能因使用意愿特征而受选择影响。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"40 名自愿作答的学生进入分析","locator":"方法"}]},
+      {"criterion_id":"R1","rating":"some_concerns","rationale":"能定位样本数和简要结果，缺各组完整流程及效应精度。","evidence":[{"path":"study.md","role":"full_text","stance":"supports","quote":"也没有为该差异报告置信区间。","locator":"结果"}]},
+      {"criterion_id":"R2","rating":"insufficient","rationale":"该合成短文仅含方法和结果。","searched":["全文"],"gap":"需要查看数据、流程、资助和利益冲突披露。"}
+    ]
+  }],
+  "uncertainty":["合成短文没有足够材料评定缺失机制与选择性报告。"],
+  "change_log":[{"stage":"initial_demo","evidence":"study.md"}]
+}
