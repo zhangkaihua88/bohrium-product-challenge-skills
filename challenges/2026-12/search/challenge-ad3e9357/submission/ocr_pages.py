@@ -1,4 +1,4 @@
-"""Render selected physical PDF pages and recover text with an available local OCR backend."""
+"""Render selected physical PDF pages and recover text with local Tesseract OCR."""
 
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -28,8 +28,7 @@ def render(path, page, destination):
 def recognize(path, pages):
     """Return attempted text, backend and per-page issues. An OCR failure is local to the source."""
     tesseract = shutil.which("tesseract")
-    powershell = shutil.which("powershell.exe") if os.name == "nt" else None
-    if not (tesseract or powershell):
+    if not tesseract:
         return {}, None, {page: "local_ocr_unavailable" for page in pages}
 
     text, issues = {}, {}
@@ -47,46 +46,22 @@ def recognize(path, pages):
         if not images:
             return text, None, issues
 
-        if tesseract:
-            def run(item):
-                page, image = item
-                try:
-                    result = subprocess.run(
-                        [tesseract, str(image), "stdout", "-l", "eng", "--psm", "3"],
-                        check=True, capture_output=True, timeout=25,
-                        env=dict(os.environ, OMP_THREAD_LIMIT="1"),
-                    )
-                    return page, result.stdout.decode("utf-8", errors="replace").strip()
-                except (OSError, subprocess.SubprocessError):
-                    return page, None
+        def run(item):
+            page, image = item
+            try:
+                result = subprocess.run(
+                    [tesseract, str(image), "stdout", "-l", "eng", "--psm", "3"],
+                    check=True, capture_output=True, timeout=25,
+                    env=dict(os.environ, OMP_THREAD_LIMIT="1"),
+                )
+                return page, result.stdout.decode("utf-8", errors="replace").strip()
+            except (OSError, subprocess.SubprocessError):
+                return page, None
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                for page, value in pool.map(run, images.items()):
-                    if value:
-                        text[page] = value
-                    else:
-                        issues[page] = "ocr_failed_or_empty"
-            if text or not powershell:
-                return text, "tesseract-eng", issues
-
-        output = folder / "readback.txt"
-        script = Path(__file__).with_name("ocr_windows.ps1")
-        try:
-            subprocess.run(
-                [powershell, "-NoProfile", "-NonInteractive", "-File", str(script),
-                 "-ImageDirectory", str(folder), "-Output", str(output)],
-                check=True, capture_output=True, timeout=75,
-            )
-            blobs = output.read_text(encoding="utf-8").split("\f")
-            ordered = sorted(images, key=lambda page: images[page].name)
-            if len(blobs) != len(ordered):
-                raise ValueError("OCR page count does not match rendered pages")
-            for page, blob in zip(ordered, blobs):
-                if blob.strip():
-                    text[page] = blob.strip()
-                    issues.pop(page, None)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for page, value in pool.map(run, images.items()):
+                if value:
+                    text[page] = value
                 else:
                     issues[page] = "ocr_failed_or_empty"
-        except (OSError, ValueError, subprocess.SubprocessError):
-            issues.update({page: "ocr_failed_or_unavailable" for page in images})
-        return text, "windows-ocr-en-US", issues
+        return text, "tesseract-eng", issues

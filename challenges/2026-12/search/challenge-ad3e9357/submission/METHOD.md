@@ -1,6 +1,6 @@
 # 运行与字段说明
 
-版本 1.1.1。Python 3.10+。JSON 使用 UTF-8。核心检索使用标准库在授权的有限语料上运行。准备实际的 case.json 与案例授权材料。以下最小调用使用虚构示例。
+版本 1.1.2。Python 3.10+。JSON 使用 UTF-8。核心检索使用标准库在授权的有限语料上运行。准备实际的 case.json 与案例授权材料。以下最小调用使用虚构示例。
 
 ## 本地最小调用
 
@@ -26,7 +26,7 @@ run 可用 --records 或 --catalog，也可读取 case.json 中指向授权根�
 
     python3 -B patent.py scan --sources sources.json --material-root ./input --out ./work/scan --ocr
 
-用 --source 只检查指定来源。scan.json 列出候选权项页，按 inspection 打开对应 source-NNN.json 看所选页、OCR、定位和原件哈希。默认优先取封面和最后五张物理页，对薄文字页可用 --ocr 回补。--tail 可按材料布局调整。PDF 采用 Poppler 或 PyMuPDF。OCR 可使用 Tesseract 的 eng 语言包，或在 Windows 上使用 en-US OCR。遇到分页、识别空白或双栏乱序，用运行环境查看原页，保留等候核对的项。候选页或 OCR 行仅用于定位，页数以原件为准。原始页的身份、印刷栏位、权项起止和内容由回读确认。
+用 --source 只检查指定来源。scan.json 列出候选权项页，按 inspection 打开对应 source-NNN.json 看所选页、OCR、定位和原件哈希。默认优先取封面和最后五张物理页，对薄文字页可用 --ocr 回补。--tail 可按材料布局调整。PDF 采用 Poppler 或 PyMuPDF。Linux 和 Windows 的可选 OCR 均使用 PATH 中的 Tesseract，需有 eng 语言包，可用 tesseract --list-langs 核对。缺少 Tesseract 时，报告 local_ocr_unavailable 并保留已有文本和来源状态。遇到分页、识别空白或双栏乱序，用运行环境查看原页，保留等候核对的项。候选页或 OCR 行仅用于定位，页数以原件为准。原始页的身份、印刷栏位、权项起止和内容由回读确认。
 
 可在 run 中用 --scan-report ./work/scan/scan.json 补入检查报告上的封面观察。原件版本、SHA-256 和权限必须吻合。已有元数据保留并记录异文。观察带物理页、提取行和采集方式。逐件 first_claim_review 提供权项 1 起始和相邻物理页的短段落线索。决定性字段须回读影印页。检查报告只在许可允许的工作空间留存。
 
