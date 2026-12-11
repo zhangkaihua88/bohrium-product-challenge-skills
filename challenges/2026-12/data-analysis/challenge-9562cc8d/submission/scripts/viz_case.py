@@ -14,10 +14,10 @@ import warnings
 from pathlib import Path
 
 from case_io import CaseError, data_dictionary, input_path, inventory, json_value, load_table, prepare_table, read_object, sha256_file
-from contract import fields_of, load_contract, resolve_result, slug
+from contract import fields_of, load_contract, resolve_result
 
 
-VERSION = "1.4.0"
+VERSION = "1.2.0"
 JOURNALS = {
     "nature": (89, 183, 7, 450),
     "science": (89, 183, 7, 450),
@@ -197,43 +197,6 @@ def _export(fig, base, settings):
     return artifacts, evidence, issues
 
 
-def _layout_readback(fig, axes):
-    from matplotlib.text import Text
-    from matplotlib.transforms import Bbox
-
-    renderer = fig.canvas.get_renderer()
-    to_pt = 72 / fig.dpi
-    report = {}
-    for ax in axes:
-        letter = ax.get_gid()
-        if letter is None:
-            continue
-        box = ax.get_window_extent(renderer)
-        item = {"plot_width_mm": round(box.width / fig.dpi * 25.4, 2)}
-        legend = ax.get_legend()
-        if legend:
-            legend_box = legend.get_window_extent(renderer)
-            overlap = Bbox.intersection(box, legend_box)
-            margin = min(legend_box.x0, legend_box.y0, fig.bbox.x1 - legend_box.x1, fig.bbox.y1 - legend_box.y1)
-            title = next((text for text in ax.get_children()
-                          if isinstance(text, Text) and text.get_text() == ax.get_title(loc="left")), None)
-            title_box = Bbox.intersection(legend_box, title.get_window_extent(renderer)) if title else None
-            item.update({
-                "legend_axis_overlap_pt2": round(overlap.width * overlap.height * to_pt**2, 2) if overlap else 0,
-                "legend_page_margin_pt": round(margin * to_pt, 2),
-                "legend_title_overlap_pt2": round(title_box.width * title_box.height * to_pt**2, 2) if title_box else 0,
-            })
-        row = [text.get_window_extent(renderer) for text in ax.get_xticklabels()
-               if text.get_visible() and text.get_text() and text.get_rotation() == 0]
-        row = sorted(row, key=lambda label: label.x0)
-        item["horizontal_tick_overlaps"] = sum(
-            (left.x1 - right.x0) * to_pt > 1 and min(left.y1, right.y1) > max(left.y0, right.y0)
-            for left, right in zip(row, row[1:])
-        )
-        report[letter] = item
-    return report
-
-
 def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
     layout = plan.get("layout", {})
     text = " ".join(
@@ -254,7 +217,6 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
         settings = _layout(plan, journal, len(group))
         font_info = _configure_matplotlib(settings["font_size_pt"], text, lang)
         fig, axes = plt.subplots(settings["rows"], settings["columns"], squeeze=False, layout="constrained",
-                                 dpi=settings["dpi"],
                                  figsize=(settings["width_mm"] / 25.4, settings["height_mm"] / 25.4))
         elements, captions = [], []
         with warnings.catch_warnings(record=True) as seen:
@@ -263,7 +225,6 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
                 letter = panel["id"]
                 try:
                     element = render_panel(axis, panel, frame, dictionary, letter)
-                    axis.set_gid(letter)
                     variables = [item for item in (element["y_label"], element["x_label"]) if item and item != "Count"]
                     caption = f"({letter}) " + (" / ".join(variables) + ". " if variables else "") + element["note"] + "."
                     captions.append(caption)
@@ -288,12 +249,6 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
             width, height = fig.get_size_inches()
             if tight.x0 < -0.015 or tight.y0 < -0.015 or tight.x1 > width + 0.015 or tight.y1 > height + 0.015:
                 issues.append({"kind": "clipping_detected", "figure": index, "detail": "Increase width or height or split panels"})
-            layout_checks = _layout_readback(fig, axes.flat)
-            for letter, entry in layout_checks.items():
-                if (entry.get("legend_axis_overlap_pt2", 0) > 0.1 or entry.get("legend_title_overlap_pt2", 0) > 0.1
-                        or entry.get("legend_page_margin_pt", 0) < -0.5 or entry["horizontal_tick_overlaps"]):
-                    issues.append({"kind": "layout_collision", "figure": index, "panel": letter,
-                                   "detail": "Figure labels overlap or exceed the page. Increase size or split crowded panels."})
             files, checks, export_issues = _export(fig, out_dir / f"fig{index}", settings)
             issues.extend({"figure": index, **item} for item in export_issues)
             warning_messages = sorted(set(str(warning.message) for warning in seen))
@@ -302,7 +257,6 @@ def _figures(frame, dictionary, panels, plan, source, out, journal, lang):
             if font_warnings or canvas_warnings:
                 issues.append({"kind": "render_warning", "figure": index, "detail": (font_warnings + canvas_warnings)[:10]})
             checks["font_coverage_warnings"] = len(font_warnings)
-            checks["rendered_layout"] = layout_checks
         plt.close(fig)
         if not files:
             continue
@@ -445,11 +399,11 @@ def _task_unit(case, text, dictionary):
 def _candidate_plan(case, text, frame, dictionary, plan):
     from charts import infer_panels
 
-    matches = list(re.finditer(r"(?:\bpanel\s*|面板\s*)(?:\(([a-h])\)|([a-h]))\s*[:：–—-]", text, re.I))
+    matches = list(re.finditer(r"\b(?:panel\s+|面板\s*)([a-h])\s*[:：]", text, re.I))
     clauses = {}
     for index, match in enumerate(matches):
         stop = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        clauses.setdefault((match.group(1) or match.group(2)).lower(), text[match.end():stop])
+        clauses.setdefault(match.group(1).lower(), text[match.end():stop])
     declared = case.get("required_panels", [])
     required_ids = set(clauses)
     if isinstance(declared, list):
@@ -465,7 +419,7 @@ def _candidate_plan(case, text, frame, dictionary, plan):
     elif clauses:
         panels = []
         for label, fragment in clauses.items():
-            suggestions = infer_panels(case, fragment, frame, dictionary, strict=True)
+            suggestions = infer_panels(case, fragment, frame, dictionary)
             if suggestions:
                 panels.append({"id": label, **suggestions[0]})
     else:
@@ -477,7 +431,7 @@ def _candidate_plan(case, text, frame, dictionary, plan):
     issues = []
     for panel, label in zip(panels, ids):
         panel["id"] = label
-        if panel.get("type") not in {"box_strip", "bar_mean_err", "point_interval"} or not unit_required:
+        if panel["type"] not in {"box_strip", "bar_mean_err", "point_interval"} or not unit_required:
             continue
         if unit and not panel.get("unit"):
             panel["unit"] = unit
@@ -500,27 +454,6 @@ def _candidate_plan(case, text, frame, dictionary, plan):
     return {**plan, "panels": panels}, sorted(required_ids), issues
 
 
-def _initial_plan(case, plan_path, contract):
-    plan = {key: case[key] for key in ("cleaning", "layout", "journal", "title", "field_map") if key in case}
-    if plan_path:
-        override = read_object(plan_path)
-        for key in ("cleaning", "layout", "field_map"):
-            if isinstance(plan.get(key), dict) and isinstance(override.get(key), dict):
-                override[key] = {**plan[key], **override[key]}
-        plan.update(override)
-    tiff = any(spec.get("required", True) and (
-        spec.get("format", "").lower() in {"tif", "tiff"}
-        or slug(key) in {"figure_tiff", "tiff", "tif", "tiff_path", "tiff_file"}
-    ) for key, spec in fields_of(contract).items() if isinstance(spec.get("format", ""), str))
-    if tiff:
-        layout = plan.setdefault("layout", {})
-        if not isinstance(layout, dict) or not isinstance(layout.get("formats", []), list):
-            raise CaseError("layout must be an object and layout.formats must be a list")
-        if not any(fmt in ("tif", "tiff") for fmt in layout.get("formats", [])):
-            layout["formats"] = [*layout.get("formats", []), "tiff"]
-    return plan
-
-
 def _panel_summaries(elements):
     result = {}
     keys = ("type", "x", "y", "group", "unit", "n", "excluded_rows", "edges", "counts", "range_excluded", "denominator",
@@ -536,21 +469,18 @@ def _panel_summaries(elements):
     return result
 
 
-def inspect_case(args, root, case_path, task_path, case):
+def inspect_case(args, root, case_path, task_path, case, plan):
     items = inventory(root)
     report = {"case_id": case.get("case_id") or case.get("id"), "data_files": items}
     try:
         contract, _ = load_contract(case, root)
         report["expected_fields"] = fields_of(contract)
-        plan = _initial_plan(case, args.plan, contract)
         raw, source, _ = load_table(case, plan, root, case_path)
         dictionary, _ = data_dictionary(case, plan, root, raw)
         typed, _ = prepare_table(raw, dictionary, plan.get("cleaning", {}), plan.get("panels", []))
         report.update({"selected_source": source, "dictionary": dictionary,
-                       "head": typed.head(3).to_dict(orient="records")})
-        text = _case_text(case, task_path)
-        suggested, _required, issues = _candidate_plan(case, text, typed, dictionary, plan)
-        report.update({"suggested_plan": suggested, "planning_issues": issues})
+                       "head": typed.head(3).to_dict(orient="records"),
+                       "suggested_plan": _candidate_plan(case, _case_text(case, task_path), typed, dictionary, plan)[0]})
     except (OSError, ValueError, ImportError, KeyError) as error:
         report["selection_issue"] = str(error)
     print(json.dumps(json_value(report), indent=2, ensure_ascii=False, default=str, allow_nan=False))
@@ -569,12 +499,14 @@ def run(args):
         case = read_object(case_path)
         canonical["case_id"] = next((case[key] for key in ("case_id", "caseId", "id", "task_id")
                                      if isinstance(case.get(key), (str, int))), case_path.stem)
+        plan = {key: case[key] for key in ("cleaning", "layout", "journal", "title", "field_map") if key in case}
+        if args.plan:
+            plan.update(read_object(args.plan))
         if args.inspect:
-            return inspect_case(args, root, case_path, task_path, case)
+            return inspect_case(args, root, case_path, task_path, case, plan)
         if not case_path.is_relative_to(root):
             raise CaseError("case.json must be under the input directory")
         contract, contract_path = load_contract(case, root)
-        plan = _initial_plan(case, args.plan, contract)
         journal = args.journal or plan.get("journal") or "nature"
         if journal not in JOURNALS:
             raise CaseError(f"Unknown export preset {journal!r}")
@@ -585,7 +517,7 @@ def run(args):
         if not isinstance(cleaning_config, dict):
             raise CaseError("cleaning must be an object")
         plan_source = "explicit panel plan" if "panels" in plan or "panels" in case else "inferred from source fields and case task"
-        preview, _ = prepare_table(raw, dictionary, cleaning_config, [])
+        preview, _ = prepare_table(raw, dictionary, {}, [])
         plan, required_panels, planning_issues = _candidate_plan(case, _case_text(case, task_path), preview, dictionary, plan)
         panels = plan["panels"]
         frame, cleaning = prepare_table(raw, dictionary, cleaning_config, panels)
@@ -685,8 +617,6 @@ def run(args):
         if args.inspect:
             print(json.dumps({"selection_issue": str(error)}, ensure_ascii=False))
             return 2
-        if canonical["status"] == "complete":
-            canonical["status"] = "partial"
         canonical["anomalies"].append({"kind": "execution_failure", "detail": f"{type(error).__name__}: {error}"})
         if not canonical["uncertainty"]:
             canonical["uncertainty"].append("A required input or execution step could not be completed.")

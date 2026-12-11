@@ -21,11 +21,11 @@ SKILL_DIR="${SKILL_DIR:-/skills/weekly-skill}"
 python3 "$SKILL_DIR/scripts/viz_case.py" --case /input/case.json --inspect
 ```
 
-按顺序检查 `selected_source`、`expected_fields`、`suggested_plan` 和 `planning_issues`。把建议与原题中的面板、变量方向、误差定义和输出规格逐项对照。建议吻合时可直接运行。有差异时把修正写入 `/app/work/figure-plan.json`。 [最小示例](examples/README.md) · [计划与契约](references/plan.md)
+读取返回的源表、字段字典、`expected_fields` 和 `suggested_plan`。用实际题面核对建议，尤其是数据版本、查询和每个面板。可直接按匹配的结构化任务运行，或将修正的计划写入 `/app/work/figure-plan.json`。简单例见 [最小示例](examples/README.md)。其他计划字段见 [计划与契约](references/plan.md)。
 
-- 多表 SQLite 选实际目标表。题目给了 SQL 时保留其范围和顺序。自己写查询时使用只读 SQL，按题意设置稳定顺序。表格范围可以在 `cleaning.where` 声明。
+- 多表 SQLite 选实际目标表。需要筛选的 SQL 使用只读查询并写出 `ORDER BY`。表格范围可以在 `cleaning.where` 声明。
 - 样本行默认保留。按面板处理缺失和非有限值。测量层级与实验单位不同时，均值或分布面板声明 `unit`。图中和图注同时给出两级样本量，可用 `count_labels` 写出名称，例如 `{"units":"Pots","observations":"Plant measurements"}`。
-- 任务要求 A、B 等多个面板时逐项写入计划。各列单位来自实际字典。用形状和颜色区分类别。要同时给出组内与合并相关系数时使用 `"correlation_scope":"both"`。热图可用 `"annotate_n":true` 标出每格有效样本量。
+- 任务要求 A、B 等多个面板时逐项写入计划。各列单位来自实际字典。用形状和颜色区分类别。分组与合并相关系数需要分别注明分析人群。
 - 用 `field_map` 将特有契约字段映射到真实结果，例如 `{"retained_n":"statistics.n_rows_analysed"}`。无法得到的数值保留证据和原因。
 
 ```bash
@@ -33,7 +33,7 @@ python3 "$SKILL_DIR/scripts/viz_case.py" --case /input/case.json \
   --plan /app/work/figure-plan.json --work /app/work --out /app/output
 ```
 
-采用自动建议时省略 `--plan`。读 `result.json` 的 `status`、`output_contract_echo.missing_required` 和 `canonical.quality_checks`。打开成图与灰度预览，检查单位、误差线、图例和样本量。修正计划后重跑，使用回读器检查交付目录。仍有缺失时交付可用产物及实际限制。
+采用自动建议时省略 `--plan`。先读程序生成的 `result.json` 和 `quality-check.json`，核对题面面板、统计口径、异常、必填字段和实际导出。打开成图和灰度预览，检查标签、字号、单位、误差线和图例。修正计划或字段映射后重跑，通过自带回读器检查最终文件。补充说明和额外复算可以另存为 `analysis-notes.md`。仍有缺失时交付可用产物及实际限制。
 
 ## 交付检查
 

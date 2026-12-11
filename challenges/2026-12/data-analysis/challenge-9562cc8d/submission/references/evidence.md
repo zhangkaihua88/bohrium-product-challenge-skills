@@ -15,5 +15,3 @@
 SD 使用分母 `n − 1`。SEM 用样本 SD 除以 `√n`。95% t 区间的临界值通过 t 分布的尾概率求解，大自由度采用渐近公式。核心执行无需 SciPy。每个组按单位均值等权汇总。具体分析设计由题面或声明的单位提供，成图和描述统计本身无法验证独立假设。 [R 统计文档](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/TDist.html) · [NIST 不完全 Beta 函数](https://dlmf.nist.gov/8.17)
 
 默认回读先从源快照重做选表和清洗，再用独立统计函数检查面板的计数、均值、误差界、相关性和导出尺寸。可选 `--replay` 使用保存的计划重新生成成图，对比 SVG、PDF、PNG、TIFF 及数值台账的字节。跨环境时核对软件和字体，优先比较数值和物理规格。对整个可写目录的长期存档，使用目录之外的可信哈希。
-
-相关矩阵按实际列顺序导出可编辑色块与文字。对角线及相关系数、每格样本量和配色范围都可以从保存的输入重算。某个格子的源行是 `source_rows_by_column` 中对应两列行号的交集。回读器会逐格核对 SVG 色块填色和文字内容。按阅读尺寸检查分组图时，可在 `quality_checks.export_checks` 查看图例与绘图区的重叠面积、页面余量和绘图区宽度。页宽参考 Nature 的 89 mm 和 183 mm 印刷规格，实际任务指定尺寸时以题面为准。 [Nature 图件规格](https://research-figure-guide.nature.com/figures/building-and-exporting-figure-panels/)

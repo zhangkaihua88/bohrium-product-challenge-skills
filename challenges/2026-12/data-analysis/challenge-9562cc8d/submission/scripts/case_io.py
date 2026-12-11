@@ -16,12 +16,10 @@ from pathlib import Path
 TABLE_SUFFIXES = {".csv", ".tsv", ".txt", ".data", ".json", ".jsonl", ".sqlite", ".sqlite3", ".db", ".xls", ".xlsx"}
 DB_SUFFIXES = {".sqlite", ".sqlite3", ".db"}
 SOURCE_KEYS = ("source", "data", "dataset", "datasets", "input", "inputs", "files", "resources", "database", "sqlite", "materials")
-SOURCE_OPTIONS = ("table", "query", "sql", "delimiter", "encoding", "header", "columns", "sheet", "records_key")
-NON_DATA_ROLES = {"documentation", "readme", "license", "metadata", "dictionary", "data_dictionary", "schema", "contract"}
 NON_DATA_NAMES = {"case.json", "config.json", "challenge.json", "output_contract.json", "data_dictionary.json", "schema.json"}
 NUMERIC_TYPES = {"numeric", "number", "float", "integer", "continuous", "int"}
 TEXT_TYPES = {"category", "categorical", "label", "string", "text", "identifier"}
-TEXT_ROLES = {"id", "identifier", "group", "class", "label", "category", "experimental_unit", "analysis_unit"}
+TEXT_ROLES = {"id", "identifier", "group", "class", "label", "category"}
 DATE_TYPES = {"date", "time", "datetime", "timestamp"}
 ORDERED_FILTERS = {"ge": operator.ge, "gt": operator.gt, "le": operator.le, "lt": operator.lt}
 
@@ -101,28 +99,18 @@ def inventory(root):
     return entries
 
 
-def _source_references(node, options):
+def _file_references(node):
     if isinstance(node, str) and Path(node).suffix.lower() in TABLE_SUFFIXES:
         if Path(node).name.lower() not in NON_DATA_NAMES:
-            yield Path(node).as_posix(), options
+            yield node
     elif isinstance(node, dict):
-        role = str(node.get("role", "")).strip().lower().replace("-", "_").replace(" ", "_")
-        if role in NON_DATA_ROLES:
-            return
-        declared = {key: node[key] for key in SOURCE_OPTIONS if key in node}
-        if "sql" in declared:
-            declared.setdefault("query", declared.pop("sql"))
-        options = {**options, **declared}
         for key, value in node.items():
-            if key not in SOURCE_OPTIONS and key not in {
-                "data_dictionary", "dictionary", "output_contract", "schema", "description", "citation",
-                "doi", "role", "records", "rows",
-            }:
-                yield from _source_references(value, options)
+            if key not in {"data_dictionary", "dictionary", "output_contract", "schema", "description", "citation", "doi"}:
+                yield from _file_references(value)
     elif isinstance(node, list):
         for value in node:
             if not isinstance(value, dict) or not {"records", "rows"}.intersection(value):
-                yield from _source_references(value, options)
+                yield from _file_references(value)
 
 
 def _records(node):
@@ -140,41 +128,34 @@ def select_source(case, plan, root):
     explicit = plan.get("source")
     if explicit is not None:
         explicit = {"path": explicit} if isinstance(explicit, str) else explicit
-        if not isinstance(explicit, dict) or not isinstance(explicit.get("path"), str) or not explicit["path"].strip():
+        if not isinstance(explicit, dict) or "path" not in explicit:
             raise CaseError("plan.source needs a path")
-        explicit = dict(explicit)
-        if "sql" in explicit:
-            explicit.setdefault("query", explicit.pop("sql"))
-    references = {}
-    for key in SOURCE_KEYS:
-        for path, options in _source_references(case.get(key), {}):
-            references.setdefault(path, []).append(options)
+        return dict(explicit), None
+
+    references = dict.fromkeys(
+        filename for key in SOURCE_KEYS if key in case for filename in _file_references(case[key])
+    )
     inline = next(
         (found for key in ("records", "rows", "data", "table")
          if (found := _records(case.get(key))) is not None),
         None,
     )
-    if references or explicit is not None:
-        if explicit is None and len(references) != 1:
+    if references:
+        if len(references) != 1:
             raise CaseError(f"Several referenced tables: {list(references)}. Select plan.source.path explicitly.")
-        path = Path(explicit["path"]).as_posix() if explicit is not None else next(iter(references))
-        selected = references.get(path, [])
-        details = {}
-        for declaration in selected:
-            for key, value in declaration.items():
-                if key in details and details[key] != value and key not in (explicit or {}):
-                    raise CaseError(f"Conflicting source.{key} declarations for {path}. Set the value in plan.source.")
-                details[key] = value
-        if selected or not references:
-            for key in ("table", "query", "sql"):
-                name = "query" if key == "sql" else key
-                if isinstance(case.get(key), str):
-                    details.setdefault(name, case[key])
-        if explicit and "table" in explicit and "query" not in explicit and details.get("query") and (
-            details.get("table") != explicit["table"]
-        ):
-            raise CaseError("A new table needs an explicit query or query: null to replace the declared SQL")
-        source = {**details, **(explicit or {}), "path": path}
+        path = next(iter(references))
+        details = next(
+            (case[key] for key in SOURCE_KEYS
+             if isinstance(case.get(key), dict) and path in list(_file_references(case[key]))),
+            {},
+        )
+        source = {"path": path}
+        for key in ("table", "query", "sql", "delimiter", "encoding", "header", "columns", "sheet", "records_key"):
+            if key in details:
+                source[key] = details[key]
+        for key in ("table", "query", "sql"):
+            if isinstance(case.get(key), str) and key not in source:
+                source[key] = case[key]
         return source, None
     if inline is not None:
         return None, inline
@@ -211,28 +192,12 @@ def _load_sqlite(path, source):
     return frame, {"table": table, "query": query, "tables_available": list(tables)}
 
 
-def _has_header(source):
-    value = source.get("header", True)
-    if not isinstance(value, bool):
-        raise CaseError("source.header is a boolean")
-    return value
-
-
-def _column_names(path, source, header, width):
-    columns = source.get("columns")
-    if columns is None:
-        columns = header if header is not None else list(map(str, range(width)))
-    if not isinstance(columns, list) or not all(isinstance(label, str) and label.strip() for label in columns):
-        raise CaseError("Column names must be a list of non-empty strings")
-    if len(columns) != width or len(set(columns)) != width:
-        raise CaseError(f"Column names in {path.name} differ in number or are duplicated")
-    return columns
-
-
 def _load_text_table(path, source):
     import pandas as pd
 
-    has_header = _has_header(source)
+    has_header = source.get("header", True)
+    if not isinstance(has_header, bool):
+        raise CaseError("source.header is a boolean")
     encodings = [source["encoding"]] if source.get("encoding") else ["utf-8-sig", "gb18030"]
     for encoding in encodings:
         try:
@@ -258,33 +223,19 @@ def _load_text_table(path, source):
             raise CaseError(f"{path.name} has no tabular records")
         header = records.pop(0) if has_header else None
         width = len(header if has_header else records[0])
-        columns = _column_names(path, source, header, width)
+        columns = source.get("columns")
+        if columns is None:
+            columns = header if has_header else list(map(str, range(width)))
+        if not isinstance(columns, list) or not all(isinstance(label, str) and label.strip() for label in columns):
+            raise CaseError("Column names must be a list of non-empty strings")
+        if len(columns) != width or len(set(columns)) != width:
+            raise CaseError(f"Column names in {path.name} differ in number or are duplicated")
         wrong_width = next((idx for idx, row in enumerate(records, 1) if len(row) != width), None)
         if wrong_width is not None:
             raise CaseError(f"{path.name}: data record {wrong_width} has {len(records[wrong_width-1])} fields, expected {width}")
         frame = pd.DataFrame(([value if value != "" else None for value in row] for row in records), columns=columns)
         return frame, {"delimiter": delimiter, "encoding": encoding, "header": has_header}
     raise CaseError(f"Unable to decode {path.name}; specify source.encoding")
-
-
-def _load_excel_table(path, source):
-    import pandas as pd
-
-    sheet, has_header = source.get("sheet", 0), _has_header(source)
-    if type(sheet) not in {str, int}:
-        raise CaseError("source.sheet must be a sheet name or index")
-    engine = "xlrd" if path.suffix.lower() == ".xls" else "openpyxl"
-    try:
-        table = pd.read_excel(path, sheet_name=sheet, header=None, dtype=object,
-                              keep_default_na=False, na_values=[""], engine=engine)
-    except ImportError as error:
-        raise CaseError(f"{path.suffix} input requires {engine}. See requirements-excel.txt.") from error
-    if table.empty:
-        raise CaseError(f"{path.name} has no tabular records in sheet {sheet!r}")
-    header = ["" if pd.isna(value) else str(value) for value in table.iloc[0]] if has_header else None
-    frame = table.iloc[1:].copy() if has_header else table
-    frame.columns = _column_names(path, source, header, table.shape[1])
-    return frame, {"sheet": sheet, "header": has_header}
 
 
 def load_table(case, plan, root, case_path):
@@ -314,8 +265,8 @@ def load_table(case, plan, root, case_path):
                 raise CaseError("JSON input must contain a list of record objects")
             frame = pd.DataFrame.from_records(records)
         elif extension in {".xlsx", ".xls"}:
-            frame, excel_info = _load_excel_table(path, source)
-            location.update(excel_info)
+            frame = pd.read_excel(path, sheet_name=source.get("sheet", 0), keep_default_na=False, na_values=[""])
+            location["sheet"] = source.get("sheet", 0)
         elif extension in TABLE_SUFFIXES:
             frame, text_info = _load_text_table(path, source)
             location.update(text_info)
@@ -340,9 +291,8 @@ def load_table(case, plan, root, case_path):
 def data_dictionary(case, plan, root, frame):
     raw = plan.get("dictionary", case.get("data_dictionary", case.get("dataDictionary", case.get("columns", {}))))
     path = None
-    reference = raw.get("path") if isinstance(raw, dict) and set(raw) <= {"path", "description"} else raw
-    if isinstance(reference, str):
-        path = input_path(root, reference)
+    if isinstance(raw, str):
+        path = input_path(root, raw)
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(raw, dict):
         schema = raw.get("schema")
@@ -444,7 +394,7 @@ def prepare_table(raw, dictionary, cleaning, panels):
     for column, info in dictionary.items():
         series = frame[column]
         dtype = info["type"]
-        if column in requested_numbers or dtype in NUMERIC_TYPES:
+        if column in requested_numbers or (dtype in NUMERIC_TYPES and column not in requested_groups):
             converted = pd.to_numeric(series, errors="coerce").replace([np.inf, -np.inf], np.nan)
         elif dtype in DATE_TYPES:
             converted = _date_values(series)
