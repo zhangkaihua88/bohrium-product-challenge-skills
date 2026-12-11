@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "core": [
+    {"id":"D1","category":"design","name":"Design and inference for the target result","critical":true},
+    {"id":"D2","category":"design","name":"Recruitment, sampling, units and analysis denominator","critical":false},
+    {"id":"E1","category":"evidence","name":"Outcome or benchmark measurement, unit and timepoint","critical":true},
+    {"id":"E2","category":"evidence","name":"Effect or performance estimate, precision and comparator","critical":false},
+    {"id":"E3","category":"evidence","name":"Analysis model, dependence and sensitivity to assumptions","critical":false},
+    {"id":"B1","category":"bias","name":"Missing outcomes, exclusions and their likely mechanism","critical":true},
+    {"id":"B2","category":"bias","name":"Differential detection or measurement and who was masked","critical":false},
+    {"id":"B3","category":"bias","name":"Selection of the reported result or analysis","critical":false},
+    {"id":"R1","category":"reporting","name":"Traceability of outcomes, participant or record flow and results","critical":false},
+    {"id":"R2","category":"reporting","name":"Protocol, data/code access, funding and disclosures","critical":false}
+  ],
+  "designs": {
+    "rct": [
+      {"id":"B4","category":"bias","name":"Random sequence, concealment and allocation unit","critical":true},
+      {"id":"B5","category":"bias","name":"Deviations and analysis population for the target estimand","critical":false}
+    ],
+    "observational": [
+      {"id":"B4","category":"bias","name":"Confounding, temporality and residual bias","critical":true},
+      {"id":"B5","category":"bias","name":"Selection into the study and conditioning on inclusion","critical":false}
+    ],
+    "computational": [
+      {"id":"B4","category":"bias","name":"Data split, overlap, leakage and external validation","critical":true},
+      {"id":"B5","category":"bias","name":"Comparator fairness, runs, seeds and transferability","critical":false}
+    ],
+    "synthesis": [
+      {"id":"B4","category":"bias","name":"Eligibility, retrieval and study selection decisions","critical":true},
+      {"id":"B5","category":"bias","name":"Missing studies, duplicate populations and synthesis choices","critical":false}
+    ],
+    "other": []
+  }
+}
