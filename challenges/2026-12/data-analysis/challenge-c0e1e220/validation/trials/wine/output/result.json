@@ -1,0 +1,668 @@
+{
+  "case_id": "wine-cultivar",
+  "status": "success",
+  "descriptive_statistics": {
+    "value": "proline",
+    "label": "Proline",
+    "unit": null,
+    "groups": {
+      "1": {
+        "n": 59,
+        "mean": 1115.7119,
+        "sd": 221.5208,
+        "median": 1095.0,
+        "q1": 987.5,
+        "q3": 1280.0,
+        "min": 680.0,
+        "max": 1680.0,
+        "skewness": 0.2238,
+        "kurtosis_excess": -0.3089,
+        "iqr": 292.5,
+        "sem": 28.8396,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 1057.9832,
+          "high": 1173.4405,
+          "method": "t interval",
+          "df": 58
+        }
+      },
+      "2": {
+        "n": 63,
+        "mean": 520.4921,
+        "sd": 157.4512,
+        "median": 495.0,
+        "q1": 406.5,
+        "q3": 625.0,
+        "min": 290.0,
+        "max": 985.0,
+        "skewness": 0.9325,
+        "kurtosis_excess": 0.5692,
+        "iqr": 218.5,
+        "sem": 19.837,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 480.8385,
+          "high": 560.1456,
+          "method": "t interval",
+          "df": 62
+        }
+      },
+      "3": {
+        "n": 48,
+        "mean": 629.8958,
+        "sd": 115.097,
+        "median": 627.5,
+        "q1": 545.0,
+        "q3": 695.0,
+        "min": 415.0,
+        "max": 880.0,
+        "skewness": 0.3091,
+        "kurtosis_excess": -0.5241,
+        "iqr": 150.0,
+        "sem": 16.6128,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 596.4751,
+          "high": 663.3165,
+          "method": "t interval",
+          "df": 47
+        }
+      }
+    },
+    "dropped_missing_rows": 0
+  },
+  "test_results": {
+    "method": "Welch ANOVA (unequal variances)",
+    "statistic": 149.8176,
+    "p_value": 5.432e-32,
+    "alternative": "any group mean differs",
+    "p_value_text": "<0.0001",
+    "significant_at_alpha": true
+  },
+  "effect_sizes": {
+    "eta_squared": 0.7037,
+    "omega_squared": 0.699,
+    "magnitude": "large",
+    "eta_squared_ci95": {
+      "level": 0.95,
+      "low": 0.6378,
+      "high": 0.7718,
+      "method": "percentile bootstrap (seed 20261211, B=2000)"
+    }
+  },
+  "confidence_intervals": {
+    "group_mean_ci95": {
+      "1": {
+        "level": 0.95,
+        "low": 1057.9832,
+        "high": 1173.4405,
+        "method": "t interval",
+        "df": 58
+      },
+      "2": {
+        "level": 0.95,
+        "low": 480.8385,
+        "high": 560.1456,
+        "method": "t interval",
+        "df": 62
+      },
+      "3": {
+        "level": 0.95,
+        "low": 596.4751,
+        "high": 663.3165,
+        "method": "t interval",
+        "df": 47
+      }
+    }
+  },
+  "assumptions": {
+    "normality": {
+      "1": {
+        "n": 59,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9819,
+        "p_value": 0.5232,
+        "normal_at_alpha": true,
+        "skewness": 0.2238,
+        "note": null
+      },
+      "2": {
+        "n": 63,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9281,
+        "p_value": 0.0012,
+        "normal_at_alpha": false,
+        "skewness": 0.9325,
+        "note": null
+      },
+      "3": {
+        "n": 48,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9769,
+        "p_value": 0.4585,
+        "normal_at_alpha": true,
+        "skewness": 0.3091,
+        "note": null
+      }
+    },
+    "variance": {
+      "method": "Brown-Forsythe (median-centred Levene)",
+      "statistic": 8.4102,
+      "p_value": 0.0003,
+      "equal_variance_at_alpha": false,
+      "note": null
+    },
+    "alpha": 0.05,
+    "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+  },
+  "interpretation": "Groups compared: 1 (n=59), 2 (n=63), 3 (n=48). Group means: 1=1115.7119, 2=520.4921, 3=629.8958. Test: Welch ANOVA (unequal variances) (statistic=149.8176, p=5.432e-32); variance check: Brown-Forsythe (median-centred Levene) p=0.0003. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.7037 (95% CI 0.6378 to 0.7718); omega^2=0.699; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "cleaned_table": "cleaned.csv",
+  "code": "code/stat_case.py",
+  "figures": [
+    {
+      "name": "fig1",
+      "caption": "Box plots of proline by cultivar (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 1: n=59, mean=1115.7119; 2: n=63, mean=520.4921; 3: n=48, mean=629.8958.",
+      "caption_path": "figures/fig1_caption.txt",
+      "png": "figures/fig1.png",
+      "pdf": "figures/fig1.pdf",
+      "svg": "figures/fig1.svg"
+    }
+  ],
+  "sources": [
+    {
+      "path": "source.sqlite",
+      "role": "primary",
+      "sha256": "602b9b8dbe780e11f05e96d0c556d1392068656e1704d1ac5a232a6ebdcba800",
+      "rows": 170,
+      "columns": [
+        "record_id",
+        "cultivar",
+        "alcohol",
+        "malic_acid",
+        "color_intensity",
+        "proline"
+      ],
+      "query": "SELECT rowid AS record_id, cultivar, alcohol, malic_acid, color_intensity, proline FROM wine_chemistry WHERE malic_acid >= 1.0 ORDER BY rowid",
+      "table": "wine_chemistry",
+      "kind": "sqlite"
+    }
+  ],
+  "uncertainty": [
+    "variances differ (Brown-Forsythe rejected); Welch ANOVA used instead of the equal-variance ANOVA"
+  ],
+  "anomalies": [],
+  "change_log": [
+    {
+      "field": "tests.p_value",
+      "value": 5.432e-32,
+      "note": "significant at alpha=0.05"
+    }
+  ],
+  "quality_checks": {
+    "p_value_in_range": true,
+    "descriptive_present": true,
+    "effect_size_present": true,
+    "ci_present": true,
+    "rows_removed": 0,
+    "no_silent_deletion": true,
+    "figures": [
+      "fig1"
+    ]
+  },
+  "missing_values": {
+    "cultivar": 0,
+    "proline": 0
+  },
+  "outliers": {
+    "method": "Tukey 1.5xIQR",
+    "by_group": {
+      "1": {
+        "n": 59,
+        "flagged": 0,
+        "values": []
+      },
+      "2": {
+        "n": 63,
+        "flagged": 1,
+        "values": [
+          985.0
+        ]
+      },
+      "3": {
+        "n": 48,
+        "flagged": 0,
+        "values": []
+      }
+    },
+    "total_flagged": 1
+  },
+  "duplicates": {
+    "exact_duplicate_rows": 0,
+    "rule": "exact duplicate rows counted and retained (not dropped)"
+  },
+  "sql_query": "SELECT rowid AS record_id, cultivar, alcohol, malic_acid, color_intensity, proline FROM wine_chemistry WHERE malic_acid >= 1.0 ORDER BY rowid",
+  "canonical": {
+    "case_id": "wine-cultivar",
+    "status": "success",
+    "data_dictionary": {
+      "record_id": {
+        "role": "identifier"
+      },
+      "cultivar": {
+        "role": "group"
+      },
+      "alcohol": {
+        "label": "Alcohol",
+        "type": "number"
+      },
+      "malic_acid": {
+        "label": "Malic Acid",
+        "type": "number"
+      },
+      "color_intensity": {
+        "label": "Color Intensity",
+        "type": "number"
+      },
+      "proline": {
+        "label": "Proline",
+        "type": "number"
+      }
+    },
+    "sources": [
+      {
+        "path": "source.sqlite",
+        "role": "primary",
+        "sha256": "602b9b8dbe780e11f05e96d0c556d1392068656e1704d1ac5a232a6ebdcba800",
+        "rows": 170,
+        "columns": [
+          "record_id",
+          "cultivar",
+          "alcohol",
+          "malic_acid",
+          "color_intensity",
+          "proline"
+        ],
+        "query": "SELECT rowid AS record_id, cultivar, alcohol, malic_acid, color_intensity, proline FROM wine_chemistry WHERE malic_acid >= 1.0 ORDER BY rowid",
+        "table": "wine_chemistry",
+        "kind": "sqlite"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "variances differ (Brown-Forsythe rejected); Welch ANOVA used instead of the equal-variance ANOVA"
+    ],
+    "change_records": [
+      {
+        "field": "tests.p_value",
+        "value": 5.432e-32,
+        "note": "significant at alpha=0.05"
+      }
+    ],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": true,
+      "ci_present": true,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of proline by cultivar (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 1: n=59, mean=1115.7119; 2: n=63, mean=520.4921; 3: n=48, mean=629.8958.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "cultivar",
+      "value": "proline",
+      "value2": null,
+      "reason": "grouping variable 'cultivar' with numeric response 'proline'"
+    },
+    "data_profile": {
+      "n_rows": 170,
+      "columns": {
+        "record_id": {
+          "kind": "id",
+          "missing": 0,
+          "distinct": 170
+        },
+        "cultivar": {
+          "kind": "numeric_or_category",
+          "missing": 0,
+          "distinct": 3,
+          "values": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        "alcohol": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 122,
+          "label": "Alcohol"
+        },
+        "malic_acid": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 126,
+          "label": "Malic Acid"
+        },
+        "color_intensity": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 129,
+          "label": "Color Intensity"
+        },
+        "proline": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 118,
+          "label": "Proline"
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 170,
+      "rows_kept": 170,
+      "duplicate_rows_exact": 0,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [],
+      "missing_by_column": {
+        "cultivar": 0,
+        "proline": 0
+      },
+      "missing_ratio_by_column": {
+        "cultivar": 0.0,
+        "proline": 0.0
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "cultivar": 0,
+      "proline": 0
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 0,
+      "rule": "exact duplicate rows counted and retained (not dropped)"
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "1": {
+          "n": 59,
+          "flagged": 0,
+          "values": []
+        },
+        "2": {
+          "n": 63,
+          "flagged": 1,
+          "values": [
+            985.0
+          ]
+        },
+        "3": {
+          "n": 48,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 1
+    },
+    "retained_n": 170,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "proline",
+      "label": "Proline",
+      "unit": null,
+      "groups": {
+        "1": {
+          "n": 59,
+          "mean": 1115.7119,
+          "sd": 221.5208,
+          "median": 1095.0,
+          "q1": 987.5,
+          "q3": 1280.0,
+          "min": 680.0,
+          "max": 1680.0,
+          "skewness": 0.2238,
+          "kurtosis_excess": -0.3089,
+          "iqr": 292.5,
+          "sem": 28.8396,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 1057.9832,
+            "high": 1173.4405,
+            "method": "t interval",
+            "df": 58
+          }
+        },
+        "2": {
+          "n": 63,
+          "mean": 520.4921,
+          "sd": 157.4512,
+          "median": 495.0,
+          "q1": 406.5,
+          "q3": 625.0,
+          "min": 290.0,
+          "max": 985.0,
+          "skewness": 0.9325,
+          "kurtosis_excess": 0.5692,
+          "iqr": 218.5,
+          "sem": 19.837,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 480.8385,
+            "high": 560.1456,
+            "method": "t interval",
+            "df": 62
+          }
+        },
+        "3": {
+          "n": 48,
+          "mean": 629.8958,
+          "sd": 115.097,
+          "median": 627.5,
+          "q1": 545.0,
+          "q3": 695.0,
+          "min": 415.0,
+          "max": 880.0,
+          "skewness": 0.3091,
+          "kurtosis_excess": -0.5241,
+          "iqr": 150.0,
+          "sem": 16.6128,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 596.4751,
+            "high": 663.3165,
+            "method": "t interval",
+            "df": 47
+          }
+        }
+      },
+      "dropped_missing_rows": 0
+    },
+    "assumptions": {
+      "normality": {
+        "1": {
+          "n": 59,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9819,
+          "p_value": 0.5232,
+          "normal_at_alpha": true,
+          "skewness": 0.2238,
+          "note": null
+        },
+        "2": {
+          "n": 63,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9281,
+          "p_value": 0.0012,
+          "normal_at_alpha": false,
+          "skewness": 0.9325,
+          "note": null
+        },
+        "3": {
+          "n": 48,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9769,
+          "p_value": 0.4585,
+          "normal_at_alpha": true,
+          "skewness": 0.3091,
+          "note": null
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 8.4102,
+        "p_value": 0.0003,
+        "equal_variance_at_alpha": false,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "Welch ANOVA (unequal variances)",
+      "statistic": 149.8176,
+      "p_value": 5.432e-32,
+      "alternative": "any group mean differs",
+      "p_value_text": "<0.0001",
+      "significant_at_alpha": true
+    },
+    "effect_sizes": {
+      "eta_squared": 0.7037,
+      "omega_squared": 0.699,
+      "magnitude": "large",
+      "eta_squared_ci95": {
+        "level": 0.95,
+        "low": 0.6378,
+        "high": 0.7718,
+        "method": "percentile bootstrap (seed 20261211, B=2000)"
+      }
+    },
+    "confidence_intervals": {
+      "group_mean_ci95": {
+        "1": {
+          "level": 0.95,
+          "low": 1057.9832,
+          "high": 1173.4405,
+          "method": "t interval",
+          "df": 58
+        },
+        "2": {
+          "level": 0.95,
+          "low": 480.8385,
+          "high": 560.1456,
+          "method": "t interval",
+          "df": 62
+        },
+        "3": {
+          "level": 0.95,
+          "low": 596.4751,
+          "high": 663.3165,
+          "method": "t interval",
+          "df": 47
+        }
+      }
+    },
+    "interpretation": {
+      "text": "Groups compared: 1 (n=59), 2 (n=63), 3 (n=48). Group means: 1=1115.7119, 2=520.4921, 3=629.8958. Test: Welch ANOVA (unequal variances) (statistic=149.8176, p=5.432e-32); variance check: Brown-Forsythe (median-centred Levene) p=0.0003. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.7037 (95% CI 0.6378 to 0.7718); omega^2=0.699; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "significant at alpha=0.05",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "normality was rejected in at least one group; a rank-based test is the safer default",
+        "the measurement unit was not supplied in the data dictionary",
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - wine-cultivar\n\n**Design:** grouping variable 'cultivar' with numeric response 'proline'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| 1 | 59 | 1115.7119 | 221.5208 | 1095.0 | 987.5 | 1280.0 | [1057.9832, 1173.4405] |\n| 2 | 63 | 520.4921 | 157.4512 | 495.0 | 406.5 | 625.0 | [480.8385, 560.1456] |\n| 3 | 48 | 629.8958 | 115.097 | 627.5 | 545.0 | 695.0 | [596.4751, 663.3165] |\n\n## Test result\n\n- Method: Welch ANOVA (unequal variances)\n- Statistic: 149.8176, p-value: 5.432e-32\n\n## Effect size\n\neta^2=0.7037 (95% CI 0.6378 to 0.7718); omega^2=0.699; magnitude=large\n\n## Interpretation\n\nGroups compared: 1 (n=59), 2 (n=63), 3 (n=48). Group means: 1=1115.7119, 2=520.4921, 3=629.8958. Test: Welch ANOVA (unequal variances) (statistic=149.8176, p=5.432e-32); variance check: Brown-Forsythe (median-centred Levene) p=0.0003. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.7037 (95% CI 0.6378 to 0.7718); omega^2=0.699; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: normality was rejected in at least one group; a rank-based test is the safer default; the measurement unit was not supplied in the data dictionary; multiple outcomes were not corrected for multiplicity",
+    "sample_size": 170,
+    "method": "Welch ANOVA (unequal variances)",
+    "summary": "Groups compared: 1 (n=59), 2 (n=63), 3 (n=48). Group means: 1=1115.7119, 2=520.4921, 3=629.8958. Test: Welch ANOVA (unequal variances) (statistic=149.8176, p=5.432e-32); variance check: Brown-Forsythe (median-centred Levene) p=0.0003. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.7037 (95% CI 0.6378 to 0.7718); omega^2=0.699; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "source.sqlite",
+        "role": "primary",
+        "sha256": "602b9b8dbe780e11f05e96d0c556d1392068656e1704d1ac5a232a6ebdcba800",
+        "rows": 170,
+        "columns": [
+          "record_id",
+          "cultivar",
+          "alcohol",
+          "malic_acid",
+          "color_intensity",
+          "proline"
+        ],
+        "query": "SELECT rowid AS record_id, cultivar, alcohol, malic_acid, color_intensity, proline FROM wine_chemistry WHERE malic_acid >= 1.0 ORDER BY rowid",
+        "table": "wine_chemistry",
+        "kind": "sqlite"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "effect_sizes",
+      "confidence_intervals",
+      "assumptions",
+      "interpretation",
+      "cleaned_table",
+      "code",
+      "figures",
+      "sources",
+      "uncertainty",
+      "anomalies",
+      "change_log",
+      "quality_checks",
+      "missing_values",
+      "outliers",
+      "duplicates",
+      "sql_query"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "effect_sizes": "effect_sizes",
+      "confidence_intervals": "confidence_intervals",
+      "assumptions": "assumptions",
+      "interpretation": "interpretation",
+      "cleaned_table": "cleaned_table",
+      "code": "code",
+      "figures": "figures",
+      "sources": "sources",
+      "uncertainty": "uncertainty",
+      "anomalies": "anomalies",
+      "change_log": "change_records",
+      "quality_checks": "quality_checks",
+      "missing_values": "missing_values",
+      "outliers": "outliers",
+      "duplicates": "duplicates",
+      "sql_query": "query"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

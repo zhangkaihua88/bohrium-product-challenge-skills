@@ -1,0 +1,25 @@
+{
+  "status": "dry_run",
+  "challenge_id": "challenge-c0e1e220",
+  "armi": "ARMI:2611.000144v1",
+  "season": "2026-12",
+  "model_reported": "newapi/deepseek-v4.1-flash#high",
+  "harness_reported": "opencode",
+  "trace": {
+    "path": "validation/genuine-trace.jsonl",
+    "sha256": "244a574b6d78bda1155932084ad0268490f75d5ea7eade742f2813d0e2c4e49d",
+    "format": "conversation-record jsonl",
+    "events": 100,
+    "valid": true
+  },
+  "bundle": {
+    "path": "playground-arm.zip",
+    "sha256": "8e45cde0c3f82cd1abbb9b3bfc600b3ca0d3de2618a974ec9f98b6702182b423",
+    "bytes": 1321652
+  },
+  "submission": {
+    "files": 27,
+    "total_bytes": 294434
+  },
+  "note": "dry-run only; no submission consumed"
+}

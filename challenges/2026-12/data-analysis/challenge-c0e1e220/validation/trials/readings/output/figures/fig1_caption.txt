@@ -1,0 +1,1 @@
+Box plots of signal by arm (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Control: n=3, mean=-2.0 mV; Low dose: n=3, mean=0.3 mV; Long exposure: n=3, mean=1.6667 mV.

@@ -1,0 +1,10 @@
+vial,arm,signal
+01,Control,-3.0
+1,Control,-1.0
+02,Control,-2.0
+A,Low dose,-0.3
+B,Low dose,0.30000000000000004
+C,Low dose,0.9
+A,Long exposure,1.0
+B,Long exposure,1.8
+C,Long exposure,2.2

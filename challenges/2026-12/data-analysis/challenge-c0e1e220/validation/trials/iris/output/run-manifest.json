@@ -1,0 +1,82 @@
+{
+  "case_id": "iris-compare",
+  "script_version": "1.0.0",
+  "alpha": 0.05,
+  "bootstrap_seed": 20261211,
+  "inputs": [
+    {
+      "path": "source.data",
+      "role": "primary",
+      "sha256": "0fed2a99db77ec533a62dc66894d3ec6df3b58b6a8f3cf4a6b47e4086b7f97dc",
+      "rows": 150,
+      "columns": [
+        "sepal_length",
+        "sepal_width",
+        "petal_length",
+        "petal_width",
+        "species"
+      ],
+      "query": null,
+      "table": "source",
+      "kind": "file"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "cleaned.csv",
+      "sha256": "a96ebdc17cecf7753288855b34cd04e73b17ee1aed04b65df6a0fd204152d717",
+      "bytes": 4759
+    },
+    {
+      "path": "code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "code/plan.json",
+      "sha256": "04a745dc5b87ba35703dd7dcacb7d4c967f611cb5583174cf8f02e6608910517",
+      "bytes": 174
+    },
+    {
+      "path": "code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "figures/fig1.pdf",
+      "sha256": "5be81a2c3cd78ce89caf44f94e01ed6811d90d2955a6514509ae391976ea0188",
+      "bytes": 13298
+    },
+    {
+      "path": "figures/fig1.png",
+      "sha256": "9eee21fa8f46782531fcab7d6c5d00802e2a490c8323331768f0ace8a5c2f035",
+      "bytes": 84582
+    },
+    {
+      "path": "figures/fig1.svg",
+      "sha256": "a2af107b546bad175457c0454bebdfd9df22a7a41d4eb762d80b96b77a98bea5",
+      "bytes": 49844
+    },
+    {
+      "path": "figures/fig1_caption.txt",
+      "sha256": "ba5ef066380ed30680500b153d51706c2655724daa643845318cab2135e92411",
+      "bytes": 254
+    }
+  ],
+  "environment": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "scipy": "unknown",
+    "matplotlib": "3.11.2"
+  }
+}

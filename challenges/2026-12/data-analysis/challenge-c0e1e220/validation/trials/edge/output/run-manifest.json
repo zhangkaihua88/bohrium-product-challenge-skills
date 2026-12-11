@@ -1,0 +1,79 @@
+{
+  "case_id": "edge-synthetic",
+  "script_version": "1.0.0",
+  "alpha": 0.05,
+  "bootstrap_seed": 20261211,
+  "inputs": [
+    {
+      "path": "edge.csv",
+      "role": "primary",
+      "sha256": "26244d1aced0f3a9fe24bb25117c56c02de9cac0116dd3be1a04ae5b0fb48d37",
+      "rows": 15,
+      "columns": [
+        "group",
+        "value"
+      ],
+      "query": null,
+      "table": "edge",
+      "kind": "file"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "cleaned.csv",
+      "sha256": "26244d1aced0f3a9fe24bb25117c56c02de9cac0116dd3be1a04ae5b0fb48d37",
+      "bytes": 122
+    },
+    {
+      "path": "code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "code/plan.json",
+      "sha256": "8f0ca65c282caec044c929bcae71d082ac7f6c1e5ae7162c89cd136d3f692944",
+      "bytes": 158
+    },
+    {
+      "path": "code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "figures/fig1.pdf",
+      "sha256": "0369efad8b0e86f51d4344e1823092028b4cb4476e199cf7dc94b40625b519d8",
+      "bytes": 10279
+    },
+    {
+      "path": "figures/fig1.png",
+      "sha256": "fd58636205dac0d8de1c850cc4765b020b3c5a18c9ab956e7fefcb2f35cf483a",
+      "bytes": 38493
+    },
+    {
+      "path": "figures/fig1.svg",
+      "sha256": "feef34fac60f84aca2d10882aef12e534d710696d453d6b044b951e3d0ef51e8",
+      "bytes": 22422
+    },
+    {
+      "path": "figures/fig1_caption.txt",
+      "sha256": "5a2c9cec525fbb75c0b58060fb557326a7e1483b5400918b53106484a7568d4d",
+      "bytes": 196
+    }
+  ],
+  "environment": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "scipy": "unknown",
+    "matplotlib": "3.11.2"
+  }
+}

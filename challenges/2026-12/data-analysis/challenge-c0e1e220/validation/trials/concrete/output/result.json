@@ -1,0 +1,700 @@
+{
+  "case_id": "concrete-age",
+  "status": "success",
+  "descriptive_statistics": {
+    "value": "strength",
+    "label": "Compressive strength",
+    "unit": "MPa",
+    "groups": {
+      "28": {
+        "n": 425,
+        "mean": 36.7485,
+        "sd": 14.7112,
+        "median": 33.7623,
+        "q1": 26.2277,
+        "q3": 44.3885,
+        "min": 8.5357,
+        "max": 81.7512,
+        "skewness": 0.6371,
+        "kurtosis_excess": 0.1151,
+        "iqr": 18.1608,
+        "sem": 0.7136,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 35.3458,
+          "high": 38.1511,
+          "method": "t interval",
+          "df": 424
+        }
+      },
+      "7": {
+        "n": 126,
+        "mean": 26.0506,
+        "sd": 14.5832,
+        "median": 21.6502,
+        "q1": 14.5531,
+        "q3": 37.6506,
+        "min": 7.507,
+        "max": 59.095,
+        "skewness": 0.6848,
+        "kurtosis_excess": -0.7658,
+        "iqr": 23.0975,
+        "sem": 1.2992,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 23.4794,
+          "high": 28.6218,
+          "method": "t interval",
+          "df": 125
+        }
+      }
+    },
+    "dropped_missing_rows": 0
+  },
+  "test_results": {
+    "method": "Welch two-sample t-test",
+    "statistic": 7.2173,
+    "p_value": 9.969e-12,
+    "alternative": "two-sided (mean_a - mean_b)",
+    "p_value_text": "<0.0001",
+    "significant_at_alpha": true
+  },
+  "effect_sizes": {
+    "cohens_d": 0.7286,
+    "cohens_d_ci95": {
+      "level": 0.95,
+      "low": 0.5252,
+      "high": 0.932,
+      "method": "Hedges & Olkin normal approx."
+    },
+    "hedges_g": 0.7276,
+    "magnitude": "medium",
+    "direction": "28 minus 7"
+  },
+  "confidence_intervals": {
+    "difference_ci95": {
+      "level": 0.95,
+      "estimate": 10.6979,
+      "low": 7.7756,
+      "high": 13.6202,
+      "se": 1.4823,
+      "df": 206.268,
+      "method": "Welch mean difference"
+    },
+    "group_mean_ci95": {
+      "28": {
+        "level": 0.95,
+        "low": 35.3458,
+        "high": 38.1511,
+        "method": "t interval",
+        "df": 424
+      },
+      "7": {
+        "level": 0.95,
+        "low": 23.4794,
+        "high": 28.6218,
+        "method": "t interval",
+        "df": 125
+      }
+    }
+  },
+  "assumptions": {
+    "normality": {
+      "28": {
+        "n": 425,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9677,
+        "p_value": 0.0,
+        "normal_at_alpha": false,
+        "skewness": 0.6371,
+        "note": null
+      },
+      "7": {
+        "n": 126,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9036,
+        "p_value": 0.0,
+        "normal_at_alpha": false,
+        "skewness": 0.6848,
+        "note": null
+      }
+    },
+    "variance": {
+      "method": "Brown-Forsythe (median-centred Levene)",
+      "statistic": 0.1833,
+      "p_value": 0.6687,
+      "equal_variance_at_alpha": true,
+      "note": null
+    },
+    "alpha": 0.05,
+    "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+  },
+  "interpretation": "Groups compared: 28 (n=425), 7 (n=126). Group means: 28=36.7485 MPa, 7=26.0506 MPa. Test: Welch two-sample t-test (statistic=7.2173, p=9.969e-12); variance check: Brown-Forsythe (median-centred Levene) p=0.6687. The difference is statistically significant at alpha=0.05. Effect size: Cohen's d=0.7286 (95% CI 0.5252 to 0.932); Hedges g=0.7276; magnitude=medium; direction=28 minus 7. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "cleaned_table": "cleaned.csv",
+  "code": "code/stat_case.py",
+  "figures": [
+    {
+      "name": "fig1",
+      "caption": "Box plots of strength by age (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 28: n=425, mean=36.7485 MPa; 7: n=126, mean=26.0506 MPa.",
+      "caption_path": "figures/fig1_caption.txt",
+      "png": "figures/fig1.png",
+      "pdf": "figures/fig1.pdf",
+      "svg": "figures/fig1.svg"
+    }
+  ],
+  "sources": [
+    {
+      "path": "source.csv",
+      "role": "primary",
+      "sha256": "1ba94b9a8e1097c6059474fdce64426d4ce0d3fcee2f512dc0d724cf6caec43a",
+      "rows": 1030,
+      "columns": [
+        "cement",
+        "slag",
+        "fly_ash",
+        "water",
+        "plasticizer",
+        "coarse_aggregate",
+        "fine_aggregate",
+        "age",
+        "strength"
+      ],
+      "query": null,
+      "table": "source",
+      "kind": "file"
+    }
+  ],
+  "uncertainty": [
+    "10 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped."
+  ],
+  "anomalies": [],
+  "change_log": [
+    {
+      "field": "cleaning.where",
+      "value": [
+        {
+          "column": "age",
+          "op": "in",
+          "value": [
+            7,
+            28
+          ]
+        }
+      ],
+      "note": "applied case row filter; kept 551 of 1030 rows"
+    },
+    {
+      "field": "tests.p_value",
+      "value": 9.969e-12,
+      "note": "significant at alpha=0.05"
+    }
+  ],
+  "quality_checks": {
+    "p_value_in_range": true,
+    "descriptive_present": true,
+    "effect_size_present": true,
+    "ci_present": true,
+    "rows_removed": 0,
+    "no_silent_deletion": true,
+    "figures": [
+      "fig1"
+    ]
+  },
+  "missing_values": {
+    "age": 0,
+    "strength": 0
+  },
+  "outliers": {
+    "method": "Tukey 1.5xIQR",
+    "by_group": {
+      "28": {
+        "n": 425,
+        "flagged": 9,
+        "values": [
+          79.9861,
+          71.9882,
+          74.6978,
+          74.4979,
+          81.7512,
+          78.8002,
+          76.2354,
+          72.0985,
+          74.9874
+        ]
+      },
+      "7": {
+        "n": 126,
+        "flagged": 0,
+        "values": []
+      }
+    },
+    "total_flagged": 9
+  },
+  "duplicates": {
+    "exact_duplicate_rows": 10,
+    "rule": "exact duplicate rows counted and retained (not dropped)",
+    "sensitivity": {
+      "duplicates_removed": 10,
+      "means_with_duplicates": {
+        "28": 36.7485,
+        "7": 26.0506
+      },
+      "means_without_duplicates": {
+        "28": 36.4294,
+        "7": 25.1818
+      },
+      "max_relative_mean_shift": 0.0334,
+      "material_change": false
+    }
+  },
+  "retained_n": 551,
+  "canonical": {
+    "case_id": "concrete-age",
+    "status": "success",
+    "data_dictionary": {
+      "strength": {
+        "label": "Compressive strength",
+        "unit": "MPa",
+        "type": "numeric"
+      },
+      "water": {
+        "label": "Water content",
+        "unit": "kg/m3",
+        "type": "numeric"
+      },
+      "age": {
+        "label": "Age",
+        "unit": "days",
+        "type": "integer",
+        "role": "group"
+      }
+    },
+    "sources": [
+      {
+        "path": "source.csv",
+        "role": "primary",
+        "sha256": "1ba94b9a8e1097c6059474fdce64426d4ce0d3fcee2f512dc0d724cf6caec43a",
+        "rows": 1030,
+        "columns": [
+          "cement",
+          "slag",
+          "fly_ash",
+          "water",
+          "plasticizer",
+          "coarse_aggregate",
+          "fine_aggregate",
+          "age",
+          "strength"
+        ],
+        "query": null,
+        "table": "source",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "10 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped."
+    ],
+    "change_records": [
+      {
+        "field": "cleaning.where",
+        "value": [
+          {
+            "column": "age",
+            "op": "in",
+            "value": [
+              7,
+              28
+            ]
+          }
+        ],
+        "note": "applied case row filter; kept 551 of 1030 rows"
+      },
+      {
+        "field": "tests.p_value",
+        "value": 9.969e-12,
+        "note": "significant at alpha=0.05"
+      }
+    ],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": true,
+      "ci_present": true,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of strength by age (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 28: n=425, mean=36.7485 MPa; 7: n=126, mean=26.0506 MPa.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "age",
+      "value": "strength",
+      "value2": null,
+      "reason": "grouping variable 'age' with numeric response 'strength'"
+    },
+    "data_profile": {
+      "n_rows": 1030,
+      "columns": {
+        "cement": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 280
+        },
+        "slag": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 187
+        },
+        "fly_ash": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 163
+        },
+        "water": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 205,
+          "unit": "kg/m3",
+          "label": "Water content"
+        },
+        "plasticizer": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 155
+        },
+        "coarse_aggregate": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 284
+        },
+        "fine_aggregate": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 304
+        },
+        "age": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 14,
+          "unit": "days",
+          "label": "Age"
+        },
+        "strength": {
+          "kind": "numeric",
+          "missing": 0,
+          "distinct": 938,
+          "unit": "MPa",
+          "label": "Compressive strength"
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 551,
+      "rows_kept": 551,
+      "duplicate_rows_exact": 10,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [
+        27,
+        30,
+        36,
+        38,
+        50,
+        53,
+        59,
+        61,
+        64,
+        340
+      ],
+      "missing_by_column": {
+        "age": 0,
+        "strength": 0
+      },
+      "missing_ratio_by_column": {
+        "age": 0.0,
+        "strength": 0.0
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "age": 0,
+      "strength": 0
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 10,
+      "rule": "exact duplicate rows counted and retained (not dropped)",
+      "sensitivity": {
+        "duplicates_removed": 10,
+        "means_with_duplicates": {
+          "28": 36.7485,
+          "7": 26.0506
+        },
+        "means_without_duplicates": {
+          "28": 36.4294,
+          "7": 25.1818
+        },
+        "max_relative_mean_shift": 0.0334,
+        "material_change": false
+      }
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "28": {
+          "n": 425,
+          "flagged": 9,
+          "values": [
+            79.9861,
+            71.9882,
+            74.6978,
+            74.4979,
+            81.7512,
+            78.8002,
+            76.2354,
+            72.0985,
+            74.9874
+          ]
+        },
+        "7": {
+          "n": 126,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 9
+    },
+    "retained_n": 551,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "strength",
+      "label": "Compressive strength",
+      "unit": "MPa",
+      "groups": {
+        "28": {
+          "n": 425,
+          "mean": 36.7485,
+          "sd": 14.7112,
+          "median": 33.7623,
+          "q1": 26.2277,
+          "q3": 44.3885,
+          "min": 8.5357,
+          "max": 81.7512,
+          "skewness": 0.6371,
+          "kurtosis_excess": 0.1151,
+          "iqr": 18.1608,
+          "sem": 0.7136,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 35.3458,
+            "high": 38.1511,
+            "method": "t interval",
+            "df": 424
+          }
+        },
+        "7": {
+          "n": 126,
+          "mean": 26.0506,
+          "sd": 14.5832,
+          "median": 21.6502,
+          "q1": 14.5531,
+          "q3": 37.6506,
+          "min": 7.507,
+          "max": 59.095,
+          "skewness": 0.6848,
+          "kurtosis_excess": -0.7658,
+          "iqr": 23.0975,
+          "sem": 1.2992,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 23.4794,
+            "high": 28.6218,
+            "method": "t interval",
+            "df": 125
+          }
+        }
+      },
+      "dropped_missing_rows": 0
+    },
+    "assumptions": {
+      "normality": {
+        "28": {
+          "n": 425,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9677,
+          "p_value": 0.0,
+          "normal_at_alpha": false,
+          "skewness": 0.6371,
+          "note": null
+        },
+        "7": {
+          "n": 126,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9036,
+          "p_value": 0.0,
+          "normal_at_alpha": false,
+          "skewness": 0.6848,
+          "note": null
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 0.1833,
+        "p_value": 0.6687,
+        "equal_variance_at_alpha": true,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "Welch two-sample t-test",
+      "statistic": 7.2173,
+      "p_value": 9.969e-12,
+      "alternative": "two-sided (mean_a - mean_b)",
+      "p_value_text": "<0.0001",
+      "significant_at_alpha": true
+    },
+    "effect_sizes": {
+      "cohens_d": 0.7286,
+      "cohens_d_ci95": {
+        "level": 0.95,
+        "low": 0.5252,
+        "high": 0.932,
+        "method": "Hedges & Olkin normal approx."
+      },
+      "hedges_g": 0.7276,
+      "magnitude": "medium",
+      "direction": "28 minus 7"
+    },
+    "confidence_intervals": {
+      "difference_ci95": {
+        "level": 0.95,
+        "estimate": 10.6979,
+        "low": 7.7756,
+        "high": 13.6202,
+        "se": 1.4823,
+        "df": 206.268,
+        "method": "Welch mean difference"
+      },
+      "group_mean_ci95": {
+        "28": {
+          "level": 0.95,
+          "low": 35.3458,
+          "high": 38.1511,
+          "method": "t interval",
+          "df": 424
+        },
+        "7": {
+          "level": 0.95,
+          "low": 23.4794,
+          "high": 28.6218,
+          "method": "t interval",
+          "df": 125
+        }
+      }
+    },
+    "interpretation": {
+      "text": "Groups compared: 28 (n=425), 7 (n=126). Group means: 28=36.7485 MPa, 7=26.0506 MPa. Test: Welch two-sample t-test (statistic=7.2173, p=9.969e-12); variance check: Brown-Forsythe (median-centred Levene) p=0.6687. The difference is statistically significant at alpha=0.05. Effect size: Cohen's d=0.7286 (95% CI 0.5252 to 0.932); Hedges g=0.7276; magnitude=medium; direction=28 minus 7. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "significant at alpha=0.05",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "Welch t-test does not assume equal variances",
+        "normality was rejected in at least one group; a rank-based test is the safer default",
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - concrete-age\n\n**Design:** grouping variable 'age' with numeric response 'strength'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| 28 | 425 | 36.7485 | 14.7112 | 33.7623 | 26.2277 | 44.3885 | [35.3458, 38.1511] |\n| 7 | 126 | 26.0506 | 14.5832 | 21.6502 | 14.5531 | 37.6506 | [23.4794, 28.6218] |\n\n## Test result\n\n- Method: Welch two-sample t-test\n- Statistic: 7.2173, p-value: 9.969e-12\n\n## Effect size\n\nCohen's d=0.7286 (95% CI 0.5252 to 0.932); Hedges g=0.7276; magnitude=medium; direction=28 minus 7\n\n## Interpretation\n\nGroups compared: 28 (n=425), 7 (n=126). Group means: 28=36.7485 MPa, 7=26.0506 MPa. Test: Welch two-sample t-test (statistic=7.2173, p=9.969e-12); variance check: Brown-Forsythe (median-centred Levene) p=0.6687. The difference is statistically significant at alpha=0.05. Effect size: Cohen's d=0.7286 (95% CI 0.5252 to 0.932); Hedges g=0.7276; magnitude=medium; direction=28 minus 7. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: Welch t-test does not assume equal variances; normality was rejected in at least one group; a rank-based test is the safer default; multiple outcomes were not corrected for multiplicity",
+    "sample_size": 551,
+    "method": "Welch two-sample t-test",
+    "summary": "Groups compared: 28 (n=425), 7 (n=126). Group means: 28=36.7485 MPa, 7=26.0506 MPa. Test: Welch two-sample t-test (statistic=7.2173, p=9.969e-12); variance check: Brown-Forsythe (median-centred Levene) p=0.6687. The difference is statistically significant at alpha=0.05. Effect size: Cohen's d=0.7286 (95% CI 0.5252 to 0.932); Hedges g=0.7276; magnitude=medium; direction=28 minus 7. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "source.csv",
+        "role": "primary",
+        "sha256": "1ba94b9a8e1097c6059474fdce64426d4ce0d3fcee2f512dc0d724cf6caec43a",
+        "rows": 1030,
+        "columns": [
+          "cement",
+          "slag",
+          "fly_ash",
+          "water",
+          "plasticizer",
+          "coarse_aggregate",
+          "fine_aggregate",
+          "age",
+          "strength"
+        ],
+        "query": null,
+        "table": "source",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "effect_sizes",
+      "confidence_intervals",
+      "assumptions",
+      "interpretation",
+      "cleaned_table",
+      "code",
+      "figures",
+      "sources",
+      "uncertainty",
+      "anomalies",
+      "change_log",
+      "quality_checks",
+      "missing_values",
+      "outliers",
+      "duplicates",
+      "retained_n"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "effect_sizes": "effect_sizes",
+      "confidence_intervals": "confidence_intervals",
+      "assumptions": "assumptions",
+      "interpretation": "interpretation",
+      "cleaned_table": "cleaned_table",
+      "code": "code",
+      "figures": "figures",
+      "sources": "sources",
+      "uncertainty": "uncertainty",
+      "anomalies": "anomalies",
+      "change_log": "change_records",
+      "quality_checks": "quality_checks",
+      "missing_values": "missing_values",
+      "outliers": "outliers",
+      "duplicates": "duplicates",
+      "retained_n": "retained_n"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

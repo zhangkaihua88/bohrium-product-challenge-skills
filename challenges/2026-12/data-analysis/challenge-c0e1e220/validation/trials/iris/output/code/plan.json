@@ -1,0 +1,7 @@
+{
+  "kind": "compare",
+  "group": "species",
+  "value": "petal_width",
+  "value2": null,
+  "reason": "grouping variable 'species' with numeric response 'petal_width'"
+}

@@ -1,0 +1,1 @@
+Box plots of proline by cultivar (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 1: n=59, mean=1115.7119; 2: n=63, mean=520.4921; 3: n=48, mean=629.8958.

@@ -1,0 +1,40 @@
+{
+  "case_id": "n",
+  "script_version": "1.0.0",
+  "alpha": 0.05,
+  "bootstrap_seed": 20261211,
+  "inputs": [],
+  "outputs": [
+    {
+      "path": "code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "code/plan.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "bytes": 2
+    },
+    {
+      "path": "code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    }
+  ],
+  "environment": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "scipy": "unknown",
+    "matplotlib": "3.11.2"
+  }
+}

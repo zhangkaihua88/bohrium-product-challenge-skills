@@ -1,0 +1,1 @@
+Analyze the case concrete: descriptive statistics, assumption checks, a design-matched test, effect size and 95% confidence interval, and a plain interpretation. Report missing values, outliers and duplicates.

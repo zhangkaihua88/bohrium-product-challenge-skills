@@ -1,0 +1,1 @@
+Box plots of response by treatment (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Control: n=7, mean=11.8429 mg/L; Low dose: n=7, mean=10.0429 mg/L; High dose: n=7, mean=8.2429 mg/L.

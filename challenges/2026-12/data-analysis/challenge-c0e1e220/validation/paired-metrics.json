@@ -1,0 +1,118 @@
+[
+  {
+    "trial": "concrete",
+    "baseline_covered": 1,
+    "skill_covered": 12,
+    "total_elements": 12,
+    "baseline_missing": [
+      "assumption_normality",
+      "assumption_variance",
+      "effect_size",
+      "confidence_interval",
+      "missing_report",
+      "duplicate_report",
+      "outlier_report",
+      "interpretation",
+      "cleaned_table",
+      "sources",
+      "contract_complete"
+    ],
+    "skill_missing": [],
+    "baseline_test": null,
+    "skill_status": "success"
+  },
+  {
+    "trial": "edge",
+    "baseline_covered": 1,
+    "skill_covered": 10,
+    "total_elements": 12,
+    "baseline_missing": [
+      "assumption_normality",
+      "assumption_variance",
+      "effect_size",
+      "confidence_interval",
+      "missing_report",
+      "duplicate_report",
+      "outlier_report",
+      "interpretation",
+      "cleaned_table",
+      "sources",
+      "contract_complete"
+    ],
+    "skill_missing": [
+      "effect_size",
+      "confidence_interval"
+    ],
+    "baseline_test": null,
+    "skill_status": "partial"
+  },
+  {
+    "trial": "iris",
+    "baseline_covered": 0,
+    "skill_covered": 12,
+    "total_elements": 12,
+    "baseline_missing": [
+      "descriptive_stats",
+      "assumption_normality",
+      "assumption_variance",
+      "effect_size",
+      "confidence_interval",
+      "missing_report",
+      "duplicate_report",
+      "outlier_report",
+      "interpretation",
+      "cleaned_table",
+      "sources",
+      "contract_complete"
+    ],
+    "skill_missing": [],
+    "baseline_test": null,
+    "skill_status": "success"
+  },
+  {
+    "trial": "readings",
+    "baseline_covered": 0,
+    "skill_covered": 12,
+    "total_elements": 12,
+    "baseline_missing": [
+      "descriptive_stats",
+      "assumption_normality",
+      "assumption_variance",
+      "effect_size",
+      "confidence_interval",
+      "missing_report",
+      "duplicate_report",
+      "outlier_report",
+      "interpretation",
+      "cleaned_table",
+      "sources",
+      "contract_complete"
+    ],
+    "skill_missing": [],
+    "baseline_test": null,
+    "skill_status": "success"
+  },
+  {
+    "trial": "wine",
+    "baseline_covered": 0,
+    "skill_covered": 12,
+    "total_elements": 12,
+    "baseline_missing": [
+      "descriptive_stats",
+      "assumption_normality",
+      "assumption_variance",
+      "effect_size",
+      "confidence_interval",
+      "missing_report",
+      "duplicate_report",
+      "outlier_report",
+      "interpretation",
+      "cleaned_table",
+      "sources",
+      "contract_complete"
+    ],
+    "skill_missing": [],
+    "baseline_test": null,
+    "skill_status": "success"
+  }
+]

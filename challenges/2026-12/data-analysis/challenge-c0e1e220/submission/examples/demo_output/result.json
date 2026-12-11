@@ -1,0 +1,585 @@
+{
+  "case_id": "synthetic-demo",
+  "status": "success",
+  "descriptive_statistics": {
+    "value": "response",
+    "label": "Response",
+    "unit": "mg/L",
+    "groups": {
+      "Control": {
+        "n": 7,
+        "mean": 11.8429,
+        "sd": 0.6604,
+        "median": 11.8,
+        "q1": 11.35,
+        "q3": 12.2,
+        "min": 11.1,
+        "max": 12.9,
+        "skewness": 0.3274,
+        "kurtosis_excess": -0.9985,
+        "iqr": 0.85,
+        "sem": 0.2496,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 11.232,
+          "high": 12.4537,
+          "method": "t interval",
+          "df": 6
+        }
+      },
+      "Low dose": {
+        "n": 7,
+        "mean": 10.0429,
+        "sd": 0.5412,
+        "median": 10.2,
+        "q1": 9.8,
+        "q3": 10.3,
+        "min": 9.1,
+        "max": 10.8,
+        "skewness": -0.4651,
+        "kurtosis_excess": -0.4097,
+        "iqr": 0.5,
+        "sem": 0.2046,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 9.5424,
+          "high": 10.5433,
+          "method": "t interval",
+          "df": 6
+        }
+      },
+      "High dose": {
+        "n": 7,
+        "mean": 8.2429,
+        "sd": 0.5127,
+        "median": 8.1,
+        "q1": 7.9,
+        "q3": 8.6,
+        "min": 7.6,
+        "max": 9.0,
+        "skewness": 0.3495,
+        "kurtosis_excess": -1.2427,
+        "iqr": 0.7,
+        "sem": 0.1938,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 7.7687,
+          "high": 8.717,
+          "method": "t interval",
+          "df": 6
+        }
+      }
+    },
+    "dropped_missing_rows": 1
+  },
+  "test_results": {
+    "method": "One-way ANOVA",
+    "statistic": 68.5953,
+    "p_value": 3.799e-09,
+    "alternative": "any group mean differs",
+    "p_value_text": "<0.0001",
+    "significant_at_alpha": true
+  },
+  "effect_size": {
+    "eta_squared": 0.884,
+    "omega_squared": 0.8655,
+    "magnitude": "large",
+    "eta_squared_ci95": {
+      "level": 0.95,
+      "low": 0.8433,
+      "high": 0.9505,
+      "method": "percentile bootstrap (seed 20261211, B=2000)"
+    }
+  },
+  "confidence_intervals": {
+    "group_mean_ci95": {
+      "Control": {
+        "level": 0.95,
+        "low": 11.232,
+        "high": 12.4537,
+        "method": "t interval",
+        "df": 6
+      },
+      "Low dose": {
+        "level": 0.95,
+        "low": 9.5424,
+        "high": 10.5433,
+        "method": "t interval",
+        "df": 6
+      },
+      "High dose": {
+        "level": 0.95,
+        "low": 7.7687,
+        "high": 8.717,
+        "method": "t interval",
+        "df": 6
+      }
+    }
+  },
+  "assumptions": {
+    "normality": {
+      "Control": {
+        "n": 7,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9442,
+        "p_value": 0.6767,
+        "normal_at_alpha": true,
+        "skewness": 0.3274,
+        "note": null
+      },
+      "Low dose": {
+        "n": 7,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9582,
+        "p_value": 0.8028,
+        "normal_at_alpha": true,
+        "skewness": -0.4651,
+        "note": null
+      },
+      "High dose": {
+        "n": 7,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.937,
+        "p_value": 0.6117,
+        "normal_at_alpha": true,
+        "skewness": 0.3495,
+        "note": null
+      }
+    },
+    "variance": {
+      "method": "Brown-Forsythe (median-centred Levene)",
+      "statistic": 0.2063,
+      "p_value": 0.8155,
+      "equal_variance_at_alpha": true,
+      "note": null
+    },
+    "alpha": 0.05,
+    "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+  },
+  "interpretation": "Groups compared: Control (n=7), Low dose (n=7), High dose (n=7). Group means: Control=11.8429 mg/L, Low dose=10.0429 mg/L, High dose=8.2429 mg/L. Test: One-way ANOVA (statistic=68.5953, p=3.799e-09); variance check: Brown-Forsythe (median-centred Levene) p=0.8155. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.884 (95% CI 0.8433 to 0.9505); omega^2=0.8655; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "cleaned_table": "cleaned.csv",
+  "code": "code/stat_case.py",
+  "sources": [
+    {
+      "path": "demo_data.csv",
+      "role": "primary",
+      "sha256": "1374d0697e4758651c60f4e1532b29eacc9c5bead2bb59f423c768f3bf165091",
+      "rows": 22,
+      "columns": [
+        "treatment",
+        "response",
+        "batch"
+      ],
+      "query": null,
+      "table": "demo_data",
+      "kind": "file"
+    }
+  ],
+  "uncertainty": [
+    "2 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped."
+  ],
+  "anomalies": [],
+  "change_log": [
+    {
+      "field": "tests.p_value",
+      "value": 3.799e-09,
+      "note": "significant at alpha=0.05"
+    }
+  ],
+  "canonical": {
+    "case_id": "synthetic-demo",
+    "status": "success",
+    "data_dictionary": {
+      "treatment": {
+        "label": "Treatment",
+        "type": "string",
+        "role": "group"
+      },
+      "response": {
+        "label": "Response",
+        "unit": "mg/L",
+        "type": "numeric"
+      }
+    },
+    "sources": [
+      {
+        "path": "demo_data.csv",
+        "role": "primary",
+        "sha256": "1374d0697e4758651c60f4e1532b29eacc9c5bead2bb59f423c768f3bf165091",
+        "rows": 22,
+        "columns": [
+          "treatment",
+          "response",
+          "batch"
+        ],
+        "query": null,
+        "table": "demo_data",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "2 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped."
+    ],
+    "change_records": [
+      {
+        "field": "tests.p_value",
+        "value": 3.799e-09,
+        "note": "significant at alpha=0.05"
+      }
+    ],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": true,
+      "ci_present": true,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of response by treatment (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Control: n=7, mean=11.8429 mg/L; Low dose: n=7, mean=10.0429 mg/L; High dose: n=7, mean=8.2429 mg/L.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "treatment",
+      "value": "response",
+      "value2": null,
+      "reason": "grouping variable 'treatment' with numeric response 'response'"
+    },
+    "data_profile": {
+      "n_rows": 22,
+      "columns": {
+        "treatment": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 3,
+          "values": [
+            "Control",
+            "High dose",
+            "Low dose"
+          ],
+          "label": "Treatment"
+        },
+        "response": {
+          "kind": "numeric",
+          "missing": 1,
+          "distinct": 18,
+          "unit": "mg/L",
+          "label": "Response"
+        },
+        "batch": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 3,
+          "values": [
+            "B1",
+            "B2",
+            "B3"
+          ]
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 22,
+      "rows_kept": 22,
+      "duplicate_rows_exact": 2,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [
+        19,
+        21
+      ],
+      "missing_by_column": {
+        "treatment": 0,
+        "response": 1
+      },
+      "missing_ratio_by_column": {
+        "treatment": 0.0,
+        "response": 0.045454545454545456
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "treatment": 0,
+      "response": 1
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 2,
+      "rule": "exact duplicate rows counted and retained (not dropped)",
+      "sensitivity": {
+        "duplicates_removed": 2,
+        "means_with_duplicates": {
+          "Control": 11.8429,
+          "Low dose": 10.0429,
+          "High dose": 8.2429
+        },
+        "means_without_duplicates": {
+          "Control": 11.9667,
+          "Low dose": 10.0,
+          "High dose": 8.2429
+        },
+        "max_relative_mean_shift": 0.0103,
+        "material_change": false
+      }
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "Control": {
+          "n": 7,
+          "flagged": 0,
+          "values": []
+        },
+        "Low dose": {
+          "n": 7,
+          "flagged": 0,
+          "values": []
+        },
+        "High dose": {
+          "n": 7,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 0
+    },
+    "retained_n": 22,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "response",
+      "label": "Response",
+      "unit": "mg/L",
+      "groups": {
+        "Control": {
+          "n": 7,
+          "mean": 11.8429,
+          "sd": 0.6604,
+          "median": 11.8,
+          "q1": 11.35,
+          "q3": 12.2,
+          "min": 11.1,
+          "max": 12.9,
+          "skewness": 0.3274,
+          "kurtosis_excess": -0.9985,
+          "iqr": 0.85,
+          "sem": 0.2496,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 11.232,
+            "high": 12.4537,
+            "method": "t interval",
+            "df": 6
+          }
+        },
+        "Low dose": {
+          "n": 7,
+          "mean": 10.0429,
+          "sd": 0.5412,
+          "median": 10.2,
+          "q1": 9.8,
+          "q3": 10.3,
+          "min": 9.1,
+          "max": 10.8,
+          "skewness": -0.4651,
+          "kurtosis_excess": -0.4097,
+          "iqr": 0.5,
+          "sem": 0.2046,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 9.5424,
+            "high": 10.5433,
+            "method": "t interval",
+            "df": 6
+          }
+        },
+        "High dose": {
+          "n": 7,
+          "mean": 8.2429,
+          "sd": 0.5127,
+          "median": 8.1,
+          "q1": 7.9,
+          "q3": 8.6,
+          "min": 7.6,
+          "max": 9.0,
+          "skewness": 0.3495,
+          "kurtosis_excess": -1.2427,
+          "iqr": 0.7,
+          "sem": 0.1938,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 7.7687,
+            "high": 8.717,
+            "method": "t interval",
+            "df": 6
+          }
+        }
+      },
+      "dropped_missing_rows": 1
+    },
+    "assumptions": {
+      "normality": {
+        "Control": {
+          "n": 7,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9442,
+          "p_value": 0.6767,
+          "normal_at_alpha": true,
+          "skewness": 0.3274,
+          "note": null
+        },
+        "Low dose": {
+          "n": 7,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9582,
+          "p_value": 0.8028,
+          "normal_at_alpha": true,
+          "skewness": -0.4651,
+          "note": null
+        },
+        "High dose": {
+          "n": 7,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.937,
+          "p_value": 0.6117,
+          "normal_at_alpha": true,
+          "skewness": 0.3495,
+          "note": null
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 0.2063,
+        "p_value": 0.8155,
+        "equal_variance_at_alpha": true,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "One-way ANOVA",
+      "statistic": 68.5953,
+      "p_value": 3.799e-09,
+      "alternative": "any group mean differs",
+      "p_value_text": "<0.0001",
+      "significant_at_alpha": true
+    },
+    "effect_sizes": {
+      "eta_squared": 0.884,
+      "omega_squared": 0.8655,
+      "magnitude": "large",
+      "eta_squared_ci95": {
+        "level": 0.95,
+        "low": 0.8433,
+        "high": 0.9505,
+        "method": "percentile bootstrap (seed 20261211, B=2000)"
+      }
+    },
+    "confidence_intervals": {
+      "group_mean_ci95": {
+        "Control": {
+          "level": 0.95,
+          "low": 11.232,
+          "high": 12.4537,
+          "method": "t interval",
+          "df": 6
+        },
+        "Low dose": {
+          "level": 0.95,
+          "low": 9.5424,
+          "high": 10.5433,
+          "method": "t interval",
+          "df": 6
+        },
+        "High dose": {
+          "level": 0.95,
+          "low": 7.7687,
+          "high": 8.717,
+          "method": "t interval",
+          "df": 6
+        }
+      }
+    },
+    "interpretation": {
+      "text": "Groups compared: Control (n=7), Low dose (n=7), High dose (n=7). Group means: Control=11.8429 mg/L, Low dose=10.0429 mg/L, High dose=8.2429 mg/L. Test: One-way ANOVA (statistic=68.5953, p=3.799e-09); variance check: Brown-Forsythe (median-centred Levene) p=0.8155. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.884 (95% CI 0.8433 to 0.9505); omega^2=0.8655; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "significant at alpha=0.05",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - synthetic-demo\n\n**Design:** grouping variable 'treatment' with numeric response 'response'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| Control | 7 | 11.8429 | 0.6604 | 11.8 | 11.35 | 12.2 | [11.232, 12.4537] |\n| Low dose | 7 | 10.0429 | 0.5412 | 10.2 | 9.8 | 10.3 | [9.5424, 10.5433] |\n| High dose | 7 | 8.2429 | 0.5127 | 8.1 | 7.9 | 8.6 | [7.7687, 8.717] |\n\n## Test result\n\n- Method: One-way ANOVA\n- Statistic: 68.5953, p-value: 3.799e-09\n\n## Effect size\n\neta^2=0.884 (95% CI 0.8433 to 0.9505); omega^2=0.8655; magnitude=large\n\n## Interpretation\n\nGroups compared: Control (n=7), Low dose (n=7), High dose (n=7). Group means: Control=11.8429 mg/L, Low dose=10.0429 mg/L, High dose=8.2429 mg/L. Test: One-way ANOVA (statistic=68.5953, p=3.799e-09); variance check: Brown-Forsythe (median-centred Levene) p=0.8155. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.884 (95% CI 0.8433 to 0.9505); omega^2=0.8655; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: multiple outcomes were not corrected for multiplicity",
+    "sample_size": 21,
+    "method": "One-way ANOVA",
+    "summary": "Groups compared: Control (n=7), Low dose (n=7), High dose (n=7). Group means: Control=11.8429 mg/L, Low dose=10.0429 mg/L, High dose=8.2429 mg/L. Test: One-way ANOVA (statistic=68.5953, p=3.799e-09); variance check: Brown-Forsythe (median-centred Levene) p=0.8155. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.884 (95% CI 0.8433 to 0.9505); omega^2=0.8655; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "demo_data.csv",
+        "role": "primary",
+        "sha256": "1374d0697e4758651c60f4e1532b29eacc9c5bead2bb59f423c768f3bf165091",
+        "rows": 22,
+        "columns": [
+          "treatment",
+          "response",
+          "batch"
+        ],
+        "query": null,
+        "table": "demo_data",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "effect_size",
+      "confidence_intervals",
+      "assumptions",
+      "interpretation",
+      "cleaned_table",
+      "code",
+      "sources",
+      "uncertainty",
+      "anomalies",
+      "change_log"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "effect_size": "effect_sizes",
+      "confidence_intervals": "confidence_intervals",
+      "assumptions": "assumptions",
+      "interpretation": "interpretation",
+      "cleaned_table": "cleaned_table",
+      "code": "code",
+      "sources": "sources",
+      "uncertainty": "uncertainty",
+      "anomalies": "anomalies",
+      "change_log": "change_records"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

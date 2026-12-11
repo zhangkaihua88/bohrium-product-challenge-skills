@@ -1,0 +1,559 @@
+{
+  "case_id": "edge-synthetic",
+  "status": "partial",
+  "descriptive_statistics": {
+    "value": "value",
+    "label": "value",
+    "unit": null,
+    "groups": {
+      "A": {
+        "n": 7,
+        "mean": 12.6571,
+        "sd": 0.9761,
+        "median": 12.8,
+        "q1": 12.0,
+        "q3": 13.3,
+        "min": 11.2,
+        "max": 14.0,
+        "skewness": -0.1067,
+        "kurtosis_excess": -1.1418,
+        "iqr": 1.3,
+        "sem": 0.3689,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 11.7544,
+          "high": 13.5599,
+          "method": "t interval",
+          "df": 6
+        }
+      },
+      "B": {
+        "n": 1,
+        "mean": 99.0,
+        "sd": null,
+        "median": 99.0,
+        "q1": 99.0,
+        "q3": 99.0,
+        "min": 99.0,
+        "max": 99.0,
+        "skewness": null,
+        "kurtosis_excess": null,
+        "iqr": 0.0,
+        "sem": null,
+        "mean_ci95": null
+      },
+      "C": {
+        "n": 5,
+        "mean": 7.0,
+        "sd": 0.0,
+        "median": 7.0,
+        "q1": 7.0,
+        "q3": 7.0,
+        "min": 7.0,
+        "max": 7.0,
+        "skewness": 0.0,
+        "kurtosis_excess": 0.0,
+        "iqr": 0.0,
+        "sem": 0.0,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 7.0,
+          "high": 7.0,
+          "method": "t interval",
+          "df": 4
+        }
+      }
+    },
+    "dropped_missing_rows": 2
+  },
+  "test_results": {
+    "method": "none",
+    "reason": "at least one group has n<3; no inference performed (too few observations for a stable test)",
+    "statistic": null,
+    "p_value": null,
+    "p_value_text": null,
+    "significant_at_alpha": false
+  },
+  "effect_sizes": {},
+  "confidence_intervals": {},
+  "assumptions": {
+    "normality": {
+      "A": {
+        "n": 7,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9696,
+        "p_value": 0.8958,
+        "normal_at_alpha": true,
+        "skewness": -0.1067,
+        "note": null
+      },
+      "B": {
+        "n": 1,
+        "method": null,
+        "statistic": null,
+        "p_value": null,
+        "normal_at_alpha": null,
+        "skewness": null,
+        "note": "n<3: normality cannot be assessed"
+      },
+      "C": {
+        "n": 5,
+        "method": "not_applicable",
+        "statistic": null,
+        "p_value": null,
+        "normal_at_alpha": null,
+        "skewness": 0.0,
+        "note": "constant or degenerate sample; normality is undefined"
+      }
+    },
+    "variance": {
+      "method": "Brown-Forsythe (median-centred Levene)",
+      "statistic": 10.2445,
+      "p_value": 0.0095,
+      "equal_variance_at_alpha": false,
+      "note": null
+    },
+    "alpha": 0.05,
+    "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+  },
+  "interpretation": "Groups compared: A (n=7), B (n=1), C (n=5). Group means: A=12.6571, B=99.0, C=7.0. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "cleaned_table": "cleaned.csv",
+  "code": "code/stat_case.py",
+  "figures": [
+    {
+      "name": "fig1",
+      "caption": "Box plots of value by group (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). A: n=7, mean=12.6571; B: n=1, mean=99.0; C: n=5, mean=7.0.",
+      "caption_path": "figures/fig1_caption.txt",
+      "png": "figures/fig1.png",
+      "pdf": "figures/fig1.pdf",
+      "svg": "figures/fig1.svg"
+    }
+  ],
+  "sources": [
+    {
+      "path": "edge.csv",
+      "role": "primary",
+      "sha256": "26244d1aced0f3a9fe24bb25117c56c02de9cac0116dd3be1a04ae5b0fb48d37",
+      "rows": 15,
+      "columns": [
+        "group",
+        "value"
+      ],
+      "query": null,
+      "table": "edge",
+      "kind": "file"
+    }
+  ],
+  "uncertainty": [
+    "5 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped.",
+    "group(s) with n<3: B"
+  ],
+  "anomalies": [],
+  "change_log": [],
+  "quality_checks": {
+    "p_value_in_range": true,
+    "descriptive_present": true,
+    "effect_size_present": false,
+    "ci_present": false,
+    "rows_removed": 0,
+    "no_silent_deletion": true,
+    "figures": [
+      "fig1"
+    ]
+  },
+  "missing_values": {
+    "group": 0,
+    "value": 2
+  },
+  "outliers": {
+    "method": "Tukey 1.5xIQR",
+    "by_group": {
+      "A": {
+        "n": 7,
+        "flagged": 0,
+        "values": []
+      },
+      "B": {
+        "n": 1,
+        "flagged": 0,
+        "values": []
+      },
+      "C": {
+        "n": 5,
+        "flagged": 0,
+        "values": []
+      }
+    },
+    "total_flagged": 0
+  },
+  "duplicates": {
+    "exact_duplicate_rows": 5,
+    "rule": "exact duplicate rows counted and retained (not dropped)",
+    "sensitivity": {
+      "duplicates_removed": 5,
+      "means_with_duplicates": {
+        "A": 12.6571,
+        "B": 99.0,
+        "C": 7.0
+      },
+      "means_without_duplicates": {
+        "A": 12.7667,
+        "B": 99.0,
+        "C": 7.0
+      },
+      "max_relative_mean_shift": 0.0086,
+      "material_change": false
+    }
+  },
+  "canonical": {
+    "case_id": "edge-synthetic",
+    "status": "partial",
+    "data_dictionary": {},
+    "sources": [
+      {
+        "path": "edge.csv",
+        "role": "primary",
+        "sha256": "26244d1aced0f3a9fe24bb25117c56c02de9cac0116dd3be1a04ae5b0fb48d37",
+        "rows": 15,
+        "columns": [
+          "group",
+          "value"
+        ],
+        "query": null,
+        "table": "edge",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "5 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped.",
+      "group(s) with n<3: B"
+    ],
+    "change_records": [],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": false,
+      "ci_present": false,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of value by group (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). A: n=7, mean=12.6571; B: n=1, mean=99.0; C: n=5, mean=7.0.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "group",
+      "value": "value",
+      "value2": null,
+      "reason": "grouping variable 'group' with numeric response 'value'"
+    },
+    "data_profile": {
+      "n_rows": 15,
+      "columns": {
+        "group": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 3,
+          "values": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "value": {
+          "kind": "numeric_or_category",
+          "missing": 2,
+          "distinct": 8,
+          "values": [
+            "11.2",
+            "12.0",
+            "12.8",
+            "13.1",
+            "13.5",
+            "14.0",
+            "7.0",
+            "99.0"
+          ]
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 15,
+      "rows_kept": 15,
+      "duplicate_rows_exact": 5,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "missing_by_column": {
+        "group": 0,
+        "value": 2
+      },
+      "missing_ratio_by_column": {
+        "group": 0.0,
+        "value": 0.13333333333333333
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "group": 0,
+      "value": 2
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 5,
+      "rule": "exact duplicate rows counted and retained (not dropped)",
+      "sensitivity": {
+        "duplicates_removed": 5,
+        "means_with_duplicates": {
+          "A": 12.6571,
+          "B": 99.0,
+          "C": 7.0
+        },
+        "means_without_duplicates": {
+          "A": 12.7667,
+          "B": 99.0,
+          "C": 7.0
+        },
+        "max_relative_mean_shift": 0.0086,
+        "material_change": false
+      }
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "A": {
+          "n": 7,
+          "flagged": 0,
+          "values": []
+        },
+        "B": {
+          "n": 1,
+          "flagged": 0,
+          "values": []
+        },
+        "C": {
+          "n": 5,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 0
+    },
+    "retained_n": 15,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "value",
+      "label": "value",
+      "unit": null,
+      "groups": {
+        "A": {
+          "n": 7,
+          "mean": 12.6571,
+          "sd": 0.9761,
+          "median": 12.8,
+          "q1": 12.0,
+          "q3": 13.3,
+          "min": 11.2,
+          "max": 14.0,
+          "skewness": -0.1067,
+          "kurtosis_excess": -1.1418,
+          "iqr": 1.3,
+          "sem": 0.3689,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 11.7544,
+            "high": 13.5599,
+            "method": "t interval",
+            "df": 6
+          }
+        },
+        "B": {
+          "n": 1,
+          "mean": 99.0,
+          "sd": null,
+          "median": 99.0,
+          "q1": 99.0,
+          "q3": 99.0,
+          "min": 99.0,
+          "max": 99.0,
+          "skewness": null,
+          "kurtosis_excess": null,
+          "iqr": 0.0,
+          "sem": null,
+          "mean_ci95": null
+        },
+        "C": {
+          "n": 5,
+          "mean": 7.0,
+          "sd": 0.0,
+          "median": 7.0,
+          "q1": 7.0,
+          "q3": 7.0,
+          "min": 7.0,
+          "max": 7.0,
+          "skewness": 0.0,
+          "kurtosis_excess": 0.0,
+          "iqr": 0.0,
+          "sem": 0.0,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 7.0,
+            "high": 7.0,
+            "method": "t interval",
+            "df": 4
+          }
+        }
+      },
+      "dropped_missing_rows": 2
+    },
+    "assumptions": {
+      "normality": {
+        "A": {
+          "n": 7,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9696,
+          "p_value": 0.8958,
+          "normal_at_alpha": true,
+          "skewness": -0.1067,
+          "note": null
+        },
+        "B": {
+          "n": 1,
+          "method": null,
+          "statistic": null,
+          "p_value": null,
+          "normal_at_alpha": null,
+          "skewness": null,
+          "note": "n<3: normality cannot be assessed"
+        },
+        "C": {
+          "n": 5,
+          "method": "not_applicable",
+          "statistic": null,
+          "p_value": null,
+          "normal_at_alpha": null,
+          "skewness": 0.0,
+          "note": "constant or degenerate sample; normality is undefined"
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 10.2445,
+        "p_value": 0.0095,
+        "equal_variance_at_alpha": false,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "none",
+      "reason": "at least one group has n<3; no inference performed (too few observations for a stable test)",
+      "statistic": null,
+      "p_value": null,
+      "p_value_text": null,
+      "significant_at_alpha": false
+    },
+    "effect_sizes": {},
+    "confidence_intervals": {},
+    "interpretation": {
+      "text": "Groups compared: A (n=7), B (n=1), C (n=5). Group means: A=12.6571, B=99.0, C=7.0. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "not assessed",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "the measurement unit was not supplied in the data dictionary",
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - edge-synthetic\n\n**Design:** grouping variable 'group' with numeric response 'value'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| A | 7 | 12.6571 | 0.9761 | 12.8 | 12.0 | 13.3 | [11.7544, 13.5599] |\n| B | 1 | 99.0 | None | 99.0 | 99.0 | 99.0 | - |\n| C | 5 | 7.0 | 0.0 | 7.0 | 7.0 | 7.0 | [7.0, 7.0] |\n\n## Test result\n\n- Method: none\n- Statistic: None, p-value: None\n- Reason for no test: at least one group has n<3; no inference performed (too few observations for a stable test)\n\n## Interpretation\n\nGroups compared: A (n=7), B (n=1), C (n=5). Group means: A=12.6571, B=99.0, C=7.0. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: the measurement unit was not supplied in the data dictionary; multiple outcomes were not corrected for multiplicity",
+    "sample_size": 13,
+    "method": "none",
+    "summary": "Groups compared: A (n=7), B (n=1), C (n=5). Group means: A=12.6571, B=99.0, C=7.0. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "edge.csv",
+        "role": "primary",
+        "sha256": "26244d1aced0f3a9fe24bb25117c56c02de9cac0116dd3be1a04ae5b0fb48d37",
+        "rows": 15,
+        "columns": [
+          "group",
+          "value"
+        ],
+        "query": null,
+        "table": "edge",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "effect_sizes",
+      "confidence_intervals",
+      "assumptions",
+      "interpretation",
+      "cleaned_table",
+      "code",
+      "figures",
+      "sources",
+      "uncertainty",
+      "anomalies",
+      "change_log",
+      "quality_checks",
+      "missing_values",
+      "outliers",
+      "duplicates"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "effect_sizes": "effect_sizes",
+      "confidence_intervals": "confidence_intervals",
+      "assumptions": "assumptions",
+      "interpretation": "interpretation",
+      "cleaned_table": "cleaned_table",
+      "code": "code",
+      "figures": "figures",
+      "sources": "sources",
+      "uncertainty": "uncertainty",
+      "anomalies": "anomalies",
+      "change_log": "change_records",
+      "quality_checks": "quality_checks",
+      "missing_values": "missing_values",
+      "outliers": "outliers",
+      "duplicates": "duplicates"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [
+      "change_log"
+    ],
+    "schema_recognized": true
+  }
+}

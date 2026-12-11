@@ -1,0 +1,654 @@
+{
+  "case_id": "readings-arm",
+  "status": "success",
+  "descriptive_statistics": {
+    "value": "signal",
+    "label": "Signal change",
+    "unit": "mV",
+    "groups": {
+      "Control": {
+        "n": 3,
+        "mean": -2.0,
+        "sd": 1.0,
+        "median": -2.0,
+        "q1": -2.5,
+        "q3": -1.5,
+        "min": -3.0,
+        "max": -1.0,
+        "skewness": 0.0,
+        "kurtosis_excess": null,
+        "iqr": 1.0,
+        "sem": 0.5774,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": -4.4841,
+          "high": 0.4841,
+          "method": "t interval",
+          "df": 2
+        }
+      },
+      "Low dose": {
+        "n": 3,
+        "mean": 0.3,
+        "sd": 0.6,
+        "median": 0.3,
+        "q1": 0.0,
+        "q3": 0.6,
+        "min": -0.3,
+        "max": 0.9,
+        "skewness": -0.0,
+        "kurtosis_excess": null,
+        "iqr": 0.6,
+        "sem": 0.3464,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": -1.1905,
+          "high": 1.7905,
+          "method": "t interval",
+          "df": 2
+        }
+      },
+      "Long exposure": {
+        "n": 3,
+        "mean": 1.6667,
+        "sd": 0.611,
+        "median": 1.8,
+        "q1": 1.4,
+        "q3": 2.0,
+        "min": 1.0,
+        "max": 2.2,
+        "skewness": -0.3818,
+        "kurtosis_excess": null,
+        "iqr": 0.6,
+        "sem": 0.3528,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 0.1488,
+          "high": 3.1845,
+          "method": "t interval",
+          "df": 2
+        }
+      }
+    },
+    "dropped_missing_rows": 0
+  },
+  "test_results": {
+    "method": "One-way ANOVA",
+    "statistic": 17.8288,
+    "p_value": 0.003,
+    "alternative": "any group mean differs",
+    "p_value_text": "0.003",
+    "significant_at_alpha": true
+  },
+  "effect_sizes": {
+    "eta_squared": 0.856,
+    "omega_squared": 0.789,
+    "magnitude": "large",
+    "eta_squared_ci95": {
+      "level": 0.95,
+      "low": 0.7941,
+      "high": 0.9751,
+      "method": "percentile bootstrap (seed 20261211, B=2000)"
+    }
+  },
+  "confidence_intervals": {
+    "group_mean_ci95": {
+      "Control": {
+        "level": 0.95,
+        "low": -4.4841,
+        "high": 0.4841,
+        "method": "t interval",
+        "df": 2
+      },
+      "Low dose": {
+        "level": 0.95,
+        "low": -1.1905,
+        "high": 1.7905,
+        "method": "t interval",
+        "df": 2
+      },
+      "Long exposure": {
+        "level": 0.95,
+        "low": 0.1488,
+        "high": 3.1845,
+        "method": "t interval",
+        "df": 2
+      }
+    }
+  },
+  "assumptions": {
+    "normality": {
+      "Control": {
+        "n": 3,
+        "method": "Shapiro-Wilk",
+        "statistic": 1.0,
+        "p_value": 1.0,
+        "normal_at_alpha": true,
+        "skewness": 0.0,
+        "note": null
+      },
+      "Low dose": {
+        "n": 3,
+        "method": "Shapiro-Wilk",
+        "statistic": 1.0,
+        "p_value": 1.0,
+        "normal_at_alpha": true,
+        "skewness": -0.0,
+        "note": null
+      },
+      "Long exposure": {
+        "n": 3,
+        "method": "Shapiro-Wilk",
+        "statistic": 0.9643,
+        "p_value": 0.6369,
+        "normal_at_alpha": true,
+        "skewness": -0.3818,
+        "note": null
+      }
+    },
+    "variance": {
+      "method": "Brown-Forsythe (median-centred Levene)",
+      "statistic": 0.3478,
+      "p_value": 0.7196,
+      "equal_variance_at_alpha": true,
+      "note": null
+    },
+    "alpha": 0.05,
+    "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+  },
+  "interpretation": "Groups compared: Control (n=3), Low dose (n=3), Long exposure (n=3). Group means: Control=-2.0 mV, Low dose=0.3 mV, Long exposure=1.6667 mV. Test: One-way ANOVA (statistic=17.8288, p=0.003); variance check: Brown-Forsythe (median-centred Levene) p=0.7196. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.856 (95% CI 0.7941 to 0.9751); omega^2=0.789; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "cleaned_table": "cleaned.csv",
+  "code": "code/stat_case.py",
+  "figures": [
+    {
+      "name": "fig1",
+      "caption": "Box plots of signal by arm (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Control: n=3, mean=-2.0 mV; Low dose: n=3, mean=0.3 mV; Long exposure: n=3, mean=1.6667 mV.",
+      "caption_path": "figures/fig1_caption.txt",
+      "png": "figures/fig1.png",
+      "pdf": "figures/fig1.pdf",
+      "svg": "figures/fig1.svg"
+    }
+  ],
+  "sources": [
+    {
+      "path": "readings.tsv",
+      "role": "primary",
+      "sha256": "ac963be5af06b2af114835a49ace77e8517f20ea72bd8e17043306346fcefd37",
+      "rows": 12,
+      "columns": [
+        "arm",
+        "vial",
+        "signal"
+      ],
+      "query": null,
+      "table": "readings",
+      "kind": "file"
+    }
+  ],
+  "uncertainty": [
+    "repeated readings averaged within experimental unit 'vial'; 9 independent units contribute to the test. The missing-value counts above are from the source rows before averaging."
+  ],
+  "anomalies": [],
+  "change_log": [
+    {
+      "field": "experimental_unit",
+      "value": "vial",
+      "note": "averaged 3 within-unit repeats; 9 unit-condition cells; 3 unit id(s) appeared in more than one group and were kept separate per group (a unit id is not globally unique)",
+      "units": 9,
+      "units_in_multiple_groups": 3
+    },
+    {
+      "field": "tests.p_value",
+      "value": 0.003,
+      "note": "significant at alpha=0.05"
+    }
+  ],
+  "quality_checks": {
+    "p_value_in_range": true,
+    "descriptive_present": true,
+    "effect_size_present": true,
+    "ci_present": true,
+    "rows_removed": 0,
+    "no_silent_deletion": true,
+    "figures": [
+      "fig1"
+    ]
+  },
+  "missing_values": {
+    "arm": 0,
+    "signal": 1
+  },
+  "outliers": {
+    "method": "Tukey 1.5xIQR",
+    "by_group": {
+      "Control": {
+        "n": 4,
+        "flagged": 1,
+        "values": [
+          -4.0
+        ]
+      },
+      "Low dose": {
+        "n": 4,
+        "flagged": 0,
+        "values": []
+      },
+      "Long exposure": {
+        "n": 3,
+        "flagged": 0,
+        "values": []
+      }
+    },
+    "total_flagged": 1
+  },
+  "duplicates": {
+    "exact_duplicate_rows": 0,
+    "rule": "exact duplicate rows counted and retained (not dropped)"
+  },
+  "canonical": {
+    "case_id": "readings-arm",
+    "status": "success",
+    "data_dictionary": {
+      "arm": {
+        "label": "Treatment",
+        "role": "group"
+      },
+      "vial": {
+        "label": "Vial",
+        "type": "string",
+        "role": "experimental_unit"
+      },
+      "signal": {
+        "label": "Signal change",
+        "unit": "mV",
+        "type": "numeric"
+      }
+    },
+    "sources": [
+      {
+        "path": "readings.tsv",
+        "role": "primary",
+        "sha256": "ac963be5af06b2af114835a49ace77e8517f20ea72bd8e17043306346fcefd37",
+        "rows": 12,
+        "columns": [
+          "arm",
+          "vial",
+          "signal"
+        ],
+        "query": null,
+        "table": "readings",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "repeated readings averaged within experimental unit 'vial'; 9 independent units contribute to the test. The missing-value counts above are from the source rows before averaging."
+    ],
+    "change_records": [
+      {
+        "field": "experimental_unit",
+        "value": "vial",
+        "note": "averaged 3 within-unit repeats; 9 unit-condition cells; 3 unit id(s) appeared in more than one group and were kept separate per group (a unit id is not globally unique)",
+        "units": 9,
+        "units_in_multiple_groups": 3
+      },
+      {
+        "field": "tests.p_value",
+        "value": 0.003,
+        "note": "significant at alpha=0.05"
+      }
+    ],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": true,
+      "ci_present": true,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of signal by arm (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Control: n=3, mean=-2.0 mV; Low dose: n=3, mean=0.3 mV; Long exposure: n=3, mean=1.6667 mV.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "arm",
+      "value": "signal",
+      "value2": null,
+      "reason": "grouping variable 'arm' with numeric response 'signal'"
+    },
+    "data_profile": {
+      "n_rows": 12,
+      "columns": {
+        "arm": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 3,
+          "values": [
+            "Control",
+            "Long exposure",
+            "Low dose"
+          ],
+          "label": "Treatment"
+        },
+        "vial": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 6,
+          "values": [
+            "01",
+            "02",
+            "1",
+            "A",
+            "B",
+            "C"
+          ],
+          "label": "Vial"
+        },
+        "signal": {
+          "kind": "numeric",
+          "missing": 1,
+          "distinct": 10,
+          "unit": "mV",
+          "label": "Signal change"
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 12,
+      "rows_kept": 12,
+      "duplicate_rows_exact": 0,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [],
+      "missing_by_column": {
+        "arm": 0,
+        "signal": 1
+      },
+      "missing_ratio_by_column": {
+        "arm": 0.0,
+        "signal": 0.08333333333333333
+      },
+      "rows_after_unit_aggregation": 9
+    },
+    "missing_values": {
+      "arm": 0,
+      "signal": 1
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 0,
+      "rule": "exact duplicate rows counted and retained (not dropped)"
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "Control": {
+          "n": 4,
+          "flagged": 1,
+          "values": [
+            -4.0
+          ]
+        },
+        "Low dose": {
+          "n": 4,
+          "flagged": 0,
+          "values": []
+        },
+        "Long exposure": {
+          "n": 3,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 1
+    },
+    "retained_n": 12,
+    "cleaned_table": "cleaned.csv",
+    "source_snapshot": "source_snapshot.csv",
+    "descriptive": {
+      "value": "signal",
+      "label": "Signal change",
+      "unit": "mV",
+      "groups": {
+        "Control": {
+          "n": 3,
+          "mean": -2.0,
+          "sd": 1.0,
+          "median": -2.0,
+          "q1": -2.5,
+          "q3": -1.5,
+          "min": -3.0,
+          "max": -1.0,
+          "skewness": 0.0,
+          "kurtosis_excess": null,
+          "iqr": 1.0,
+          "sem": 0.5774,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": -4.4841,
+            "high": 0.4841,
+            "method": "t interval",
+            "df": 2
+          }
+        },
+        "Low dose": {
+          "n": 3,
+          "mean": 0.3,
+          "sd": 0.6,
+          "median": 0.3,
+          "q1": 0.0,
+          "q3": 0.6,
+          "min": -0.3,
+          "max": 0.9,
+          "skewness": -0.0,
+          "kurtosis_excess": null,
+          "iqr": 0.6,
+          "sem": 0.3464,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": -1.1905,
+            "high": 1.7905,
+            "method": "t interval",
+            "df": 2
+          }
+        },
+        "Long exposure": {
+          "n": 3,
+          "mean": 1.6667,
+          "sd": 0.611,
+          "median": 1.8,
+          "q1": 1.4,
+          "q3": 2.0,
+          "min": 1.0,
+          "max": 2.2,
+          "skewness": -0.3818,
+          "kurtosis_excess": null,
+          "iqr": 0.6,
+          "sem": 0.3528,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 0.1488,
+            "high": 3.1845,
+            "method": "t interval",
+            "df": 2
+          }
+        }
+      },
+      "dropped_missing_rows": 0
+    },
+    "assumptions": {
+      "normality": {
+        "Control": {
+          "n": 3,
+          "method": "Shapiro-Wilk",
+          "statistic": 1.0,
+          "p_value": 1.0,
+          "normal_at_alpha": true,
+          "skewness": 0.0,
+          "note": null
+        },
+        "Low dose": {
+          "n": 3,
+          "method": "Shapiro-Wilk",
+          "statistic": 1.0,
+          "p_value": 1.0,
+          "normal_at_alpha": true,
+          "skewness": -0.0,
+          "note": null
+        },
+        "Long exposure": {
+          "n": 3,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9643,
+          "p_value": 0.6369,
+          "normal_at_alpha": true,
+          "skewness": -0.3818,
+          "note": null
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 0.3478,
+        "p_value": 0.7196,
+        "equal_variance_at_alpha": true,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "One-way ANOVA",
+      "statistic": 17.8288,
+      "p_value": 0.003,
+      "alternative": "any group mean differs",
+      "p_value_text": "0.003",
+      "significant_at_alpha": true
+    },
+    "effect_sizes": {
+      "eta_squared": 0.856,
+      "omega_squared": 0.789,
+      "magnitude": "large",
+      "eta_squared_ci95": {
+        "level": 0.95,
+        "low": 0.7941,
+        "high": 0.9751,
+        "method": "percentile bootstrap (seed 20261211, B=2000)"
+      }
+    },
+    "confidence_intervals": {
+      "group_mean_ci95": {
+        "Control": {
+          "level": 0.95,
+          "low": -4.4841,
+          "high": 0.4841,
+          "method": "t interval",
+          "df": 2
+        },
+        "Low dose": {
+          "level": 0.95,
+          "low": -1.1905,
+          "high": 1.7905,
+          "method": "t interval",
+          "df": 2
+        },
+        "Long exposure": {
+          "level": 0.95,
+          "low": 0.1488,
+          "high": 3.1845,
+          "method": "t interval",
+          "df": 2
+        }
+      }
+    },
+    "interpretation": {
+      "text": "Groups compared: Control (n=3), Low dose (n=3), Long exposure (n=3). Group means: Control=-2.0 mV, Low dose=0.3 mV, Long exposure=1.6667 mV. Test: One-way ANOVA (statistic=17.8288, p=0.003); variance check: Brown-Forsythe (median-centred Levene) p=0.7196. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.856 (95% CI 0.7941 to 0.9751); omega^2=0.789; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "significant at alpha=0.05",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - readings-arm\n\n**Design:** grouping variable 'arm' with numeric response 'signal'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| Control | 3 | -2.0 | 1.0 | -2.0 | -2.5 | -1.5 | [-4.4841, 0.4841] |\n| Low dose | 3 | 0.3 | 0.6 | 0.3 | 0.0 | 0.6 | [-1.1905, 1.7905] |\n| Long exposure | 3 | 1.6667 | 0.611 | 1.8 | 1.4 | 2.0 | [0.1488, 3.1845] |\n\n## Test result\n\n- Method: One-way ANOVA\n- Statistic: 17.8288, p-value: 0.003\n\n## Effect size\n\neta^2=0.856 (95% CI 0.7941 to 0.9751); omega^2=0.789; magnitude=large\n\n## Interpretation\n\nGroups compared: Control (n=3), Low dose (n=3), Long exposure (n=3). Group means: Control=-2.0 mV, Low dose=0.3 mV, Long exposure=1.6667 mV. Test: One-way ANOVA (statistic=17.8288, p=0.003); variance check: Brown-Forsythe (median-centred Levene) p=0.7196. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.856 (95% CI 0.7941 to 0.9751); omega^2=0.789; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: multiple outcomes were not corrected for multiplicity",
+    "sample_size": 9,
+    "method": "One-way ANOVA",
+    "summary": "Groups compared: Control (n=3), Low dose (n=3), Long exposure (n=3). Group means: Control=-2.0 mV, Low dose=0.3 mV, Long exposure=1.6667 mV. Test: One-way ANOVA (statistic=17.8288, p=0.003); variance check: Brown-Forsythe (median-centred Levene) p=0.7196. The difference is statistically significant at alpha=0.05. Effect size: eta^2=0.856 (95% CI 0.7941 to 0.9751); omega^2=0.789; magnitude=large. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "readings.tsv",
+        "role": "primary",
+        "sha256": "ac963be5af06b2af114835a49ace77e8517f20ea72bd8e17043306346fcefd37",
+        "rows": 12,
+        "columns": [
+          "arm",
+          "vial",
+          "signal"
+        ],
+        "query": null,
+        "table": "readings",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "effect_sizes",
+      "confidence_intervals",
+      "assumptions",
+      "interpretation",
+      "cleaned_table",
+      "code",
+      "figures",
+      "sources",
+      "uncertainty",
+      "anomalies",
+      "change_log",
+      "quality_checks",
+      "missing_values",
+      "outliers",
+      "duplicates"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "effect_sizes": "effect_sizes",
+      "confidence_intervals": "confidence_intervals",
+      "assumptions": "assumptions",
+      "interpretation": "interpretation",
+      "cleaned_table": "cleaned_table",
+      "code": "code",
+      "figures": "figures",
+      "sources": "sources",
+      "uncertainty": "uncertainty",
+      "anomalies": "anomalies",
+      "change_log": "change_records",
+      "quality_checks": "quality_checks",
+      "missing_values": "missing_values",
+      "outliers": "outliers",
+      "duplicates": "duplicates"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "case_id": "z",
+  "status": "partial",
+  "descriptive_statistics": {
+    "value": "v",
+    "label": "v",
+    "unit": null,
+    "groups": {
+      "a": {
+        "n": 3,
+        "mean": 5.0,
+        "sd": 0.0,
+        "median": 5.0,
+        "q1": 5.0,
+        "q3": 5.0,
+        "min": 5.0,
+        "max": 5.0,
+        "skewness": 0.0,
+        "kurtosis_excess": null,
+        "iqr": 0.0,
+        "sem": 0.0,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 5.0,
+          "high": 5.0,
+          "method": "t interval",
+          "df": 2
+        }
+      },
+      "b": {
+        "n": 3,
+        "mean": 5.0,
+        "sd": 0.0,
+        "median": 5.0,
+        "q1": 5.0,
+        "q3": 5.0,
+        "min": 5.0,
+        "max": 5.0,
+        "skewness": 0.0,
+        "kurtosis_excess": null,
+        "iqr": 0.0,
+        "sem": 0.0,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 5.0,
+          "high": 5.0,
+          "method": "t interval",
+          "df": 2
+        }
+      }
+    },
+    "dropped_missing_rows": 0
+  },
+  "test_results": {
+    "method": "none",
+    "reason": "a group has zero variance; t statistic undefined",
+    "statistic": null,
+    "p_value": null,
+    "p_value_text": null,
+    "significant_at_alpha": false
+  },
+  "interpretation": "Groups compared: a (n=3), b (n=3). Group means: a=5.0, b=5.0. No inferential test: a group has zero variance; t statistic undefined. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "canonical": {
+    "case_id": "z",
+    "status": "partial",
+    "data_dictionary": {},
+    "sources": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "9c30a036bdb1829fb1dc1986a5eeea02eda2ae430bae2422b27cdddc81f7cae6",
+        "rows": 6,
+        "columns": [
+          "g",
+          "v"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "4 exact duplicate row(s) present; retained in the analysis unit and reported, not silently dropped."
+    ],
+    "change_records": [],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": false,
+      "ci_present": true,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of v by g (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). a: n=3, mean=5.0; b: n=3, mean=5.0.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "g",
+      "value": "v",
+      "value2": null,
+      "reason": "grouping variable 'g' with numeric response 'v'"
+    },
+    "data_profile": {
+      "n_rows": 6,
+      "columns": {
+        "g": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 2,
+          "values": [
+            "a",
+            "b"
+          ]
+        },
+        "v": {
+          "kind": "numeric_or_category",
+          "missing": 0,
+          "distinct": 1,
+          "values": [
+            "5"
+          ]
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 6,
+      "rows_kept": 6,
+      "duplicate_rows_exact": 4,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "missing_by_column": {
+        "g": 0,
+        "v": 0
+      },
+      "missing_ratio_by_column": {
+        "g": 0.0,
+        "v": 0.0
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "g": 0,
+      "v": 0
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 4,
+      "rule": "exact duplicate rows counted and retained (not dropped)",
+      "sensitivity": {
+        "duplicates_removed": 4,
+        "means_with_duplicates": {
+          "a": 5.0,
+          "b": 5.0
+        },
+        "means_without_duplicates": {
+          "a": 5.0,
+          "b": 5.0
+        },
+        "max_relative_mean_shift": 0.0,
+        "material_change": false
+      }
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "a": {
+          "n": 3,
+          "flagged": 0,
+          "values": []
+        },
+        "b": {
+          "n": 3,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 0
+    },
+    "retained_n": 6,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "v",
+      "label": "v",
+      "unit": null,
+      "groups": {
+        "a": {
+          "n": 3,
+          "mean": 5.0,
+          "sd": 0.0,
+          "median": 5.0,
+          "q1": 5.0,
+          "q3": 5.0,
+          "min": 5.0,
+          "max": 5.0,
+          "skewness": 0.0,
+          "kurtosis_excess": null,
+          "iqr": 0.0,
+          "sem": 0.0,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 5.0,
+            "high": 5.0,
+            "method": "t interval",
+            "df": 2
+          }
+        },
+        "b": {
+          "n": 3,
+          "mean": 5.0,
+          "sd": 0.0,
+          "median": 5.0,
+          "q1": 5.0,
+          "q3": 5.0,
+          "min": 5.0,
+          "max": 5.0,
+          "skewness": 0.0,
+          "kurtosis_excess": null,
+          "iqr": 0.0,
+          "sem": 0.0,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 5.0,
+            "high": 5.0,
+            "method": "t interval",
+            "df": 2
+          }
+        }
+      },
+      "dropped_missing_rows": 0
+    },
+    "assumptions": {
+      "normality": {
+        "a": {
+          "n": 3,
+          "method": "not_applicable",
+          "statistic": null,
+          "p_value": null,
+          "normal_at_alpha": null,
+          "skewness": 0.0,
+          "note": "constant or degenerate sample; normality is undefined"
+        },
+        "b": {
+          "n": 3,
+          "method": "not_applicable",
+          "statistic": null,
+          "p_value": null,
+          "normal_at_alpha": null,
+          "skewness": 0.0,
+          "note": "constant or degenerate sample; normality is undefined"
+        }
+      },
+      "variance": {
+        "method": "not_applicable",
+        "statistic": null,
+        "p_value": null,
+        "equal_variance_at_alpha": null,
+        "note": "degenerate groups; variance homogeneity undefined"
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "none",
+      "reason": "a group has zero variance; t statistic undefined",
+      "statistic": null,
+      "p_value": null,
+      "p_value_text": null,
+      "significant_at_alpha": false
+    },
+    "effect_sizes": {},
+    "confidence_intervals": {
+      "group_mean_ci95": {
+        "a": {
+          "level": 0.95,
+          "low": 5.0,
+          "high": 5.0,
+          "method": "t interval",
+          "df": 2
+        },
+        "b": {
+          "level": 0.95,
+          "low": 5.0,
+          "high": 5.0,
+          "method": "t interval",
+          "df": 2
+        }
+      }
+    },
+    "interpretation": {
+      "text": "Groups compared: a (n=3), b (n=3). Group means: a=5.0, b=5.0. No inferential test: a group has zero variance; t statistic undefined. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "not assessed",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "the measurement unit was not supplied in the data dictionary",
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - z\n\n**Design:** grouping variable 'g' with numeric response 'v'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| a | 3 | 5.0 | 0.0 | 5.0 | 5.0 | 5.0 | [5.0, 5.0] |\n| b | 3 | 5.0 | 0.0 | 5.0 | 5.0 | 5.0 | [5.0, 5.0] |\n\n## Test result\n\n- Method: none\n- Statistic: None, p-value: None\n- Reason for no test: a group has zero variance; t statistic undefined\n\n## Interpretation\n\nGroups compared: a (n=3), b (n=3). Group means: a=5.0, b=5.0. No inferential test: a group has zero variance; t statistic undefined. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: the measurement unit was not supplied in the data dictionary; multiple outcomes were not corrected for multiplicity",
+    "sample_size": 6,
+    "method": "none",
+    "summary": "Groups compared: a (n=3), b (n=3). Group means: a=5.0, b=5.0. No inferential test: a group has zero variance; t statistic undefined. Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "9c30a036bdb1829fb1dc1986a5eeea02eda2ae430bae2422b27cdddc81f7cae6",
+        "rows": 6,
+        "columns": [
+          "g",
+          "v"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "interpretation"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "interpretation": "interpretation"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

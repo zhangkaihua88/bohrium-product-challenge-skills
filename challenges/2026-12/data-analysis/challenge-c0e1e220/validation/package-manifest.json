@@ -1,0 +1,146 @@
+{
+  "files": [
+    {
+      "path": "examples/demo_case.json",
+      "sha256": "1f5d1c628e8a8b51bbf6c5b160e009535697c2bf84732eb5d16fdebc67093b81",
+      "bytes": 1632
+    },
+    {
+      "path": "examples/demo_data.csv",
+      "sha256": "1374d0697e4758651c60f4e1532b29eacc9c5bead2bb59f423c768f3bf165091",
+      "bytes": 386
+    },
+    {
+      "path": "examples/demo_output/cleaned.csv",
+      "sha256": "d476dbed20659b8866485b9775838d3fb6e7ca36d16c0c8f04860b0e1648ee90",
+      "bytes": 409
+    },
+    {
+      "path": "examples/demo_output/code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "examples/demo_output/code/plan.json",
+      "sha256": "3899c3a793dc2a13253d2652f833614206986fb9372bf63d6398d533e5e3fff7",
+      "bytes": 172
+    },
+    {
+      "path": "examples/demo_output/code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "examples/demo_output/code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "examples/demo_output/code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "examples/demo_output/figures/fig1.svg",
+      "sha256": "76af9f6ed44a53d6c01662e5b5984f66066ed163a0b412f072829745795ea02b",
+      "bytes": 30892
+    },
+    {
+      "path": "examples/demo_output/figures/fig1_caption.txt",
+      "sha256": "607424ba76d49247c7e67cdbbad5b20503aa10c03d40874a23f8391ac9d744e1",
+      "bytes": 245
+    },
+    {
+      "path": "examples/demo_output/independent-check.json",
+      "sha256": "43f00ab854d119f0923a6ea6b80e30eb736812a141e80f9bff12b4d7cf99a352",
+      "bytes": 2695
+    },
+    {
+      "path": "examples/demo_output/result.json",
+      "sha256": "6fd203f278f4550f54ad3a0963ff407a0b070b16b0c4cb2a0380be449f7d6cfc",
+      "bytes": 17868
+    },
+    {
+      "path": "examples/demo_output/run-manifest.json",
+      "sha256": "11b7a753d3d61e9940d19b9627ebd84912bcb1b5dfff2e4008d202a9373d69c0",
+      "bytes": 2192
+    },
+    {
+      "path": "examples/README.md",
+      "sha256": "e8a1e13c1035542d66d631c50c8e7b1996c773cc25429272a6c29081dc2f4389",
+      "bytes": 1244
+    },
+    {
+      "path": "GITHUB_URL.txt",
+      "sha256": "0287eb76a71a44c48b183f966d1f8e565fd72d8a4725cca3d8c596c67f6a16ce",
+      "bytes": 177
+    },
+    {
+      "path": "README.md",
+      "sha256": "c9b8d966bcedc66b8dabcb6937c008d67c0ec660ec18b23a1bd2cf7cfabadc5f",
+      "bytes": 3387
+    },
+    {
+      "path": "references/output_contract.md",
+      "sha256": "f1dc6abcef16b5bfb2b7c8045c84e6a5180c2134361850387bd3b49c19b69e6a",
+      "bytes": 4177
+    },
+    {
+      "path": "references/pitfalls.md",
+      "sha256": "3775ea59fd9a6b70109b93ec37b6386713ddac86ee089974dce8146f7a68aed2",
+      "bytes": 3261
+    },
+    {
+      "path": "references/seven_checks.md",
+      "sha256": "f3f01fc2256c17f3bc3d5544aca5add226ab5c6bfaafed375c853e054bdba870",
+      "bytes": 2173
+    },
+    {
+      "path": "references/statistical_methods.md",
+      "sha256": "cd5841d7ae08096a074a9b3356b63b38531f0e17358043010fd7424cb45d8abf",
+      "bytes": 6055
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "6c12a13d16df243fa16e458a175525055db496c0d3de442e752f4d5be9453765",
+      "bytes": 324
+    },
+    {
+      "path": "scripts/check_result.py",
+      "sha256": "51c9c9e25cbe1794cb8bd0e3ed30d06ab132d134830feee02e4abae67ffeb3c1",
+      "bytes": 7969
+    },
+    {
+      "path": "scripts/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "scripts/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "scripts/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "scripts/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "SKILL.md",
+      "sha256": "515a77362bb2fdc257a8259da560ea5b7b5f78bbfac490e16030b5e597d1f7ed",
+      "bytes": 7582
+    },
+    {
+      "path": "SUBMISSION.md",
+      "sha256": "896ac628b220ba2532265f697eb9bc0f8e64dc6a2e68c3e87d561c2e2a6ccd52",
+      "bytes": 7711
+    }
+  ],
+  "count": 28,
+  "total_bytes": 326183
+}

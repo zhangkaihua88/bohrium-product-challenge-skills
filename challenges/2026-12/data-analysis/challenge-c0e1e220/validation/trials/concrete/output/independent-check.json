@@ -1,0 +1,101 @@
+{
+  "failures": 0,
+  "total_checks": 19,
+  "checks": [
+    {
+      "check": "result_has_case_id",
+      "ok": true,
+      "detail": "case_id=concrete-age"
+    },
+    {
+      "check": "no_missing_required",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "check": "echo_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "n_matches_28",
+      "ok": true,
+      "detail": "report=425 recomputed=425"
+    },
+    {
+      "check": "mean_matches_28",
+      "ok": true,
+      "detail": "report=36.7485 recomputed=36.7485"
+    },
+    {
+      "check": "sd_matches_28",
+      "ok": true,
+      "detail": "report=14.7112"
+    },
+    {
+      "check": "median_matches_28",
+      "ok": true,
+      "detail": "report=33.7623 recomputed=33.7623"
+    },
+    {
+      "check": "n_matches_7",
+      "ok": true,
+      "detail": "report=126 recomputed=126"
+    },
+    {
+      "check": "mean_matches_7",
+      "ok": true,
+      "detail": "report=26.0506 recomputed=26.0506"
+    },
+    {
+      "check": "sd_matches_7",
+      "ok": true,
+      "detail": "report=14.5832"
+    },
+    {
+      "check": "median_matches_7",
+      "ok": true,
+      "detail": "report=21.6502 recomputed=21.6502"
+    },
+    {
+      "check": "sample_size_matches_groups",
+      "ok": true,
+      "detail": "sample_size=551"
+    },
+    {
+      "check": "p_value_in_range",
+      "ok": true,
+      "detail": "p=9.969e-12"
+    },
+    {
+      "check": "statistic_finite",
+      "ok": true,
+      "detail": "statistic=7.2173"
+    },
+    {
+      "check": "significance_consistent_with_p",
+      "ok": true,
+      "detail": "p=9.969e-12 significant=True"
+    },
+    {
+      "check": "effect_size_present_when_tested",
+      "ok": true,
+      "detail": "effect size missing for a reported test"
+    },
+    {
+      "check": "figure_exists_png",
+      "ok": true,
+      "detail": "figures/fig1.png"
+    },
+    {
+      "check": "figure_exists_pdf",
+      "ok": true,
+      "detail": "figures/fig1.pdf"
+    },
+    {
+      "check": "figure_exists_svg",
+      "ok": true,
+      "detail": "figures/fig1.svg"
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "case_id": "g",
+  "status": "partial",
+  "descriptive_statistics": {
+    "value": "数值",
+    "label": "数值",
+    "unit": null,
+    "groups": {
+      "甲": {
+        "n": 2,
+        "mean": 1.3,
+        "sd": 0.1414,
+        "median": 1.3,
+        "q1": 1.25,
+        "q3": 1.35,
+        "min": 1.2,
+        "max": 1.4,
+        "skewness": null,
+        "kurtosis_excess": null,
+        "iqr": 0.1,
+        "sem": 0.1,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 0.0294,
+          "high": 2.5706,
+          "method": "t interval",
+          "df": 1
+        }
+      },
+      "乙": {
+        "n": 3,
+        "mean": 2.1333,
+        "sd": 0.1528,
+        "median": 2.1,
+        "q1": 2.05,
+        "q3": 2.2,
+        "min": 2.0,
+        "max": 2.3,
+        "skewness": 0.3818,
+        "kurtosis_excess": null,
+        "iqr": 0.15,
+        "sem": 0.0882,
+        "mean_ci95": {
+          "level": 0.95,
+          "low": 1.7539,
+          "high": 2.5128,
+          "method": "t interval",
+          "df": 2
+        }
+      }
+    },
+    "dropped_missing_rows": 0
+  },
+  "test_results": {
+    "method": "none",
+    "reason": "at least one group has n<3; no inference performed (too few observations for a stable test)",
+    "statistic": null,
+    "p_value": null,
+    "p_value_text": null,
+    "significant_at_alpha": false
+  },
+  "interpretation": "Groups compared: 甲 (n=2), 乙 (n=3). Group means: 甲=1.3, 乙=2.1333. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+  "canonical": {
+    "case_id": "g",
+    "status": "partial",
+    "data_dictionary": {},
+    "sources": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "2caf877cea6a080cd1d937fc5232a58532ad10986426d9543abdb712ffc4a0f1",
+        "rows": 5,
+        "columns": [
+          "组别",
+          "数值"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [],
+    "uncertainty": [
+      "group(s) with n<3: 甲"
+    ],
+    "change_records": [],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": true,
+      "effect_size_present": false,
+      "ci_present": false,
+      "rows_removed": 0,
+      "no_silent_deletion": true,
+      "figures": [
+        "fig1"
+      ]
+    },
+    "figures": [
+      {
+        "name": "fig1",
+        "caption": "Box plots of 数值 by 组别 (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 甲: n=2, mean=1.3; 乙: n=3, mean=2.1333.",
+        "caption_path": "figures/fig1_caption.txt",
+        "png": "figures/fig1.png",
+        "pdf": "figures/fig1.pdf",
+        "svg": "figures/fig1.svg"
+      }
+    ],
+    "notes": [],
+    "plan": {
+      "kind": "compare",
+      "group": "组别",
+      "value": "数值",
+      "value2": null,
+      "reason": "grouping variable '组别' with numeric response '数值'"
+    },
+    "data_profile": {
+      "n_rows": 5,
+      "columns": {
+        "组别": {
+          "kind": "category",
+          "missing": 0,
+          "distinct": 2,
+          "values": [
+            "乙",
+            "甲"
+          ]
+        },
+        "数值": {
+          "kind": "numeric_or_category",
+          "missing": 0,
+          "distinct": 5,
+          "values": [
+            "1.2",
+            "1.4",
+            "2.0",
+            "2.1",
+            "2.3"
+          ]
+        }
+      }
+    },
+    "cleaning": {
+      "rows_in": 5,
+      "rows_kept": 5,
+      "duplicate_rows_exact": 0,
+      "duplicate_rule": "exact duplicate rows counted and retained (not dropped)",
+      "duplicate_row_indexes": [],
+      "missing_by_column": {
+        "组别": 0,
+        "数值": 0
+      },
+      "missing_ratio_by_column": {
+        "组别": 0.0,
+        "数值": 0.0
+      },
+      "rows_after_unit_aggregation": null
+    },
+    "missing_values": {
+      "组别": 0,
+      "数值": 0
+    },
+    "duplicates": {
+      "exact_duplicate_rows": 0,
+      "rule": "exact duplicate rows counted and retained (not dropped)"
+    },
+    "outliers": {
+      "method": "Tukey 1.5xIQR",
+      "by_group": {
+        "甲": {
+          "n": 2,
+          "flagged": 0,
+          "values": []
+        },
+        "乙": {
+          "n": 3,
+          "flagged": 0,
+          "values": []
+        }
+      },
+      "total_flagged": 0
+    },
+    "retained_n": 5,
+    "cleaned_table": "cleaned.csv",
+    "descriptive": {
+      "value": "数值",
+      "label": "数值",
+      "unit": null,
+      "groups": {
+        "甲": {
+          "n": 2,
+          "mean": 1.3,
+          "sd": 0.1414,
+          "median": 1.3,
+          "q1": 1.25,
+          "q3": 1.35,
+          "min": 1.2,
+          "max": 1.4,
+          "skewness": null,
+          "kurtosis_excess": null,
+          "iqr": 0.1,
+          "sem": 0.1,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 0.0294,
+            "high": 2.5706,
+            "method": "t interval",
+            "df": 1
+          }
+        },
+        "乙": {
+          "n": 3,
+          "mean": 2.1333,
+          "sd": 0.1528,
+          "median": 2.1,
+          "q1": 2.05,
+          "q3": 2.2,
+          "min": 2.0,
+          "max": 2.3,
+          "skewness": 0.3818,
+          "kurtosis_excess": null,
+          "iqr": 0.15,
+          "sem": 0.0882,
+          "mean_ci95": {
+            "level": 0.95,
+            "low": 1.7539,
+            "high": 2.5128,
+            "method": "t interval",
+            "df": 2
+          }
+        }
+      },
+      "dropped_missing_rows": 0
+    },
+    "assumptions": {
+      "normality": {
+        "甲": {
+          "n": 2,
+          "method": null,
+          "statistic": null,
+          "p_value": null,
+          "normal_at_alpha": null,
+          "skewness": null,
+          "note": "n<3: normality cannot be assessed"
+        },
+        "乙": {
+          "n": 3,
+          "method": "Shapiro-Wilk",
+          "statistic": 0.9643,
+          "p_value": 0.6369,
+          "normal_at_alpha": true,
+          "skewness": 0.3818,
+          "note": null
+        }
+      },
+      "variance": {
+        "method": "Brown-Forsythe (median-centred Levene)",
+        "statistic": 0.0,
+        "p_value": 1.0,
+        "equal_variance_at_alpha": true,
+        "note": null
+      },
+      "alpha": 0.05,
+      "normality_note": "normality is a guide, not a gate; with n>=30 the CLT is invoked"
+    },
+    "tests": {
+      "method": "none",
+      "reason": "at least one group has n<3; no inference performed (too few observations for a stable test)",
+      "statistic": null,
+      "p_value": null,
+      "p_value_text": null,
+      "significant_at_alpha": false
+    },
+    "effect_sizes": {},
+    "confidence_intervals": {},
+    "interpretation": {
+      "text": "Groups compared: 甲 (n=2), 乙 (n=3). Group means: 甲=1.3, 乙=2.1333. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+      "statistical_significance": "not assessed",
+      "practical_significance": "compare the effect size and interval with the measurement resolution",
+      "caveats": [
+        "the measurement unit was not supplied in the data dictionary",
+        "multiple outcomes were not corrected for multiplicity"
+      ]
+    },
+    "chart": {
+      "choice": "box plot with individual points by group",
+      "rationale": "grouped continuous outcome: show location, spread and every observation"
+    },
+    "report": "# Statistical analysis report - g\n\n**Design:** grouping variable '组别' with numeric response '数值'\n\n## Descriptive statistics\n\n| group | n | mean | SD | median | Q1 | Q3 | 95% CI |\n|---|---|---|---|---|---|---|---|\n| 甲 | 2 | 1.3 | 0.1414 | 1.3 | 1.25 | 1.35 | [0.0294, 2.5706] |\n| 乙 | 3 | 2.1333 | 0.1528 | 2.1 | 2.05 | 2.2 | [1.7539, 2.5128] |\n\n## Test result\n\n- Method: none\n- Statistic: None, p-value: None\n- Reason for no test: at least one group has n<3; no inference performed (too few observations for a stable test)\n\n## Interpretation\n\nGroups compared: 甲 (n=2), 乙 (n=3). Group means: 甲=1.3, 乙=2.1333. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.\n\nCaveats: the measurement unit was not supplied in the data dictionary; multiple outcomes were not corrected for multiplicity",
+    "sample_size": 5,
+    "method": "none",
+    "summary": "Groups compared: 甲 (n=2), 乙 (n=3). Group means: 甲=1.3, 乙=2.1333. No inferential test: at least one group has n<3; no inference performed (too few observations for a stable test). Statistical significance is not the same as practical importance; the confidence interval gives the precision of the estimated difference.",
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "2caf877cea6a080cd1d937fc5232a58532ad10986426d9543abdb712ffc4a0f1",
+        "rows": 5,
+        "columns": [
+          "组别",
+          "数值"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "interpretation"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "descriptive_statistics": "descriptive",
+      "test_results": "tests",
+      "interpretation": "interpretation"
+    },
+    "unresolved": [],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

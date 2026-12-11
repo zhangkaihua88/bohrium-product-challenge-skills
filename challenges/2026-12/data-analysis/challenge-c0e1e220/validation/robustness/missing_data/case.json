@@ -1,0 +1,1 @@
+{"case_id": "m", "data": {"path": "nope.csv"}, "output_contract": {"schema": {"type": "object", "properties": {"case_id": {"type": "string"}, "status": {"type": "string"}, "descriptive_statistics": {"type": "object"}, "test_results": {"type": "object"}, "interpretation": {"type": "string"}}, "required": ["case_id", "status"]}}}

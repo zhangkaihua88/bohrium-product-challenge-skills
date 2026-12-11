@@ -1,0 +1,85 @@
+{
+  "case_id": "readings-arm",
+  "script_version": "1.0.0",
+  "alpha": 0.05,
+  "bootstrap_seed": 20261211,
+  "inputs": [
+    {
+      "path": "readings.tsv",
+      "role": "primary",
+      "sha256": "ac963be5af06b2af114835a49ace77e8517f20ea72bd8e17043306346fcefd37",
+      "rows": 12,
+      "columns": [
+        "arm",
+        "vial",
+        "signal"
+      ],
+      "query": null,
+      "table": "readings",
+      "kind": "file"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "cleaned.csv",
+      "sha256": "be98ccbd0096ba4607c1d7ab169c5b7f04a894bdaec2555907e28de9d62946a2",
+      "bytes": 195
+    },
+    {
+      "path": "code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "code/plan.json",
+      "sha256": "6dd6b8453a6272fb1e613cc8b1c865ecda9cee6251ddbc6b20afc191289dc61b",
+      "bytes": 156
+    },
+    {
+      "path": "code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "figures/fig1.pdf",
+      "sha256": "beb3a97daf437163cb6476ddd484f74325a3d6abf42ba4dcfdc18cd57b4d4c18",
+      "bytes": 14865
+    },
+    {
+      "path": "figures/fig1.png",
+      "sha256": "a64b824474be0d8c11ad23b4010cc407abc3867772d727def0f51366c4d8899b",
+      "bytes": 51245
+    },
+    {
+      "path": "figures/fig1.svg",
+      "sha256": "e76149e0714734583dbbeedf20598dbcbc97f98088758e0d301470c6f6a58a55",
+      "bytes": 28784
+    },
+    {
+      "path": "figures/fig1_caption.txt",
+      "sha256": "e4be48890c4971c9e1c0cd8fc9eed4f8236f7fe36b148bba02650dde99672b75",
+      "bytes": 228
+    },
+    {
+      "path": "source_snapshot.csv",
+      "sha256": "a9f9ba9284003aaad375849c618094f32ca2b5f743820360b7a1d8a6f43fe885",
+      "bytes": 222
+    }
+  ],
+  "environment": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "scipy": "unknown",
+    "matplotlib": "3.11.2"
+  }
+}

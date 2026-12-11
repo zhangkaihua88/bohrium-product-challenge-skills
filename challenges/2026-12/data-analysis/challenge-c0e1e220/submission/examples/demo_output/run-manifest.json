@@ -1,0 +1,80 @@
+{
+  "case_id": "synthetic-demo",
+  "script_version": "1.0.0",
+  "alpha": 0.05,
+  "bootstrap_seed": 20261211,
+  "inputs": [
+    {
+      "path": "demo_data.csv",
+      "role": "primary",
+      "sha256": "1374d0697e4758651c60f4e1532b29eacc9c5bead2bb59f423c768f3bf165091",
+      "rows": 22,
+      "columns": [
+        "treatment",
+        "response",
+        "batch"
+      ],
+      "query": null,
+      "table": "demo_data",
+      "kind": "file"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "cleaned.csv",
+      "sha256": "d476dbed20659b8866485b9775838d3fb6e7ca36d16c0c8f04860b0e1648ee90",
+      "bytes": 409
+    },
+    {
+      "path": "code/contract.py",
+      "sha256": "5d76d0dd95e2681bcc10c47431697cfaba066cda33302060fae8edaaccfeac31",
+      "bytes": 16863
+    },
+    {
+      "path": "code/plan.json",
+      "sha256": "3899c3a793dc2a13253d2652f833614206986fb9372bf63d6398d533e5e3fff7",
+      "bytes": 172
+    },
+    {
+      "path": "code/stat_analysis.py",
+      "sha256": "38f85b2aeb132bcb01a15a94b2b9051006f8d1c8de75342dac8f9106ae1f9e40",
+      "bytes": 25659
+    },
+    {
+      "path": "code/stat_case.py",
+      "sha256": "11ff3adb7b135766d73638541a5ded207854595fcb43053dd963a0510923746a",
+      "bytes": 53061
+    },
+    {
+      "path": "code/stat_io.py",
+      "sha256": "9b24a461c932c24d84506966c84972e59e5b5ad60ad1d8b700617f10e833b40a",
+      "bytes": 17233
+    },
+    {
+      "path": "figures/fig1.pdf",
+      "sha256": "6b69172356ebc6ff3c8a218fbf96f39f163ce58241b127dfcd1799871558b503",
+      "bytes": 14020
+    },
+    {
+      "path": "figures/fig1.png",
+      "sha256": "2383de5f668c24e581fd003e3aa7e43d41562ad0937e35281fc8b70b3cd23f53",
+      "bytes": 60437
+    },
+    {
+      "path": "figures/fig1.svg",
+      "sha256": "76af9f6ed44a53d6c01662e5b5984f66066ed163a0b412f072829745795ea02b",
+      "bytes": 30892
+    },
+    {
+      "path": "figures/fig1_caption.txt",
+      "sha256": "607424ba76d49247c7e67cdbbad5b20503aa10c03d40874a23f8391ac9d744e1",
+      "bytes": 245
+    }
+  ],
+  "environment": {
+    "python": "3.13.1",
+    "numpy": "2.5.1",
+    "scipy": "unknown",
+    "matplotlib": "3.11.2"
+  }
+}

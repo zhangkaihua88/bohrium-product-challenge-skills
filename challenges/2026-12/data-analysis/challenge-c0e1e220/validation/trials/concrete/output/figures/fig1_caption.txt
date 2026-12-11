@@ -1,0 +1,1 @@
+Box plots of strength by age (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). 28: n=425, mean=36.7485 MPa; 7: n=126, mean=26.0506 MPa.

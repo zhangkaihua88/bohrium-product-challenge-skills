@@ -1,0 +1,7 @@
+{
+  "kind": "compare",
+  "group": "arm",
+  "value": "signal",
+  "value2": null,
+  "reason": "grouping variable 'arm' with numeric response 'signal'"
+}

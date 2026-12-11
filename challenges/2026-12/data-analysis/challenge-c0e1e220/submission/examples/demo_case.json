@@ -1,0 +1,37 @@
+{
+  "case_id": "synthetic-demo",
+  "task": "Compare the response value across the three treatment groups. Report descriptive statistics, an assumption-checked test, the effect size and a 95% confidence interval, and a plain interpretation. Flag missing values, outliers and duplicate rows.",
+  "data": {"path": "demo_data.csv"},
+  "data_dictionary": {
+    "treatment": {"label": "Treatment", "type": "string", "role": "group"},
+    "response": {"label": "Response", "unit": "mg/L", "type": "numeric"}
+  },
+  "group_column": "treatment",
+  "value_column": "response",
+  "output_contract": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "case_id": {"type": "string"},
+        "status": {"type": "string"},
+        "descriptive_statistics": {"type": "object"},
+        "test_results": {"type": "object"},
+        "effect_size": {"type": "object"},
+        "confidence_intervals": {"type": "object"},
+        "assumptions": {"type": "object"},
+        "interpretation": {"type": "string", "minLength": 40},
+        "cleaned_table": {"type": "string", "format": "csv"},
+        "code": {"type": "string", "format": "py"},
+        "sources": {"type": "array", "minItems": 1},
+        "uncertainty": {"type": "array", "minItems": 1},
+        "anomalies": {"type": "array"},
+        "change_log": {"type": "array", "minItems": 1}
+      },
+      "required": [
+        "case_id", "status", "descriptive_statistics", "test_results",
+        "effect_size", "confidence_intervals", "assumptions", "interpretation",
+        "cleaned_table", "code", "sources", "uncertainty", "anomalies", "change_log"
+      ]
+    }
+  }
+}

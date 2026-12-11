@@ -1,0 +1,1 @@
+Box plots of value by group (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). A: n=7, mean=12.6571; B: n=1, mean=99.0; C: n=5, mean=7.0.

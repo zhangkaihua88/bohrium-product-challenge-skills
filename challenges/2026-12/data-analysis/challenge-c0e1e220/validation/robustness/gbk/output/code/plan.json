@@ -1,0 +1,7 @@
+{
+  "kind": "compare",
+  "group": "组别",
+  "value": "数值",
+  "value2": null,
+  "reason": "grouping variable '组别' with numeric response '数值'"
+}

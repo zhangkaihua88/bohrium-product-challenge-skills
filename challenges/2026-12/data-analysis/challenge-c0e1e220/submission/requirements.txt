@@ -1,0 +1,7 @@
+# Runtime dependencies for statistical-analysis-and-interpretation.
+# All are OPTIONAL: without them the Skill runs a documented pure-Python path
+# for descriptive statistics and t-intervals, and reports the downgrade in
+# assumptions. The official runtime provides scientific-python.
+numpy>=1.21
+scipy>=1.7
+matplotlib>=3.4

@@ -1,0 +1,1 @@
+Box plots of petal_width by species (median, IQR, 1.5xIQR whiskers) with individual observations (blue dots) and group means (orange diamonds). Iris-setosa: n=50, mean=0.246 cm; Iris-versicolor: n=50, mean=1.326 cm; Iris-virginica: n=50, mean=2.026 cm.

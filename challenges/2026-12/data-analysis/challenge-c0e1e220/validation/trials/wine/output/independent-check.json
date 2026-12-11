@@ -1,0 +1,121 @@
+{
+  "failures": 0,
+  "total_checks": 23,
+  "checks": [
+    {
+      "check": "result_has_case_id",
+      "ok": true,
+      "detail": "case_id=wine-cultivar"
+    },
+    {
+      "check": "no_missing_required",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "check": "echo_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "n_matches_1",
+      "ok": true,
+      "detail": "report=59 recomputed=59"
+    },
+    {
+      "check": "mean_matches_1",
+      "ok": true,
+      "detail": "report=1115.7119 recomputed=1115.7119"
+    },
+    {
+      "check": "sd_matches_1",
+      "ok": true,
+      "detail": "report=221.5208"
+    },
+    {
+      "check": "median_matches_1",
+      "ok": true,
+      "detail": "report=1095.0 recomputed=1095.0"
+    },
+    {
+      "check": "n_matches_2",
+      "ok": true,
+      "detail": "report=63 recomputed=63"
+    },
+    {
+      "check": "mean_matches_2",
+      "ok": true,
+      "detail": "report=520.4921 recomputed=520.4921"
+    },
+    {
+      "check": "sd_matches_2",
+      "ok": true,
+      "detail": "report=157.4512"
+    },
+    {
+      "check": "median_matches_2",
+      "ok": true,
+      "detail": "report=495.0 recomputed=495.0"
+    },
+    {
+      "check": "n_matches_3",
+      "ok": true,
+      "detail": "report=48 recomputed=48"
+    },
+    {
+      "check": "mean_matches_3",
+      "ok": true,
+      "detail": "report=629.8958 recomputed=629.8958"
+    },
+    {
+      "check": "sd_matches_3",
+      "ok": true,
+      "detail": "report=115.097"
+    },
+    {
+      "check": "median_matches_3",
+      "ok": true,
+      "detail": "report=627.5 recomputed=627.5"
+    },
+    {
+      "check": "sample_size_matches_groups",
+      "ok": true,
+      "detail": "sample_size=170"
+    },
+    {
+      "check": "p_value_in_range",
+      "ok": true,
+      "detail": "p=5.432e-32"
+    },
+    {
+      "check": "statistic_finite",
+      "ok": true,
+      "detail": "statistic=149.8176"
+    },
+    {
+      "check": "significance_consistent_with_p",
+      "ok": true,
+      "detail": "p=5.432e-32 significant=True"
+    },
+    {
+      "check": "effect_size_present_when_tested",
+      "ok": true,
+      "detail": "effect size missing for a reported test"
+    },
+    {
+      "check": "figure_exists_png",
+      "ok": true,
+      "detail": "figures/fig1.png"
+    },
+    {
+      "check": "figure_exists_pdf",
+      "ok": true,
+      "detail": "figures/fig1.pdf"
+    },
+    {
+      "check": "figure_exists_svg",
+      "ok": true,
+      "detail": "figures/fig1.svg"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "failures": 0,
+  "total_checks": 21,
+  "checks": [
+    {
+      "check": "result_has_case_id",
+      "ok": true,
+      "detail": "case_id=edge-synthetic"
+    },
+    {
+      "check": "no_missing_required",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "check": "echo_present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "n_matches_A",
+      "ok": true,
+      "detail": "report=7 recomputed=7"
+    },
+    {
+      "check": "mean_matches_A",
+      "ok": true,
+      "detail": "report=12.6571 recomputed=12.6571"
+    },
+    {
+      "check": "sd_matches_A",
+      "ok": true,
+      "detail": "report=0.9761"
+    },
+    {
+      "check": "median_matches_A",
+      "ok": true,
+      "detail": "report=12.8 recomputed=12.8"
+    },
+    {
+      "check": "n_matches_B",
+      "ok": true,
+      "detail": "report=1 recomputed=1"
+    },
+    {
+      "check": "mean_matches_B",
+      "ok": true,
+      "detail": "report=99.0 recomputed=99.0"
+    },
+    {
+      "check": "sd_matches_B",
+      "ok": true,
+      "detail": "report=None"
+    },
+    {
+      "check": "median_matches_B",
+      "ok": true,
+      "detail": "report=99.0 recomputed=99.0"
+    },
+    {
+      "check": "n_matches_C",
+      "ok": true,
+      "detail": "report=5 recomputed=5"
+    },
+    {
+      "check": "mean_matches_C",
+      "ok": true,
+      "detail": "report=7.0 recomputed=7.0"
+    },
+    {
+      "check": "sd_matches_C",
+      "ok": true,
+      "detail": "report=0.0"
+    },
+    {
+      "check": "median_matches_C",
+      "ok": true,
+      "detail": "report=7.0 recomputed=7.0"
+    },
+    {
+      "check": "sample_size_matches_groups",
+      "ok": true,
+      "detail": "sample_size=13"
+    },
+    {
+      "check": "p_value_in_range",
+      "ok": true,
+      "detail": "p=None"
+    },
+    {
+      "check": "statistic_finite",
+      "ok": true,
+      "detail": "statistic=None"
+    },
+    {
+      "check": "figure_exists_png",
+      "ok": true,
+      "detail": "figures/fig1.png"
+    },
+    {
+      "check": "figure_exists_pdf",
+      "ok": true,
+      "detail": "figures/fig1.pdf"
+    },
+    {
+      "check": "figure_exists_svg",
+      "ok": true,
+      "detail": "figures/fig1.svg"
+    }
+  ]
+}

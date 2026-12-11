@@ -1,0 +1,30 @@
+{
+  "case_id": "unknown",
+  "status": "failed",
+  "errors": [
+    {
+      "type": "run_error",
+      "reason": "case.json is not valid JSON",
+      "detail": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    }
+  ],
+  "interpretation": {
+    "text": "Could not run the analysis: case.json is not valid JSON. Detail: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "statistical_significance": "not assessed",
+    "caveats": [
+      "no analysis was produced"
+    ]
+  },
+  "uncertainty": [
+    "no analysis was produced"
+  ],
+  "anomalies": [
+    {
+      "type": "run_error",
+      "detail": "case.json is not valid JSON"
+    }
+  ],
+  "change_records": [],
+  "sources": [],
+  "figures": []
+}

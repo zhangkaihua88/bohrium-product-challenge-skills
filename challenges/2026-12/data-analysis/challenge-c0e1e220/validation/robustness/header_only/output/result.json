@@ -1,0 +1,89 @@
+{
+  "case_id": "h",
+  "status": "insufficient_input",
+  "descriptive_statistics": null,
+  "test_results": null,
+  "interpretation": "No data table could be loaded from the case, so no statistics were computed.",
+  "canonical": {
+    "case_id": "h",
+    "status": "insufficient_input",
+    "data_dictionary": {},
+    "sources": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "fa91e58c4f6d98ec7cdcb504a083919c92cfcb627eab14e31d018e23aa1d1713",
+        "rows": 0,
+        "columns": [
+          "group",
+          "value"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ],
+    "anomalies": [
+      {
+        "type": "no_data",
+        "detail": "no readable data table was found in the case"
+      }
+    ],
+    "uncertainty": [],
+    "change_records": [],
+    "quality_checks": {
+      "p_value_in_range": true,
+      "descriptive_present": false,
+      "effect_size_present": false,
+      "ci_present": false,
+      "no_silent_deletion": null,
+      "figures": []
+    },
+    "figures": [],
+    "notes": [],
+    "interpretation": {
+      "text": "No data table could be loaded from the case, so no statistics were computed.",
+      "statistical_significance": "not assessed (no data)",
+      "caveats": [
+        "input missing or unreadable"
+      ]
+    },
+    "code_path": "code/stat_case.py",
+    "input_manifest": [
+      {
+        "path": "data.csv",
+        "role": "primary",
+        "sha256": "fa91e58c4f6d98ec7cdcb504a083919c92cfcb627eab14e31d018e23aa1d1713",
+        "rows": 0,
+        "columns": [
+          "group",
+          "value"
+        ],
+        "query": null,
+        "table": "data",
+        "kind": "file"
+      }
+    ]
+  },
+  "output_contract_echo": {
+    "fields": [
+      "case_id",
+      "status",
+      "descriptive_statistics",
+      "test_results",
+      "interpretation"
+    ],
+    "resolved": {
+      "case_id": "case_id",
+      "status": "status",
+      "interpretation": "interpretation"
+    },
+    "unresolved": [
+      "descriptive_statistics",
+      "test_results"
+    ],
+    "missing_required": [],
+    "best_effort": [],
+    "schema_recognized": true
+  }
+}

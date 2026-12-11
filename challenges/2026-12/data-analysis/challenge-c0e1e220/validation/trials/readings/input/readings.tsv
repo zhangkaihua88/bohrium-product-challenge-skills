@@ -1,0 +1,13 @@
+arm	vial	signal
+Control	01	-4
+Control	01	-2
+Control	1	-1
+Control	02	-2
+Low dose	A	-0.3
+Low dose	B	0.2
+Low dose	B	0.4
+Low dose	C	0.9
+Long exposure	A	1
+Long exposure	B	NA
+Long exposure	B	1.8
+Long exposure	C	2.2

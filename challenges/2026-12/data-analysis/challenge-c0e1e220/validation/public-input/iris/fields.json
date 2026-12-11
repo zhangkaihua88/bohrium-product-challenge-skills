@@ -1,0 +1,31 @@
+{
+  "schema": {
+    "properties": {
+      "sepal_length": {
+        "title": "Sepal length",
+        "unit": "cm",
+        "type": "number"
+      },
+      "sepal_width": {
+        "title": "Sepal width",
+        "unit": "cm",
+        "type": "number"
+      },
+      "petal_length": {
+        "title": "Petal length",
+        "unit": "cm",
+        "type": "number"
+      },
+      "petal_width": {
+        "title": "Petal width",
+        "unit": "cm",
+        "type": "number"
+      },
+      "species": {
+        "title": "Species",
+        "type": "string",
+        "role": "group"
+      }
+    }
+  }
+}
