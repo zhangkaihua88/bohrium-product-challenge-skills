@@ -19,6 +19,7 @@
 | 2026 年 12 月 | 科研绘图 | 文字修正与中英双语排版 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-f2630d48-v1.0.0/challenges/2026-12/scientific-plotting/challenge-f2630d48/submission) |
 | 2026 年 12 月 | 科研绘图 | 关系图的箭头校正与版面重排 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-1233bebf-v1.0.0/challenges/2026-12/scientific-plotting/challenge-1233bebf/submission) |
 | 2026 年 12 月 | 科研绘图 | 规范导出与文件检查 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-aa714625-v1.0.0/challenges/2026-12/figure/challenge-aa714625/submission) |
+| 2026 年 12 月 | 科研绘图 | 曲线图片的数据恢复与可编辑重绘 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-c429b75d-v1.0.0/challenges/2026-12/scientific-plotting/challenge-c429b75d/submission) |
 
 ## 目录约定
 
