@@ -11,6 +11,7 @@ DATE_FIELDS = ("published", "online", "print", "indexed", "imported")
 FAILURES = {"failed", "timeout", "permission_denied", "missing", "partial"}
 CAUSES = {"field_restriction", "query_terms", "time_window", "source_snapshot_gap", "identifier_conflict",
           "identifier_anomaly", "access_or_execution", "insufficient_metadata", "result_limit", "graph_gap", "unresolved"}
+CAUSES.update({"import_boundary", "mapping_error", "material_unavailable", "reference_reuse", "publication_version"})
 
 
 def endpoint(value):
@@ -47,15 +48,22 @@ def query_delta(before, after):
             for name in sorted(before.keys() | after.keys()) if before.get(name) != after.get(name)}
 
 
-def query_signature(spec):
+def query_signature(spec, observed_seeds=None):
     shape = query_shape(spec)
     if shape["mode"] != "retained":
         shape.pop("query", None)
+    canonicalizers = {"none": normalized, "titles": normalized, "seeds": endpoint, "keys": endpoint}
     for key in ("fields", "none", "seeds", "keys", "titles"):
         if isinstance(shape.get(key), list):
-            shape[key] = sorted(set(shape[key]))
+            canon = canonicalizers.get(key, str)
+            shape[key] = sorted({canon(value) for value in shape[key]})
     if "all" in shape:
-        shape["all"] = sorted({tuple(sorted(set(group))) for group in shape["all"]})
+        shape["all"] = sorted({tuple(sorted({normalized(value) for value in group})) for group in shape["all"]})
+    if shape["mode"] == "citations" and isinstance(shape.get("seeds"), str):
+        if observed_seeds is not None:
+            shape["seeds"] = sorted(observed_seeds)
+        elif shape["seeds"] == "parent_new_hits":
+            shape["seed_parent"] = spec.get("parent")
     shape["status"] = spec.get("status", "ok")
     shape["complete"] = spec.get("complete", False)
     return fingerprint(shape)
@@ -78,6 +86,11 @@ def validate_query(spec):
         raise ValueError(f"{spec['id']}: unknown replay mode")
     if shape["mode"] == "retained" and not isinstance(spec.get("pages", []), list):
         raise ValueError(f"{spec['id']}: retained pages must be a list")
+    if "diagnostic_filter" in spec:
+        probe = spec["diagnostic_filter"]
+        if shape["mode"] != "retained" or not isinstance(probe, dict) or "diagnostic_filter" in probe:
+            raise ValueError(f"{spec['id']}: diagnostic_filter requires a retained query and local clause descriptor")
+        validate_query({**probe, "mode": "filter", "query": spec["query"], "id": spec["id"]})
     if spec.get("completion_boundary", "retained_scope") not in {"retained_scope", "all_results"}:
         raise ValueError(f"{spec['id']}: invalid completion boundary")
     if shape["mode"] == "filter":
@@ -104,7 +117,9 @@ def validate_query(spec):
         seeds = shape.get("seeds")
         if shape.get("direction") not in {"backward", "forward"}:
             raise ValueError(f"{spec['id']}: specify cited or citing direction")
-        if seeds != "baseline_hits" and (not isinstance(seeds, list) or not seeds or any(not endpoint(key) for key in seeds)):
+        if seeds == "parent_new_hits" and (spec.get("phase") != "supplement" or not spec.get("parent")):
+            raise ValueError(f"{spec['id']}: parent_new_hits needs a parent query and supplement phase")
+        if seeds not in ("baseline_hits", "parent_new_hits") and (not isinstance(seeds, list) or not seeds or any(not endpoint(key) for key in seeds)):
             raise ValueError(f"{spec['id']}: supply retained citation seeds")
     limit = shape.get("limit")
     if limit is not None and (type(limit) is not int or limit < 1 or shape["mode"] == "retained"):
@@ -144,20 +159,22 @@ def evaluate_filter(row, shape):
     if span is None:
         checks.append({"code": "insufficient_metadata", **facts})
     elif (start and span[1] < start) or (end and span[0] > end):
-        checks.append({"code": "time_window", **facts})
+        checks.append({"code": "import_boundary" if field == "imported" else "time_window", **facts})
     elif (start and span[0] < start) or (end and span[1] > end):
         checks.append({"code": "insufficient_metadata", "issue": "date precision overlaps window boundary", **facts})
     return checks
 
 
 class Replay:
-    def __init__(self, store, source_specs, graph_spec, matcher):
+    def __init__(self, store, source_specs, graph_spec, matcher, reference_coordinates=()):
         self.store, self.matcher = store, matcher
+        self.reference_coordinates = set(reference_coordinates)
         self.sources = {}
         for spec in source_specs:
             source_id = spec["id"]
             status = spec.get("status", "ok")
             rows, errors = store.pages(spec.get("pages", []), source_id)
+            rows = self.exclude_reference_rows(rows, errors)
             if status == "ok" and errors:
                 status = "partial"
             closed = status == "ok" and spec.get("complete") is True and (bool(spec.get("pages")) or spec.get("closed_empty") is True)
@@ -172,16 +189,26 @@ class Replay:
                                        "access_detail": spec.get("detail"), "endpoint": spec.get("endpoint")}
         self.graph = self.load_graph(graph_spec)
 
+    def exclude_reference_rows(self, rows, issues):
+        kept = []
+        for row in rows:
+            if row["locator"] in self.reference_coordinates:
+                issues.append({"location": row["locator"], "issue": "same evidence row assigned to reference and retrieval roles",
+                               "kind": "reference_reuse"})
+            else:
+                kept.append(row)
+        return kept
+
     def load_graph(self, spec):
         if not isinstance(spec, dict):
-            return {"edges": [], "issues": [{"location": "manifest.json#/graph", "issue": "invalid graph descriptor"}],
+            return {"edges": [], "unresolved_references": [], "issues": [{"location": "manifest.json#/graph", "issue": "invalid graph descriptor"}],
                     "complete": False, "locator": "manifest.json#/graph"}
         pages = spec.get("pages", [])
         if isinstance(pages, list):
             rows, errors = self.store.pages(pages, "graph", normalize=False)
         else:
             rows, errors = [], [{"location": "manifest.json#/graph/pages", "issue": "graph pages must be a list"}]
-        edges = []
+        edges, unresolved = [], []
         for row in rows:
             citing, cited = endpoint(row.get("citing")), endpoint(row.get("cited"))
             if not citing or not cited or citing == cited:
@@ -197,14 +224,18 @@ class Replay:
                     continue
                 for reference in row["references"]:
                     citing = f"doi:{row['ids']['doi']}"
-                    if citing != reference["target"]:
+                    location = f"{row['locator']}/reference/{reference['index']}"
+                    if not reference["target"]:
+                        unresolved.append({"citing": citing, "locator": location, "label": reference["label"]})
+                    elif citing != reference["target"]:
                         edges.append({"citing": citing, "cited": reference["target"],
-                                      "locator": f"{row['locator']}/reference/{reference['index']}/DOI"})
+                                      "locator": location})
         complete = spec.get("complete") is True and bool(spec.get("locator")) and not errors
-        return {"edges": edges, "issues": errors, "complete": complete, "locator": spec.get("locator")}
+        return {"edges": edges, "unresolved_references": unresolved, "issues": errors,
+                "complete": complete, "locator": spec.get("locator")}
 
-    def citations(self, shape, rows, baseline_seeds):
-        seeds = baseline_seeds if shape["seeds"] == "baseline_hits" else {endpoint(seed) for seed in shape["seeds"]}
+    def citations(self, shape, rows, observed_seeds):
+        seeds = observed_seeds if isinstance(shape["seeds"], str) else {endpoint(seed) for seed in shape["seeds"]}
         seed_key, target_key = ("citing", "cited") if shape["direction"] == "backward" else ("cited", "citing")
         by_target = defaultdict(list)
         for edge in self.graph["edges"]:
@@ -227,18 +258,20 @@ class Replay:
                 hits.append(row)
                 paths[row["locator"]] = [edge for key in sorted(keys) for edge in by_target[key]]
         missing = {key: by_target[key] for key in sorted(by_target.keys() - found - ambiguous.keys())}
+        unresolved = [item for item in self.graph["unresolved_references"] if shape["direction"] == "forward" or item["citing"] in seeds]
         return hits, {"direction": shape["direction"], "seeds": sorted(seeds), "paths": paths,
-                      "unresolved_endpoints": missing, "ambiguous_endpoints": ambiguous}
+                      "unresolved_endpoints": missing, "ambiguous_endpoints": ambiguous, "unresolved_references": unresolved}
 
     def execute(self, spec, baseline_seeds):
         shape = query_shape(spec)
         source = self.sources[spec["source"]]
         mode = shape["mode"]
         status = spec.get("status", "ok")
-        checks, graph, page_details = {}, None, []
+        checks, graph, page_details, truncated = {}, None, [], 0
         if mode == "retained":
             pages = spec.get("pages", [])
             rows, errors = self.store.pages(pages, source["id"])
+            rows = self.exclude_reference_rows(rows, errors)
             page_details = self.store.page_details(pages)
             reported = {item["reported_total"] for item in page_details if type(item.get("reported_total")) is int}
             numbered = [item["page"] for item in page_details if item["page"] is not None]
@@ -246,6 +279,8 @@ class Replay:
                 errors.append({"location": spec.get("locator"), "issue": "declared page sequence must start at 1 and be consecutive"})
             if spec.get("completion_boundary") == "all_results" and (len(reported) > 1 or (reported and max(reported) > len(rows))):
                 errors.append({"location": spec.get("locator"), "issue": "recorded pages do not account for the source result total"})
+            if spec.get("completion_boundary") == "all_results" and page_details and page_details[-1].get("next_page_token_present") and not reported:
+                errors.append({"location": page_details[-1]["locator"], "issue": "unresolved pagination with a continuation token and no result total"})
             if not pages and status == "ok":
                 errors.append({"location": spec.get("locator"), "issue": "retained result page missing"})
             complete = spec.get("complete") is True and not errors
@@ -275,12 +310,18 @@ class Replay:
             else:
                 rows, graph = self.citations(shape, rows, baseline_seeds)
                 complete = (complete and self.graph["complete"] and bool(graph["seeds"]) and
-                            not graph["unresolved_endpoints"] and not graph["ambiguous_endpoints"])
+                            not graph["unresolved_endpoints"] and not graph["ambiguous_endpoints"] and not graph["unresolved_references"])
                 errors.extend(self.graph["issues"])
             if shape.get("limit") and len(rows) > shape["limit"]:
-                for row in rows[shape["limit"]:]:
+                dropped = rows[shape["limit"]:]
+                truncated = len(dropped)
+                for row in dropped:
                     checks[row["locator"]] = [{"code": "result_limit", "limit": shape["limit"]}]
                 rows = rows[:shape["limit"]]
+                if graph:
+                    graph["paths_beyond_limit"] = {row["locator"]: graph["paths"].pop(row["locator"], []) for row in dropped}
+                if spec.get("completion_boundary") != "retained_scope":
+                    complete = False
         if status == "ok" and (errors or not complete):
             status = "partial"
         if status == "ok" and not rows:
@@ -290,5 +331,6 @@ class Replay:
                   "captured_at": spec.get("captured_at", source["captured_at"]), "detail": spec.get("detail"),
                   "source_scope": source["scope"], "source_endpoint": source["endpoint"], "issues": errors, "row_count": len(rows),
                   "row_locations": [row["locator"] for row in rows], "graph": graph, "retained_pages": page_details,
+                  "truncated_rows": truncated,
                   "completion_boundary": spec.get("completion_boundary", "retained_scope")}
         return {"ledger": ledger, "rows": rows, "blockers": checks}

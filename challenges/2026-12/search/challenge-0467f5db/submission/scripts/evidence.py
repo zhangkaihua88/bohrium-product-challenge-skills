@@ -26,7 +26,12 @@ def pointer(value, path):
         raise ValueError(f"expected a JSON pointer, got {path!r}")
     for field in path.split("/")[1:]:
         key = field.replace("~1", "/").replace("~0", "~")
-        value = value[int(key)] if isinstance(value, list) else value[key]
+        if isinstance(value, list):
+            if not re.fullmatch(r"0|[1-9][0-9]*", key):
+                raise ValueError(f"invalid JSON array index {key!r}")
+            value = value[int(key)]
+        else:
+            value = value[key]
     return value
 
 
@@ -120,11 +125,13 @@ def author_name(value):
 
 def normalize_row(original, locator, source, fields=None):
     row = dict(original)
+    mapping_issues = []
     for name, path in (fields or {}).items():
         try:
             row[name] = pointer(original, path)
         except (KeyError, IndexError, TypeError):
             row[name] = None
+            mapping_issues.append(f"unmapped_field:{name}")
     raw_ids = {key: value for key, value in dict(row.get("identifiers") or {}).items() if value}
     supplied_ids = [(key.casefold(), value) for key, value in raw_ids.items()]
     for key in ("doi", "pmid", "pmcid", "arxiv"):
@@ -138,7 +145,7 @@ def normalize_row(original, locator, source, fields=None):
     if row.get("source") == "PMC" and row.get("id"):
         raw_ids.setdefault("pmcid", row["id"])
         supplied_ids.append(("pmcid", row["id"]))
-    ids, problems = {}, []
+    ids, problems = {}, mapping_issues
     for key, value in supplied_ids:
         parsed = identifier(key, value)
         if parsed:
@@ -178,10 +185,17 @@ def normalize_row(original, locator, source, fields=None):
         raw_keywords if isinstance(raw_keywords, list) else [raw_keywords]
     )]
     references = []
-    for index, entry in enumerate(row.get("reference") or []):
-        doi = identifier("doi", entry.get("DOI")) if isinstance(entry, dict) else ""
-        if doi:
-            references.append({"target": f"doi:{doi}", "index": index})
+    citations = row.get("reference") or []
+    if not isinstance(citations, list):
+        problems.append("invalid_reference_list")
+        citations = []
+    for index, entry in enumerate(citations):
+        keys = entry if isinstance(entry, dict) else {}
+        doi = identifier("doi", keys.get("DOI") or keys.get("doi"))
+        pmid = identifier("pmid", keys.get("PMID") or keys.get("pmid"))
+        target = f"doi:{doi}" if doi else f"pmid:{pmid}" if pmid else None
+        references.append({"target": target, "index": index,
+                           "label": plain(keys.get("article-title") or keys.get("unstructured") or entry)[:300]})
     return {
         "record_id": plain(row.get("record_id") or row.get("ref_id") or row.get("paper_id") or row.get("id")),
         "locator": locator, "origin_locator": plain(row.get("locator") or row.get("evidence")),
@@ -193,6 +207,7 @@ def normalize_row(original, locator, source, fields=None):
         "url": plain(row.get("url") or row.get("URL")),
         "eligibility": plain(row.get("eligibility")), "reason": plain(row.get("reason") or row.get("inclusion_reason")),
         "publication_status": plain(row.get("publication_status") or row.get("notice_status")) or "unknown",
+        "record_type": plain(row.get("record_type") or row.get("type") or row.get("pubType")),
         "access": plain(row.get("access") or row.get("full_text_access")) or "unknown",
         "problems": sorted(set(problems)), "references": references,
         "identifier_observations": [{"namespace": key, "value": value} for key, value in supplied_ids],
@@ -280,8 +295,10 @@ class EvidenceStore:
             try:
                 page = self.page(spec)
             except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-                errors.append({"location": spec.get("path", spec.get("locator")), "issue": str(error)})
+                kind = "material_missing" if isinstance(error, FileNotFoundError) else "material_unreadable" if isinstance(error, OSError) else "mapping_error"
+                errors.append({"location": spec.get("path", spec.get("locator")), "issue": str(error), "kind": kind})
                 continue
+            starting_row = len(rows)
             for locator, row in page:
                 if locator in seen:
                     errors.append({"location": locator, "issue": "duplicate evidence page or selector overlap"})
@@ -296,6 +313,12 @@ class EvidenceStore:
                     errors.append({"location": locator, "issue": f"invalid record: {error}"})
                     continue
                 rows.append(item)
+            loaded = rows[starting_row:]
+            if normalize and loaded and isinstance(spec.get("fields"), dict):
+                for name, selector in spec["fields"].items():
+                    if all(f"unmapped_field:{name}" in row["problems"] for row in loaded):
+                        errors.append({"location": page[0][0], "issue": f"mapped {name} is absent at {selector} in every retained row",
+                                       "kind": "mapping_error"})
         return rows, errors
 
     def page_details(self, specs):

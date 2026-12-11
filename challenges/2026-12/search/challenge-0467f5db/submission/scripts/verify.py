@@ -19,6 +19,11 @@ def verify_audit(audit, store=None):
     if matrix_refs != [row["ref_id"] for row in reference["records"]] or len(set(matrix_refs)) != len(matrix_refs):
         errors.append("matrix does not mirror the frozen reference set")
     runs = {run["id"]: run for run in audit["runs"]}
+    if len(runs) != len(audit["runs"]):
+        errors.append("duplicate executed query IDs")
+    locked_eligibility = {row["ref_id"]: row["eligibility"] for row in reference["records"]}
+    if any(row["eligibility"] != locked_eligibility.get(row["ref_id"]) for row in matrix):
+        errors.append("matrix eligibility differs from the reference lock")
     hit_by_run = {run_id: set() for run_id in runs}
     for row in matrix:
         if [cell["run_id"] for cell in row["runs"]] != list(runs):
@@ -79,6 +84,8 @@ def verify_audit(audit, store=None):
         if len(reported) != len(expected_omissions) or {entry["ref_id"] for entry in reported} != expected_omissions:
             errors.append(f"{phase}: omission list disagrees with the matrix")
         for item in reported:
+            if not item["findings"] and (item["state"] == "miss" or item.get("cause_status") not in {"no_in_scope_query", "no_query_executed"}):
+                errors.append(f"{phase}/{item['ref_id']}: missing attribution or an explicit observation limit")
             for finding in item["findings"]:
                 query = runs.get(finding["run_id"])
                 if (not query or query["operation"]["source"] != finding["source"] or not finding["evidence"]
@@ -88,6 +95,13 @@ def verify_audit(audit, store=None):
     if (audit["coverage"]["added_reference_hits"] != added or
             audit["coverage"]["confirmed_gain_fraction"] != (len(added) / total if total else None)):
         errors.append("final gain disagrees with observed hit sets")
+    if "recovered_confirmed_omissions" in audit["coverage"]:
+        before_states = {row["ref_id"]: row["baseline_state"] for row in matrix}
+        confirmed_misses = sorted(ref_id for ref_id in added if before_states[ref_id] == "miss")
+        resolved_unknown = sorted(set(added) - set(confirmed_misses))
+        if (audit["coverage"]["recovered_confirmed_omissions"] != confirmed_misses or
+                audit["coverage"].get("resolved_unobserved_or_review") != resolved_unknown):
+            errors.append("gain breakdown disagrees with baseline omission states")
     if store is not None:
         for location, record in audit["evidence_files"].items():
             try:
@@ -113,6 +127,16 @@ def matches_type(value, expected):
     if expected in {"integer", "number"} and isinstance(value, bool):
         return False
     return isinstance(value, TYPES[expected])
+
+
+def array_item_rule(rule, index):
+    prefix = rule.get("prefixItems")
+    if isinstance(prefix, list) and index < len(prefix):
+        return prefix[index]
+    items = rule.get("items")
+    if isinstance(items, list):
+        return items[index] if index < len(items) else rule.get("additionalItems")
+    return items
 
 
 def verify_schema(value, rule, path, errors, warnings, schema=None, depth=0):
@@ -205,15 +229,9 @@ def verify_schema(value, rule, path, errors, warnings, schema=None, depth=0):
     if isinstance(value, list):
         if isinstance(rule.get("minItems"), int) and len(value) < rule["minItems"]:
             errors.append(f"{path}: too few items")
-        if "items" in rule:
+        if "items" in rule or "prefixItems" in rule:
             for i, item in enumerate(value):
-                items = rule["items"]
-                if isinstance(items, list):
-                    items = items[i] if i < len(items) else rule.get("additionalItems")
-                check(item, items, f"{path}/{i}")
-        if isinstance(rule.get("prefixItems"), list):
-            for i, (item, item_rule) in enumerate(zip(value, rule["prefixItems"])):
-                check(item, item_rule, f"{path}/{i}")
+                check(item, array_item_rule(rule, i), f"{path}/{i}")
     if isinstance(value, dict):
         properties = rule.get("properties", {})
         required = rule.get("required", [])
@@ -228,6 +246,8 @@ def verify_schema(value, rule, path, errors, warnings, schema=None, depth=0):
         for key, item in value.items():
             if key in properties:
                 check(item, properties[key], f"{path}/{key}")
+            elif key == "case_id" and path == "$":
+                continue
             elif "patternProperties" not in rule:
                 check(item, rule.get("additionalProperties"), f"{path}/{key}")
 
@@ -261,9 +281,28 @@ def case_metadata(case):
             for key in ("case_id", "output_contract", "budget", "constraints", "supplement_queries", "supplement_query_budget", "total_queries"):
                 if key in node and node[key] is not None:
                     metadata.setdefault(key, node[key])
-            next_nodes.extend(node[name] for name in ("case", "task", "metadata", "meta", "spec", "input") if name in node)
+            next_nodes.extend(node[name] for name in ("case", "task", "metadata", "meta", "spec", "input", "inputs", "coverage_audit", "search_audit") if name in node)
         nodes = next_nodes
     return metadata
+
+
+def contract_schema(contract, warnings):
+    if isinstance(contract, dict):
+        wrappers = [contract[key] for key in ("result.json", "result_json", "schema") if isinstance(contract.get(key), (dict, list))]
+        if len(wrappers) == 1 and not any(name in contract for name in ("properties", "fields", "required")):
+            contract = wrappers[0]
+    if isinstance(contract, dict) and any(key in contract for key in ("properties", "required", "$ref", "oneOf", "anyOf", "allOf")):
+        rule = {**contract}
+        if rule.get("additionalProperties") is False:
+            rule["properties"] = {"case_id": {}, **rule.get("properties", {})}
+        return rule
+    fields = contract.get("fields", contract.get("required_fields", contract)) if isinstance(contract, dict) else contract
+    rules = field_map(fields, warnings)
+    required = [key for key, value in rules.items() if not isinstance(value, dict) or (
+        value.get("required") is not False and value.get("optional") is not True)]
+    if not rules:
+        warnings.append("No case-specific output field could be checked. Inspect the original output contract.")
+    return {"properties": rules, "required": required}
 
 
 def verify_result(case, result):
@@ -277,20 +316,6 @@ def verify_result(case, result):
             errors.append("case_id missing from result")
     elif "case_id" not in result or result["case_id"] != metadata["case_id"]:
         errors.append("result case_id differs from case.json")
-    contract = metadata.get("output_contract")
-    if isinstance(contract, dict) and any(key in contract for key in ("properties", "required", "$ref", "oneOf", "anyOf", "allOf")):
-        rule = {**contract}
-        if rule.get("additionalProperties") is False:
-            rule["properties"] = {"case_id": {}, **rule.get("properties", {})}
-        verify_schema(result, rule, "$", errors, warnings)
-    else:
-        fields = contract
-        if isinstance(contract, dict):
-            fields = contract.get("fields", contract.get("required_fields", contract))
-        rules = field_map(fields, warnings)
-        required = [key for key, value in rules.items() if not isinstance(value, dict) or (
-            value.get("required") is not False and value.get("optional") is not True)]
-        if not rules:
-            warnings.append("No case-specific output field could be checked. Inspect the original output contract.")
-        verify_schema(result, {"properties": rules, "required": required}, "$", errors, warnings)
+    rule = contract_schema(metadata.get("output_contract"), warnings)
+    verify_schema(result, rule, "$", errors, warnings)
     return errors, list(dict.fromkeys(warnings))

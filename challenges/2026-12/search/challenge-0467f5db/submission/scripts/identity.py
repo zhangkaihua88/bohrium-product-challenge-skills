@@ -7,7 +7,11 @@ from evidence import fingerprint, normalized
 
 
 def bib_key(row):
-    title, author, year = normalized(row["title"]), normalized(row["first_author"]), row["year"]
+    title, name, year = normalized(row["title"]), row["first_author"], row["year"]
+    if name.count(",") == 1:
+        family, given = name.split(",")
+        name = f"{given} {family}"
+    author = normalized(name)
     return (title, author, year) if len(title) >= 12 and author and year else None
 
 
@@ -28,6 +32,45 @@ def shares_id(left, right):
 
 def identifier_conflict(row):
     return any(problem.startswith("conflicting_") for problem in row["problems"])
+
+
+def malformed_identifier(row):
+    return any(problem in {"unrecognized_doi", "unrecognized_pmid", "unrecognized_pmcid", "unrecognized_arxiv"}
+               for problem in row["problems"])
+
+
+def publication_form(row):
+    kind = normalized(row["record_type"])
+    if kind in {"preprint", "posted content", "working paper"}:
+        return "preprint"
+    if kind in {"journal article", "research article", "version of record", "published article"}:
+        return "published"
+    return None
+
+
+def author_tokens(value):
+    words = normalized(value).split()
+    if len(words) < 2:
+        return {tuple(words)} if words else set()
+    # These keys only propose an identity review, never a confirmed alignment.
+    return {(words[-1], words[0][0]), (words[0], words[-1][0]), tuple(words)}
+
+
+def near_title(left, right):
+    if not left or not right:
+        return False
+    shorter, longer = sorted((left, right), key=len)
+    return (len(shorter) >= 22 and longer.startswith(shorter + " ")) or (
+        SequenceMatcher(None, left, right, autojunk=False).ratio() >= 0.90)
+
+
+def doi_review_key(doi):
+    # A punctuation variant is a review hint. Literal DOI suffixes remain distinct.
+    stem = doi.rstrip(".,;:")
+    for closing, opening in ((")", "("), ("]", "["), ("}", "{")):
+        if stem.endswith(closing) and stem.count(closing) > stem.count(opening):
+            stem = stem[:-1]
+    return stem
 
 
 def evidence_locations(row):
@@ -62,8 +105,17 @@ def cluster(rows, doi_only=False):
             for namespace, value in rows[i]["ids"].items():
                 ids[namespace].add(value)
         conflicting = sorted(namespace for namespace, values in ids.items() if len(values) > 1)
-        if conflicting or any(identifier_conflict(rows[i]) for i in component):
-            ambiguous.append({"locations": [rows[i]["locator"] for i in component], "namespaces": conflicting})
+        guarded = [i for i in component if malformed_identifier(rows[i]) or publication_form(rows[i])]
+        unsupported = []
+        for i in guarded:
+            others = [rows[j] for j in component if j != i and not shares_id(rows[i]["ids"], rows[j]["ids"])]
+            if others and malformed_identifier(rows[i]):
+                unsupported.append("malformed_identifier_bridge")
+            if publication_form(rows[i]) and any(publication_form(row) and publication_form(row) != publication_form(rows[i]) for row in others):
+                unsupported.append("publication_form_bridge")
+        if conflicting or unsupported or any(identifier_conflict(rows[i]) for i in component):
+            ambiguous.append({"locations": [rows[i]["locator"] for i in component], "namespaces": conflicting,
+                              "issues": sorted(set(unsupported))})
             groups.extend([[i] for i in component])
         else:
             groups.append(component)
@@ -82,6 +134,7 @@ def freeze(spec, store):
     if default not in {"include", "exclude", "pending"}:
         raise ValueError("invalid default eligibility")
     rows, issues = store.pages(spec["pages"], "reference")
+    material_status = ("partial" if rows else "unavailable") if issues or not spec["pages"] else "complete"
     for row in rows:
         decision = row["eligibility"] or default
         if decision not in {"include", "exclude", "pending"}:
@@ -122,7 +175,7 @@ def freeze(spec, store):
                "members": records}
         refs.append(ref)
     payload = {"basis": spec["basis"], "version": spec["version"], "locator": spec["locator"],
-               "description": spec["description"], "raw_rows": len(rows), "records": refs,
+               "description": spec["description"], "raw_rows": len(rows), "material_status": material_status, "records": refs,
                "ambiguous_components": ambiguous, "issues": issues, "source_files": dict(store.files),
                "reference_spec_sha256": fingerprint(spec)}
     payload["sha256"] = fingerprint(payload)
@@ -135,18 +188,22 @@ class Matcher:
         self.index = defaultdict(set)
         self.title_index = defaultdict(set)
         self.author_year_index = defaultdict(set)
+        self.doi_review = defaultdict(set)
         self.decisions = defaultdict(list)
         for decision in decisions:
             self.decisions[decision["location"]].append(decision)
         for ref in refs:
             ref_id = ref["ref_id"]
+            if doi := ref["ids"].get("doi"):
+                self.doi_review[doi_review_key(doi)].add(ref_id)
             for row in ref["members"]:
                 for key in identity_keys(row):
                     self.index[key].add(ref_id)
                 if title := normalized(row["title"]):
                     self.title_index[title].add(ref_id)
-                if row["first_author"] and row["year"]:
-                    self.author_year_index[normalized(row["first_author"]), row["year"]].add(ref_id)
+                if row["year"]:
+                    for author in author_tokens(row["first_author"]):
+                        self.author_year_index[author, row["year"]].add(ref_id)
 
     def _decision(self, row, ref_id):
         ref = self.refs[ref_id]
@@ -154,11 +211,11 @@ class Matcher:
         if len(decision) != 1:
             return None
         decision = decision[0]
-        ref_locations = {loc for member in ref["members"] for loc in evidence_locations(member)}
+        ref_locations = {member["locator"] for member in ref["members"]} - {row["locator"]}
         evidence = decision.get("evidence", [])
         if (decision.get("decision") in {"accept", "reject"} and decision.get("reason") and isinstance(evidence, list)
                 and all(isinstance(loc, str) for loc in evidence)
-                and ref_locations.intersection(evidence) and set(evidence_locations(row)).intersection(evidence)):
+                and row["locator"] in evidence and ref_locations.intersection(evidence)):
             return decision
         return None
 
@@ -166,18 +223,19 @@ class Matcher:
         ids, bibliography, weak = set(), set(), set()
         for key in identity_keys(row):
             (ids if key[0] == "id" else bibliography).update(self.index[key])
+        doi = row["ids"].get("doi", "")
+        punctuation = self.doi_review.get(doi_review_key(doi), set()) - ids if doi else set()
         title = normalized(row["title"])
         if title:
             weak.update(self.title_index[title])
-        author = normalized(row["first_author"])
-        if len(title) >= 20 and author and row["year"]:
-            for ref_id in self.author_year_index[author, row["year"]]:
-                if any(SequenceMatcher(None, title, normalized(member["title"]), autojunk=False).ratio() >= 0.90
-                       for member in self.refs[ref_id]["members"]):
+        if len(title) >= 20 and row["year"]:
+            possible = set().union(*(self.author_year_index[author, row["year"]] for author in author_tokens(row["first_author"])))
+            for ref_id in possible:
+                if any(near_title(title, normalized(member["title"])) for member in self.refs[ref_id]["members"]):
                     weak.add(ref_id)
         manual = {item.get("ref_id") for item in self.decisions[row["locator"]]} & self.refs.keys()
         matches = []
-        for ref_id in sorted(ids | bibliography | weak | manual):
+        for ref_id in sorted(ids | bibliography | weak | manual | punctuation):
             ref = self.refs[ref_id]
             overlap = sorted(namespace for namespace in row["ids"].keys() & ref["ids"].keys()
                              if row["ids"][namespace] == ref["ids"][namespace])
@@ -188,12 +246,20 @@ class Matcher:
             if decision:
                 alignment.update(state="hit" if decision["decision"] == "accept" else "rejected",
                                  method="adjudicated", decision=decision)
+            elif ref_id in punctuation and incompatible == ["doi"]:
+                alignment.update(state="review", method="doi_punctuation_review")
             elif incompatible or identifier_conflict(row) or (ref["identity_conflict"] and ref_id in ids | bibliography):
                 alignment.update(state="review", method="identifier_conflict")
             elif ref_id in ids:
                 alignment.update(state="hit", method="exact_identifier")
             elif ref_id in bibliography:
-                alignment.update(state="hit", method="exact_title_first_author_year")
+                members = ref["members"]
+                if malformed_identifier(row) or any(malformed_identifier(member) for member in members):
+                    alignment.update(state="review", method="identifier_anomaly")
+                elif publication_form(row) and any(publication_form(member) and publication_form(member) != publication_form(row) for member in members):
+                    alignment.update(state="review", method="publication_version_review")
+                else:
+                    alignment.update(state="hit", method="exact_title_first_author_year")
             elif ref_id in weak or ref_id in manual:
                 alignment.update(state="review", method="bibliographic_review")
             matches.append(alignment)

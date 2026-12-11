@@ -5,6 +5,7 @@ from collections import defaultdict
 from evidence import fingerprint, normalized
 from identity import cluster, evidence_locations, freeze
 from identity import Matcher
+from repairs import local_plans, validate_policy
 from retrieval import CAUSES, FAILURES, Replay, endpoint, evaluate_filter, query_delta, query_shape, query_signature, row_endpoints, validate_query
 
 
@@ -68,6 +69,7 @@ def validate_manifest(manifest):
     for decision in manifest.get("adjudications", []):
         if not isinstance(decision.get("location"), str) or not isinstance(decision.get("ref_id"), str):
             raise ValueError("adjudication needs a candidate location and reference ID")
+    validate_policy(manifest.get("local_repair"), run_specs)
     return run_specs, budget
 
 
@@ -124,7 +126,7 @@ def run_cell(ref, execution):
         state = "review"
     if state == "miss" and execution["addressed_refs"] is not None and ref["ref_id"] not in execution["addressed_refs"]:
         state = "out_of_scope"
-    if state == "miss" and not ref["matchable"]:
+    if state == "miss" and (not ref["matchable"] or ref["ref_id"] in execution["reviewable"]):
         state = "review"
     if state == "miss" and (not run["complete"] or ref["ref_id"] in execution["uncertain"]):
         state = "unobserved"
@@ -158,14 +160,28 @@ class CoverageAudit:
         self.refs = self.reference["records"]
         self.ref_index = {ref["ref_id"]: ref for ref in self.refs}
         self.matcher = Matcher(self.refs, manifest.get("adjudications", []))
-        self.replay = Replay(store, manifest.get("sources", []), manifest.get("graph", {}), self.matcher)
+        reference_coordinates = {member["locator"] for ref in self.refs for member in ref["members"]}
+        self.replay = Replay(store, manifest.get("sources", []), manifest.get("graph", {}), self.matcher, reference_coordinates)
         self.executions = {}
         self.baseline_seeds = set()
         self.rounds = []
         self.rejected_plans = []
+        self.plan_evidence = []
+
+    @staticmethod
+    def seeds_from_hits(execution, ref_ids):
+        locations = {match["location"] for ref_id in ref_ids for match in execution["alignment"][ref_id] if match["state"] == "hit"}
+        return set().union(*(row_endpoints(row) for row in execution["rows"] if row["locator"] in locations))
+
+    def observed_seeds(self, spec):
+        if spec.get("seeds") == "parent_new_hits":
+            return self.executions.get(spec.get("parent"), {}).get("new_seed_keys", set())
+        return self.baseline_seeds
 
     def execute(self, spec, predicted):
-        execution = self.replay.execute(spec, self.baseline_seeds)
+        seeds = self.observed_seeds(spec)
+        execution = self.replay.execute(spec, seeds)
+        execution["operation_signature"] = query_signature(spec, seeds)
         run = execution["ledger"]
         alignment = defaultdict(list)
         for row in execution["rows"]:
@@ -174,6 +190,7 @@ class CoverageAudit:
                 if spec["phase"] == "baseline" and match["state"] == "hit" and self.ref_index[match["ref_id"]]["eligibility"] == "include":
                     self.baseline_seeds.update(row_endpoints(row))
         execution["alignment"] = alignment
+        execution["reviewable"] = set()
         shape = run["operation"]
         execution["addressed_refs"] = None
         if shape["mode"] == "lookup":
@@ -182,6 +199,9 @@ class CoverageAudit:
             execution["addressed_refs"] = {ref["ref_id"] for ref in self.refs if any(
                 row_endpoints(row) & keys or normalized(row["title"]) in titles for row in ref["members"])}
         catalog = self.replay.sources[spec["source"]]["aligned"]
+        if shape["mode"] != "retained":
+            execution["reviewable"] = {ref_id for ref_id, entries in catalog.items()
+                                       if any(match["state"] == "review" for _, match in entries)}
         uncertain_locations = {location for location, blockers in execution["blockers"].items()
                                if blockers and all(check["code"] == "insufficient_metadata" for check in blockers)}
         execution["uncertain"] = {ref_id for ref_id, rows in catalog.items()
@@ -204,10 +224,16 @@ class CoverageAudit:
         for match in cell["matches"]:
             if match["state"] != "review":
                 continue
-            code = "identifier_conflict" if match["method"] in {"identifier_conflict", "ambiguous_work_identity"} else "insufficient_metadata"
+            code = alignment_cause(match)
             findings.append(cause(ledger, code, "observed", scope + [match["location"]], alignment=match))
         if not ledger["complete"]:
-            code = "access_or_execution" if ledger["status"] != "partial" or ledger["issues"] else "unresolved"
+            kinds = {issue.get("kind") for issue in ledger["issues"]}
+            code = "access_or_execution" if ledger["status"] in {"failed", "timeout", "permission_denied"} else "unresolved"
+            for kind, label in (("reference_reuse", "reference_reuse"), ("mapping_error", "mapping_error"),
+                                ("material_missing", "material_unavailable"), ("material_unreadable", "material_unavailable")):
+                if kind in kinds:
+                    findings.append(cause(ledger, label, "observed", scope + [issue["location"] for issue in ledger["issues"] if issue.get("kind") == kind],
+                                          status=ledger["status"]))
             findings.append(cause(ledger, code, "observed", scope + [issue["location"] for issue in ledger["issues"]],
                                   status=ledger["status"], detail=ledger["detail"], issues=ledger["issues"]))
         source = self.replay.sources[ledger["operation"]["source"]]
@@ -220,9 +246,16 @@ class CoverageAudit:
                     details = {key: value for key, value in blocker.items() if key != "code"}
                     strength = "uncertain" if code == "insufficient_metadata" else "local_replay"
                     findings.append(cause(ledger, code, strength, scope + evidence_locations(row), **details))
-            elif match["method"] == "identifier_conflict":
-                findings.append(cause(ledger, "identifier_conflict", "observed", scope + evidence_locations(row), alignment=match))
+            elif match["state"] == "review":
+                findings.append(cause(ledger, alignment_cause(match), "observed", scope + evidence_locations(row), alignment=match))
         mode = ledger["operation"]["mode"]
+        diagnostic = self.run_specs[ledger["id"]].get("diagnostic_filter")
+        if mode == "retained" and diagnostic:
+            shape = query_shape({**diagnostic, "mode": "filter"})
+            for member in ref["members"]:
+                for blocker in evaluate_filter(member, shape):
+                    findings.append(cause(ledger, blocker["code"], "reference_metadata_only", scope + evidence_locations(member),
+                                          reference_metadata_check=blocker, meaning="Hypothesis under the declared clause interpretation."))
         if mode != "retained" and source["complete"] and not source_match and not ref["identity_conflict"]:
             if ref["ids"] or any(row["title"] and row["first_author"] and row["year"] for row in ref["members"]):
                 findings.append(cause(ledger, "source_snapshot_gap", "local_replay", scope + [source["locator"]],
@@ -234,10 +267,13 @@ class CoverageAudit:
                         for blocker in blockers:
                             findings.append(cause(ledger, blocker["code"], "reference_metadata_only",
                                                   scope + evidence_locations(member), reference_metadata_check=blocker))
-        if mode == "citations" and not findings:
+        if mode == "citations":
             graph = ledger["graph"]
+            unresolved = graph["unresolved_references"]
             findings.append(cause(ledger, "graph_gap", "local_replay" if ledger["complete"] else "uncertain",
-                                  scope + [self.replay.graph["locator"]], direction=graph["direction"], seeds=graph["seeds"]))
+                                  scope + [self.replay.graph["locator"], *(item["locator"] for item in unresolved)],
+                                  direction=graph["direction"], seeds=graph["seeds"], unresolved_reference_count=len(unresolved),
+                                  unresolved_endpoints=len(graph["unresolved_endpoints"]), ambiguous_endpoints=len(graph["ambiguous_endpoints"])))
         for note in self.manifest.get("observations", []):
             if (note.get("ref_id") == ref["ref_id"] and note.get("run_id") == ledger["id"]
                     and note.get("code") in CAUSES and note.get("locator") and note.get("reason")):
@@ -264,15 +300,42 @@ class CoverageAudit:
                                "no_in_scope_query" if executions else "no_query_executed")})
         return result
 
+    def confirm_releases(self, spec, parent, predicted):
+        """Test proposed clauses on the parent's known blocked records only."""
+        observed = self.executions.get(parent)
+        child = query_shape(spec)
+        if not observed or child["mode"] != "filter" or spec.get("status", "ok") not in {"ok", "partial"}:
+            return predicted, []
+        operation = observed["ledger"]["operation"]
+        if operation["mode"] != "filter" or operation["source"] != spec["source"]:
+            return predicted, []
+        catalog = self.replay.sources[spec["source"]]["aligned"]
+        supported, evidence = [], []
+        for ref_id in predicted:
+            rows = [row for row, match in catalog[ref_id]
+                    if match["state"] == "hit" and row["locator"] in observed["blockers"]]
+            evaluated = [(row["locator"], evaluate_filter(row, child)) for row in rows]
+            released = any(not remaining for _, remaining in evaluated)
+            if released:
+                supported.append(ref_id)
+            if evaluated:
+                evidence.append({"ref_id": ref_id, "released": released,
+                                 "checks": [{"location": location, "remaining_clauses": blockers} for location, blockers in evaluated]})
+        return supported, evidence
+
     def plan(self, pending, omissions, policy):
         eligible = []
         for spec in pending:
             parent = spec.get("parent")
             if parent and parent not in self.executions:
                 continue
-            signature = query_signature(spec)
+            if (policy == "targeted" and spec.get("seeds") == "parent_new_hits" and not spec.get("required")
+                    and not self.executions[parent].get("new_seed_keys")):
+                self.rejected_plans.append({"id": spec["id"], "reason": "no_confirmed_parent_seeds"})
+                continue
+            signature = query_signature(spec, self.observed_seeds(spec))
             if policy == "targeted" and not spec.get("required") and any(
-                    query_signature(self.run_specs[run_id]) == signature for run_id in self.executions):
+                    executed["operation_signature"] == signature for executed in self.executions.values()):
                 self.rejected_plans.append({"id": spec["id"], "reason": "duplicate_operation"})
                 continue
             codes = set(spec.get("repairs", []))
@@ -280,11 +343,16 @@ class CoverageAudit:
             predicted = [item["ref_id"] for item in omissions if (targets is None or item["ref_id"] in targets)
                          and any(finding["run_id"] == parent and finding["code"] in codes and
                                  finding["strength"] != "reference_metadata_only" for finding in item["findings"])]
-            if policy == "declared" or spec.get("required") or predicted:
-                eligible.append((spec, predicted))
+            supported, probes = self.confirm_releases(spec, parent, predicted) if policy == "targeted" else (predicted, [])
+            if probes:
+                self.plan_evidence.append({"round": len(self.rounds) + 1, "id": spec["id"], "parent": parent,
+                                           "predicted_from_causes": predicted, "supported_targets": supported,
+                                           "clause_checks": probes})
+            if policy == "declared" or spec.get("required") or supported:
+                eligible.append((spec, supported, sum(item["released"] for item in probes)))
         if policy == "targeted":
-            eligible.sort(key=lambda item: (not item[0].get("required", False), -len(item[1])))
-        return eligible[0] if eligible else (None, [])
+            eligible.sort(key=lambda item: (not item[0].get("required", False), -item[2], -len(item[1])))
+        return eligible[0][:2] if eligible else (None, [])
 
     def candidates(self):
         rows_by_key, uses = {}, defaultdict(list)
@@ -338,10 +406,21 @@ class CoverageAudit:
         pending = [spec for spec in self.run_specs.values() if spec["phase"] == "supplement"]
         confirmed = set()
         for spec in baseline:
-            confirmed.update(self.execute(spec, []))
+            reached = self.execute(spec, [])
+            execution = self.executions[spec["id"]]
+            execution["new_seed_keys"] = self.seeds_from_hits(execution, reached - confirmed)
+            confirmed.update(reached)
         baseline_ids = list(self.executions)
         initial_hits = confirmed.copy()
         baseline_omissions = self.omissions(baseline_ids)
+        original_omissions = {item["ref_id"]: item["state"] for item in baseline_omissions}
+        generated = [] if baseline_only or policy == "declared" or not self.budget else local_plans(
+            self.manifest.get("local_repair"), self.executions, self.replay, original_omissions)
+        for plan in generated:
+            if plan["id"] in self.run_specs:
+                raise ValueError("generated local repair ID conflicts with the declared query IDs")
+            self.run_specs[plan["id"]] = plan
+            pending.append(plan)
         stop = "baseline_only" if baseline_only else "supplement_budget_used"
         max_rounds = 0 if baseline_only else self.budget
         for number in range(1, max_rounds + 1):
@@ -353,10 +432,15 @@ class CoverageAudit:
             pending.remove(spec)
             reached = self.execute(spec, predicted)
             added = reached - confirmed
+            execution = self.executions[spec["id"]]
+            execution["new_seed_keys"] = self.seeds_from_hits(execution, added)
             self.rounds.append({"round": number, "run_id": spec["id"], "predicted_refs": predicted,
                                 "prior_hits": sorted(confirmed), "observed_hits": sorted(reached),
                                 "new_reference_hits": sorted(added), "repeat_reference_hits": sorted(reached & confirmed),
-                                "cumulative_hits": sorted(confirmed | reached)})
+                                "cumulative_hits": sorted(confirmed | reached),
+                                "recovery_evidence": {ref_id: {"baseline_state": original_omissions.get(ref_id),
+                                                              "locations": sorted({item["location"] for item in execution["alignment"][ref_id] if item["state"] == "hit"})}
+                                                      for ref_id in sorted(added)}})
             confirmed.update(reached)
         matrix = []
         for ref in self.refs:
@@ -393,10 +477,21 @@ class CoverageAudit:
                 "runs": runs, "matrix": matrix, "candidates": results, "candidate_identity_issues": disagreements,
                 "coverage": {"baseline": before, "final": after,
                              "added_reference_hits": sorted(confirmed - initial_hits),
+                             "recovered_confirmed_omissions": sorted(ref_id for ref_id in confirmed - initial_hits if original_omissions.get(ref_id) == "miss"),
+                             "resolved_unobserved_or_review": sorted(ref_id for ref_id in confirmed - initial_hits if original_omissions.get(ref_id) != "miss"),
                              "confirmed_gain_fraction": len(confirmed - initial_hits) / after["eligible"] if after["eligible"] else None},
                 "omissions": {"baseline": baseline_omissions, "residual": residual},
                 "supplement": {"policy": policy, "baseline_only": baseline_only, "query_budget": self.budget, "queries_used": len(self.rounds),
                                "rounds": self.rounds, "stop_reason": stop, "unrun_required": unrun_required,
+                               "plan_evidence": self.plan_evidence,
+                               "generated_local_plans": generated,
                                "unrun_plans": [spec["id"] for spec in pending],
                                "skipped_duplicate_operations": list({item["id"]: item for item in self.rejected_plans}.values())},
                 "uncertainty": check_notes, "measurement_scope": "retained evidence and frozen reference set"}
+
+
+def alignment_cause(match):
+    return {"identifier_conflict": "identifier_conflict", "ambiguous_work_identity": "identifier_conflict",
+            "identifier_anomaly": "identifier_anomaly", "doi_punctuation_review": "identifier_anomaly",
+            "publication_version_review": "publication_version"}.get(
+                match["method"], "insufficient_metadata")

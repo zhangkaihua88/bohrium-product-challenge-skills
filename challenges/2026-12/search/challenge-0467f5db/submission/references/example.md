@@ -2,6 +2,13 @@
 
 示例使用虚构书目和虚构 DOI。参考集中有三篇合资格文献，留存书目有两篇参考文献和一条额外记录。B 只有摘要包含原词，C 在该本地书目表里未对齐。
 
+从 Skill 目录运行一次原案例入口并回读原生结果。
+
+```bash
+python -B scripts/caseflow.py run --root examples --out demo/native
+python -B scripts/caseflow.py check --root examples --out demo/native
+```
+
 在 Skill 目录执行以下命令。
 
 ```bash

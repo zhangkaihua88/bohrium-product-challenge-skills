@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import html
 import io
 import json
 import sys
@@ -43,7 +44,8 @@ def pct(value):
 
 
 def display(value):
-    return " ".join(str(value or "").split()).replace("|", "\\|")
+    text = " ".join(str(value or "").split())
+    return html.escape(text, quote=False).replace("|", "\\|").replace("`", "\\`")
 
 
 def report(audit):
@@ -106,9 +108,7 @@ def spreadsheet_safe(value):
     return value
 
 
-def write_artifacts(out, audit):
-    out = Path(out)
-    write_json(out / "audit.json", audit)
+def matrix_csv(audit):
     table = io.StringIO(newline="")
     writer = csv.writer(table, lineterminator="\n")
     run_ids = [run["id"] for run in audit["runs"]]
@@ -116,7 +116,13 @@ def write_artifacts(out, audit):
     for row in audit["matrix"]:
         writer.writerow([spreadsheet_safe(row["ref_id"]), spreadsheet_safe(row["title"]), row["eligibility"],
                          row["baseline_state"], row["final_state"], *[cell["state"] for cell in row["runs"]]])
-    write_text(out / "match-matrix.csv", table.getvalue())
+    return table.getvalue()
+
+
+def write_artifacts(out, audit):
+    out = Path(out)
+    write_json(out / "audit.json", audit)
+    write_text(out / "match-matrix.csv", matrix_csv(audit))
     write_text(out / "report.md", report(audit))
 
 

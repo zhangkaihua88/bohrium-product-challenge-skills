@@ -23,13 +23,17 @@
 | `retained` | `pages` 指向实际查询的响应，可附 `fields`、`from`、`to` 等已知约束。结果已由来源返回，只有可证实整个约定返回范围已留存时才设 `complete: true`。若需要全查询分页，填 `completion_boundary: "all_results"` 和已知的 `page` 编号。台账保存可读的原响应计数。有响应体的空数组与没有响应文件分别处理。 |
 | `filter` | 在指定本地源上运行。`fields` 可选 `title`、`abstract`、`keywords`、`venue`、`authors`。`all` 是 AND 连接的概念组，每组内 OR，比如 `[["heat pump","thermal pump"],["defrost"]]`。`none` 为短语排除。保留精确术语和可验证字段。全表盘点须明确设置 `match_all: true`。 |
 | `lookup` | `keys` 如 `doi:10.0000/example`、`pmid:123` 或 `rec:local-1`，也可用 `titles` 进行标准化后的标题完全匹配。非目标条目在该查询的单元格记为 `out_of_scope`。 |
-| `citations` | `direction` 为 `backward` 或 `forward`。`seeds` 为带命名空间的 ID 数组，或 `"baseline_hits"`，以后者使用实际基线命中的记录标识。遍历一跳，未定位的端点列入图台账。 |
+| `citations` | `direction` 为 `backward` 或 `forward`。`seeds` 为带命名空间的 ID 数组、`"baseline_hits"` 或 `"parent_new_hits"`。最后一种需要 `parent` 和补检阶段，使用父步骤的新确认命中。一条查询执行一跳，未定位的端点列入图台账。 |
 
 日期 `from`、`to` 含边界，允许年、月、日。`date_field` 选 `published`、`online`、`print`、`indexed`、`imported`。局部字段缺失和跨越边界的日期精度进入复核。局部 `limit` 按输入先后保留前 N 行，并记录已知被截断的匹配。它不同于远端接口分页完整性。
 
 `budget.supplement_queries` 是补检执行上限，每个实际补检尝试消耗一个单位，失败也计入。`freeze` 和 `run` 可用 `--case` 绑定原案例，识别其显式 `supplement_queries`、`supplement_query_budget` 和 `total_queries`。其他形式由调用者对照原任务。用 `run --baseline-only` 保存初检检查点以设计补检，无须重新冻结参考。为计划指定 `parent`、`repairs`（见方法中的类别）和可选 `target_refs`。允许依赖已执行的补检。为案例强制执行的步骤填 `required: true`。`--policy targeted` 优先执行必需步骤，再按现有漏检受益条数选择计划，同分按清单顺序。`--policy declared` 依声明顺序执行可用步骤，用于同预算对照。两种模式共享初检、参考、计划和查询执行器。注意记录每个模式实际用量。
 
-`observations` 可提供来自原始任务、索引记录或查询记录的归因笔记，须有 `ref_id`、`run_id`、`code`、`reason`、`locator`。这类证据显示为 `source_note`。`adjudications` 使用 `ref_id`、候选精确 `location`、`decision`（`accept` 或 `reject`）、`reason` 和 `evidence` 数组。证据须包含两侧已经记录的坐标。实质判定由复核者负责。`screening` 使用候选 `location`、`decision`（`include`、`exclude` 或 `review`）、`reason`、`evidence`，可以另记质量维度和人工裁决。
+同一留存本地库的 `filter` 变体会对父查询中已定位的阻碍行复核新谓词，将解除了全部实测阻碍的项列入计划证据。补检命中以实际执行结果为准。`retained` 可选 `diagnostic_filter` 描述已知查询子句的局部解释，输出是待验证的 `reference_metadata_only` 假设。
+
+案例确有授权时，可填 `local_repair`，含基线 `parents` 和 `allow_fields`，也可填 `earliest_published` 或 `latest_published`。脚本只在完整留存目录上生成能同时解除实测阻碍的同源变体，保留原术语、范围和额度。实际命中和局部谓词复核分别入账。官方仅要求 top-K 时，给有 `limit` 的查询显式标 `completion_boundary: "retained_scope"`。已知截尾且须评估完整查询时，超出可观测范围的记录保留部分状态。
+
+`observations` 可提供来自原始任务、索引记录或查询记录的归因笔记，须有 `ref_id`、`run_id`、`code`、`reason`、`locator`。这类证据显示为 `source_note`。`adjudications` 使用 `ref_id`、候选精确 `location`、`decision`（`accept` 或 `reject`）、`reason` 和 `evidence` 数组。证据须分别引用检索行和参考成员行的实际机器坐标。实质判定由复核者负责。`screening` 使用候选 `location`、`decision`（`include`、`exclude` 或 `review`）、`reason`、`evidence`，可以另记质量维度和人工裁决。
 
 ## 复核产物
 
