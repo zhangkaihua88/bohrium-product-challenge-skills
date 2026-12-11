@@ -1,0 +1,35 @@
+{
+  "case_id": "example-only",
+  "sources": [
+    {
+      "id": "synthetic-example",
+      "kind": "provided_record",
+      "tier": "green",
+      "name": "Synthetic interface example",
+      "version": "1.0.0",
+      "path": "example.catalog.json",
+      "terms": "Fictional interface demonstration"
+    }
+  ],
+  "patents": [
+    {
+      "record_id": "example-doc",
+      "source_id": "synthetic-example",
+      "locator": {"json_pointer": "/patents/0"},
+      "document_number": "US20991234567A1",
+      "title": "Fictional fixture for recyclable support",
+      "application_number": "US99/123456",
+      "application_locator": {"json_pointer": "/patents/0/application_number"},
+      "abstract_summary": "A recyclable support for a fictional sample."
+    }
+  ],
+  "literature": [],
+  "queries": [
+    {"id": "look-up", "mode": "number", "role": "publication", "value": "US 2099/1234567 A1"},
+    {
+      "id": "topic",
+      "mode": "topic",
+      "concepts": [{"id": "support-material", "terms": ["recyclable support", "可回收支撑"]}]
+    }
+  ]
+}

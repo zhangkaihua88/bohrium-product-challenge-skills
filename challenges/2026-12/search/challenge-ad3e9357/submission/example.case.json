@@ -1,0 +1,16 @@
+{
+  "case_id": "example-only",
+  "purpose": "Synthetic interface example",
+  "output_contract": {
+    "case_id": "string",
+    "status": "string",
+    "queries": "array",
+    "patent_records": "array",
+    "literature_records": "array",
+    "family": "object",
+    "sources": "array",
+    "coverage": "object",
+    "uncertainty": "array",
+    "change_log": "array"
+  }
+}
