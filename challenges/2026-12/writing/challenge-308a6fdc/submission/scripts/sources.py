@@ -7,10 +7,13 @@ import io
 import json
 import os
 from pathlib import Path
+import posixpath
+import re
 import shutil
 import subprocess
 import tempfile
 import time
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
@@ -19,6 +22,8 @@ TEXT = {".md", ".txt", ".rst", ".log", ".bib", ".ris", ".tex", ".xml", ".yaml", 
 IMAGES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".svg", ".bmp"}
 CASE_CONTROL = {"output_contract", "case_id", "domain_label", "title", "rubric", "reference_answer"}
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+SHEET = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 MAX_SOURCE = 128 * 1024 * 1024
 MAX_WORD_XML = 32 * 1024 * 1024
 MAX_RECORDS = 150_000
@@ -107,10 +112,18 @@ def word_text(element):
 
 def word_records(path):
     with ZipFile(path) as document:
-        info = document.getinfo("word/document.xml")
-        if info.file_size > MAX_WORD_XML:
-            raise ValueError("DOCX main document XML exceeds extraction limit")
-        root = ET.fromstring(document.read(info))
+        root = office_xml(document, "word/document.xml")
+        notes = []
+        for group in ("footnote", "endnote"):
+            member = f"word/{group}s.xml"
+            if member not in document.namelist():
+                continue
+            for note in office_xml(document, member).findall(W + group):
+                identifier = note.get(W + "id")
+                if identifier and note.get(W + "type", "normal") == "normal":
+                    text = "\n".join(word_text(p) for p in note.iter(W + "p"))
+                    if text:
+                        notes.append((f"{group}:{identifier}", text))
     body = root.find(W + "body")
     if body is None:
         raise ValueError("DOCX has no main body")
@@ -130,7 +143,62 @@ def word_records(path):
                 records.extend((f"{at}/col:{number}", text) for number, text in enumerate(cells, 1))
     unindexed = any(root.find(f".//{W}{tag}") is not None
                     for tag in ("drawing", "pict", "footnoteReference", "endnoteReference", "sdt", "txbxContent"))
-    return records, "Inspect drawings, embedded content, or note references in the DOCX." if unindexed else ""
+    records.extend(notes)
+    return records, "Inspect drawings, embedded content, and mapped note references in the DOCX." if unindexed else ""
+
+
+def office_xml(document, member):
+    info = document.getinfo(member)
+    if info.file_size > MAX_WORD_XML:
+        raise ValueError(f"{member} exceeds the XML extraction limit")
+    return ET.fromstring(document.read(info))
+
+
+def sheet_records(path):
+    """Keep cached worksheet values, formulas and cell addresses distinct."""
+    with ZipFile(path) as workbook:
+        sheets = office_xml(workbook, "xl/workbook.xml").findall(f"{SHEET}sheets/{SHEET}sheet")
+        relations = {
+            item.get("Id"): item.get("Target")
+            for item in office_xml(workbook, "xl/_rels/workbook.xml.rels")
+            if item.get("TargetMode") != "External" and (item.get("Type") or "").endswith("/worksheet")
+        }
+        shared = []
+        if "xl/sharedStrings.xml" in workbook.namelist():
+            for value in office_xml(workbook, "xl/sharedStrings.xml").findall(SHEET + "si"):
+                shared.append("".join(node.text or "" for node in value.iter(SHEET + "t")))
+        for sheet in sheets:
+            target = relations.get(sheet.get(REL + "id"))
+            if not target:
+                continue
+            member = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("xl", target))
+            if not member.startswith("xl/worksheets/"):
+                raise ValueError("Worksheet reference is outside the workbook's worksheet directory")
+            prefix = "sheet:" + quote(sheet.get("name", ""), safe="")
+            if sheet.get("state", "visible") != "visible":
+                yield prefix + "/state", sheet.get("state")
+            for row in office_xml(workbook, member).findall(f"{SHEET}sheetData/{SHEET}row"):
+                values = {}
+                for cell in row.findall(SHEET + "c"):
+                    addr = cell.get("r", "")
+                    if not re.fullmatch(r"[A-Z]+[1-9]\d*", addr):
+                        continue
+                    formula = cell.findtext(SHEET + "f")
+                    value = cell.findtext(SHEET + "v")
+                    form = cell.get("t")
+                    if form == "s" and value is not None:
+                        index = int(value)
+                        value = shared[index] if 0 <= index < len(shared) else None
+                    elif form == "inlineStr":
+                        value = "".join(node.text or "" for node in cell.iter(SHEET + "t"))
+                    if value is not None and value.strip():
+                        yield f"{prefix}/cell:{addr}", value
+                        values[addr] = value
+                    if formula:
+                        note = "=" + formula if value not in (None, "") else f"={formula} [no cached value]"
+                        yield f"{prefix}/formula:{addr}", note
+                if values:
+                    yield f"{prefix}/row:{row.get('r')}", json.dumps(values, ensure_ascii=False)
 
 
 def pdf_pages(path, remaining):
@@ -179,6 +247,11 @@ def extract(path, remaining):
         return records, "partial" if hint else "indexed", hint
     if suffix in {".csv", ".tsv"}:
         return csv_records(path, read_text(path)), "indexed", "Rows count logical CSV records, including the header."
+    if suffix == ".xlsx":
+        return sheet_records(path), "partial", (
+            "Worksheet cells are raw or cached values. Use header units. Inspect date/percentage formatting, "
+            "uncalculated formulas, charts and hidden worksheets in the original when relevant."
+        )
     if suffix == ".json":
         document = load(path)
         if path.name == "case.json" and isinstance(document, dict):

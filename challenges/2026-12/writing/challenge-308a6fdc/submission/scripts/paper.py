@@ -36,6 +36,24 @@ SCOPE_VERDICT = re.compile(r"\b(?:does not|do not|fails? to|cannot) "
                             r"(?:across|beyond|outside|in other)\b|(?:无法|不能)(?:泛化|外推)至", re.IGNORECASE)
 COMPARATIVE = re.compile(r"\b(?:reduc(?:e[sd]?|tion)|improv(?:e[sd]?|ement)|outperform(?:s|ed)?)\b"
                          r"|改善|降低|提高|提升", re.IGNORECASE)
+UNIT_GROUPS = {
+    "mm/yr": ("mm/yr", "mm/year", "毫米/年"),
+    "m/s": ("m/s", "米/秒"),
+    "µs": ("µs", "μs", "microsecond", "microseconds", "微秒"),
+    "ms": ("ms", "millisecond", "milliseconds", "毫秒"),
+    "s": ("s", "second", "seconds", "秒"),
+    "min": ("min", "minute", "minutes", "分钟"),
+    "h": ("h", "hour", "hours", "小时"),
+    "mm": ("mm", "millimetre", "millimetres", "millimeter", "millimeters", "毫米"),
+    "cm": ("cm", "centimetre", "centimetres", "厘米"),
+    "m": ("m", "metre", "metres", "meter", "meters", "米"),
+    "°C": ("°c", "℃", "摄氏度"), "K": ("k", "kelvin"), "%": ("%", "percent", "百分比"),
+}
+UNIT_ALIASES = {alias: name for name, aliases in UNIT_GROUPS.items() for alias in aliases}
+UNIT_PATTERN = "|".join(re.escape(value) for value in sorted(UNIT_ALIASES, key=len, reverse=True))
+TYPED_VALUES = re.compile(rf"(?<![A-Za-z0-9_.])({NUMBER})\s*({UNIT_PATTERN})(?![A-Za-z0-9_/])",
+                          re.IGNORECASE)
+FIGURE_LABEL = re.compile(r"(?:\bfig(?:ure)?\.?\s*|图\s*)([0-9]+[a-z]?)", re.IGNORECASE)
 CLAIM_STATUS = {"direct", "derived", "limited", "conflict", "missing"}
 ISSUE_KINDS = {"missing_material", "cannot_determine", "conflict", "execution_error", "manual_confirmation"}
 
@@ -67,6 +85,88 @@ def number_list(text):
 
 def numbers(text):
     return set(number_list(text))
+
+
+def typed_values(text):
+    for value, unit in TYPED_VALUES.findall(norm(text)):
+        try:
+            yield decimal(value), UNIT_ALIASES[unit.casefold()]
+        except DecimalException:
+            continue
+
+
+def markdown_tables(text):
+    rows = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if line.count("|") < 2:
+            if len(rows) > 2:
+                yield rows
+            rows = []
+            continue
+        columns = [item.strip() for item in re.split(r"(?<!\\)\|", line.strip("|"))]
+        rows.append((number, columns))
+    if len(rows) > 2:
+        yield rows
+
+
+def table_contrasts(text):
+    """Replay explicitly named mean differences from the editable table itself."""
+    for rows in markdown_tables(text):
+        headings = [norm(label).strip("*").casefold() for label in rows[0][1]]
+        if not all(re.fullmatch(r":?-{2,}:?", cell) for cell in rows[1][1]):
+            continue
+        means = {}
+        for index, label in enumerate(headings):
+            matched = re.fullmatch(r"(.+?) mean(?: \([^()]+\))?", label)
+            if matched:
+                means.setdefault(matched.group(1).strip(), []).append(index)
+        for index, label in enumerate(headings):
+            contrast = re.fullmatch(
+                r"(.+?) (?:mean )?(?:change|difference|delta) (?:vs\.?|minus|relative to) (.+?)(?: \([^()]+\))?",
+                label,
+            )
+            if not contrast:
+                continue
+            left, right = [means.get(name, []) for name in contrast.groups()]
+            if len(left) != 1 or len(right) != 1 or left == right:
+                continue
+            for line, cells in rows[2:]:
+                if len(cells) != len(headings):
+                    continue
+                excerpts = [re.match(rf"^({NUMBER})(.*)$", norm(cells[column]).strip("*"))
+                            for column in (left[0], right[0], index)]
+                if not all(excerpts) or excerpts[2].group(2).lstrip().startswith("%"):
+                    continue
+                try:
+                    a, b, reported = (decimal(item.group(1)) for item in excerpts)
+                    precision = sum(Decimal(1).scaleb(min(0, n.as_tuple().exponent)) for n in (a, b, reported)) / 2
+                    if abs((a - b) - reported) > precision:
+                        yield f"table line {line}: {label} is {reported}, but the displayed means give {a - b}."
+                except DecimalException:
+                    continue
+
+
+def figure_crosscheck(material):
+    """Surface competing caption and plotted values for the same figure and unit."""
+    readings = {}
+    for item in material:
+        location = item["at"] + " " + item["quote"]
+        if item.get("method") == "visual" or re.search(r"\bplot labels?\b|图面", location, re.I):
+            category = "plot"
+        elif re.search(r"\bcaption\b|图注", item["file"] + " " + location, re.I):
+            category = "caption"
+        else:
+            continue
+        plotted = FIGURE_LABEL.search(location) or FIGURE_LABEL.search(item["file"])
+        values = set(typed_values(item["quote"]))
+        if plotted and len(values) == 1:
+            value, unit = values.pop()
+            group = readings.setdefault((plotted.group(1).casefold(), unit), {})
+            group.setdefault(category, set()).add(value)
+    for (figure, unit), values in readings.items():
+        if set(values) == {"caption", "plot"} and values["caption"] != values["plot"]:
+            yield f"Figure {figure}: caption and plot give different {unit} values. Check the panel and measure before choosing."
 
 
 def observed_numbers(evidence):
@@ -113,7 +213,7 @@ def output_path(root, filename):
 class Audit:
     """Cache source ranges and final artifacts while reviewing the ledger."""
 
-    def __init__(self, input_root, output_root, work_root):
+    def __init__(self, input_root, output_root, work_root, strict_claims=False):
         self.input = input_root
         self.output = output_root
         self.work = work_root
@@ -123,6 +223,7 @@ class Audit:
         self.targets = {}
         self.cache = {}
         self.entries = {}
+        self.strict_claims = strict_claims
 
     def inventory(self):
         manifest = load(self.work / "inventory.json")["files"]
@@ -215,10 +316,12 @@ class Audit:
             self.errors.append(f"{claim_id}: text and target are required.")
             return
         try:
-            if norm(text) not in norm(self.target_text(target)):
+            manuscript_text = self.target_text(target)
+            if norm(text) not in norm(manuscript_text):
                 self.errors.append(f"{claim_id}: wording is absent from final {target}.")
         except (ValueError, OSError, BadZipFile, KeyError) as exc:
             self.errors.append(f"{claim_id}: {exc}")
+            return
         if not isinstance(status, str) or status not in CLAIM_STATUS:
             self.errors.append(f"{claim_id}: unsupported claim status {status!r}.")
             return
@@ -261,13 +364,56 @@ class Audit:
         if status in {"direct", "derived"}:
             uncovered = numbers(" ".join(METRICS.findall(norm(text)))) - supported - calculated
             if uncovered:
-                self.risks.append(f"{claim_id}: quantitatively unbound values {', '.join(sorted(map(str, uncovered)))}.")
+                signed_errors = {value for value in uncovered if value and -value in supported} if self.strict_claims else set()
+                if signed_errors:
+                    self.errors.append(f"{claim_id}: values have signs opposite to the cited operands: "
+                                       f"{', '.join(sorted(map(str, signed_errors)))}.")
+                remaining = uncovered - signed_errors
+                if remaining:
+                    self.risks.append(f"{claim_id}: quantitatively unbound values {', '.join(sorted(map(str, remaining)))}.")
+            source_units = {}
+            for item in material:
+                for value, unit in typed_values(item["quote"]):
+                    source_units.setdefault(value, set()).add(unit)
+            for value, unit in dict.fromkeys(typed_values(text)):
+                candidates = source_units.get(value)
+                if candidates and unit not in candidates:
+                    notes = self.errors if self.strict_claims and len(candidates) == 1 else self.risks
+                    notes.append(f"{claim_id}: {value} {unit} differs from source units "
+                                 f"{', '.join(sorted(candidates))}; verify the quantity or conversion.")
         if SCOPE_VERDICT.search(norm(text)) and any(UNTESTED.search(norm(item["quote"])) for item in material):
             self.risks.append(f"{claim_id}: evidence describes missing evaluation. Check that the draft leaves those settings unresolved.")
         if dois(text) - dois(" ".join(item["quote"] for item in proof)):
             self.errors.append(f"{claim_id}: a DOI in the claim is absent from its evidence.")
+        if row.get("kind") != "bibliography" and dois(text):
+            bibliography = {item["file"] for item in proof
+                            if item["role"] == "metadata" and dois(item["quote"]) & dois(text)}
+            if bibliography and bibliography.isdisjoint(item["file"] for item in material):
+                self.risks.append(f"{claim_id}: DOI is tied to a bibliographic record. Check body evidence from that work.")
+        self.risks.extend(f"{claim_id}: {message}" for message in figure_crosscheck(material))
+        parallels = row.get("parallel", [])
+        checked_parallels = []
+        if not isinstance(parallels, list):
+            self.errors.append(f"{claim_id}: parallel must be an array of equivalent claim sentences.")
+        else:
+            primary_values, primary_units = numbers(text), set(typed_values(text))
+            for translation in parallels:
+                if not nonblank(translation) or norm(translation) not in norm(manuscript_text):
+                    self.errors.append(f"{claim_id}: equivalent-language line is absent from the draft.")
+                    continue
+                translated_units = set(typed_values(translation))
+                if numbers(translation) != primary_values or (
+                    primary_units and translated_units and translated_units != primary_units
+                ):
+                    notes = self.errors if self.strict_claims else self.risks
+                    notes.append(f"{claim_id}: equivalent-language statements disagree on signed values or units.")
+                elif translated_units == primary_units:
+                    checked_parallels.append(translation)
         if len(self.errors) == start:
-            self.verified.append({"id": claim_id, "target": target, "text": text, "status": status, "evidence": proof})
+            verified = {"id": claim_id, "target": target, "text": text, "status": status, "evidence": proof}
+            if checked_parallels:
+                verified["parallel"] = checked_parallels
+            self.verified.append(verified)
 
     def calculations(self, items, source_values, claim_id):
         results = Counter()
@@ -287,6 +433,8 @@ class Audit:
                     answer = sum(operands, Decimal(0))
                 elif op == "mean" and operands:
                     answer = sum(operands) / len(operands)
+                elif op == "product" and len(operands) == 2:
+                    answer = operands[0] * operands[1]
                 elif op in {"difference", "ratio", "percent_change"} and len(operands) == 2:
                     left, right = operands
                     answer = left - right if op == "difference" else left / right
@@ -314,19 +462,20 @@ class Audit:
             except (ValueError, OSError, BadZipFile, KeyError) as exc:
                 self.errors.append(str(exc))
                 continue
+            if Path(filename).suffix.lower() == ".md":
+                self.errors.extend(f"{filename} {issue}" for issue in table_contrasts(text))
             selected = [row for row in claimed if row["target"] == filename]
+            mapped = [norm(passage) for row in selected for passage in (row["text"], *row.get("parallel", []))]
             proof_dois = set().union(*(dois(source["quote"]) for row in selected for source in row["evidence"]))
             for doi in sorted(dois(text) - proof_dois):
                 self.risks.append(f"{filename}: DOI {doi} has no verified supporting excerpt.")
             for index, line in enumerate(text.splitlines(), 1):
                 for sentence in re.split(r"(?<=[.!?。！？])\s+|(?<=[。！？])", line):
-                    if COMPARATIVE.search(sentence) and not any(
-                        norm(sentence) in norm(row["text"]) for row in selected
-                    ):
+                    if COMPARATIVE.search(sentence) and not any(norm(sentence) in passage for passage in mapped):
                         self.risks.append(f"{filename} line {index}: comparative wording without a mapped claim; verify its baseline.")
                 if not METRICS.search(norm(line)):
                     continue
-                covered = " ".join(row["text"] for row in selected if norm(row["text"]) in norm(line))
+                covered = " ".join(passage for passage in mapped if passage in norm(line))
                 unmapped = numbers(" ".join(METRICS.findall(norm(line)))) - numbers(covered)
                 if unmapped:
                     self.risks.append(f"{filename} line {index}: unmapped measured value(s) "
@@ -339,6 +488,62 @@ class Audit:
                     for phrase in retired:
                         if nonblank(phrase) and norm(phrase).casefold() in norm(text).casefold():
                             self.risks.append(f"{filename}: retired wording {phrase!r} remains in the new manuscript.")
+
+
+def verify_artifact(root, filename):
+    path = output_path(root, filename)
+    if not path or not path.stat().st_size:
+        raise ValueError("file missing or empty")
+    if path.suffix.lower() == ".docx":
+        records, hint = word_records(path)
+        if not any(value.strip() for _, value in records) and not hint:
+            raise ValueError("Word document has no readable content")
+    if path.suffix.lower() == ".pdf":
+        with path.open("rb") as stream:
+            if stream.read(5) != b"%PDF-":
+                raise ValueError("missing PDF signature")
+    if path.suffix.lower() == ".png":
+        with path.open("rb") as stream:
+            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise ValueError("missing PNG signature")
+    return path
+
+
+def apply_ledger(audit, ledger, manuscripts):
+    if not isinstance(ledger, dict):
+        raise ValueError("evidence.json must be an object.")
+    audit.inventory()
+    claims = ledger.get("claims")
+    if not isinstance(claims, list) or not claims:
+        audit.errors.append("Evidence ledger requires a claims array. For an evidence-free partial run, explain the gap.")
+    else:
+        seen = set()
+        for row in claims:
+            audit.claim(row, seen)
+    for key in ("changes", "issues"):
+        rows = ledger.get(key)
+        if not isinstance(rows, list):
+            audit.errors.append(f"Evidence ledger requires an array named {key}.")
+            continue
+        for index, row in enumerate(rows, 1):
+            if not isinstance(row, dict):
+                audit.errors.append(f"{key}[{index}]: expected an object.")
+            elif key == "changes" and (not all(nonblank(row.get(field)) for field in ("before", "reason"))
+                                       or not isinstance(row.get("after"), str)):
+                audit.errors.append(f"{key}[{index}]: change requires before, after and reason.")
+            elif key == "issues" and (not isinstance(row.get("kind"), str) or row["kind"] not in ISSUE_KINDS
+                                      or not nonblank(row.get("detail"))):
+                audit.errors.append(f"{key}[{index}]: issue requires a recognized kind and specific detail.")
+    changes = ledger.get("changes")
+    audit.scan(manuscripts, audit.verified, changes if isinstance(changes, list) else [])
+
+
+def save_audit(audit):
+    status = "needs_revision" if audit.errors else "needs_review" if audit.risks else "passed"
+    report = {"schema": "paper-audit/v1", "status": status,
+              "errors": audit.errors, "review": list(dict.fromkeys(audit.risks)), "replayed_claims": audit.verified}
+    write_json(audit.work / "audit.json", report)
+    return {**report, "replayed_claims": len(audit.verified)}
 
 
 def run_audit(args):
@@ -355,53 +560,15 @@ def run_audit(args):
         audit.errors.append(f"Cannot read the case/result contract: {exc}")
     try:
         ledger = load(args.ledger or args.output / "evidence.json")
-        if not isinstance(ledger, dict):
-            raise ValueError("evidence.json must be an object.")
-        audit.inventory()
-        claims = ledger.get("claims")
-        if not isinstance(claims, list) or not claims:
-            audit.errors.append("Evidence ledger requires a claims array. For an evidence-free partial run, explain the gap.")
-        else:
-            seen = set()
-            for row in claims:
-                audit.claim(row, seen)
-        for key in ("changes", "issues"):
-            rows = ledger.get(key)
-            if not isinstance(rows, list):
-                audit.errors.append(f"Evidence ledger requires an array named {key}.")
-                continue
-            for index, row in enumerate(rows, 1):
-                if not isinstance(row, dict):
-                    audit.errors.append(f"{key}[{index}]: expected an object.")
-                elif key == "changes" and (not all(nonblank(row.get(field)) for field in ("before", "reason"))
-                                           or not isinstance(row.get("after"), str)):
-                    audit.errors.append(f"{key}[{index}]: change requires before, after and reason.")
-                elif key == "issues" and (not isinstance(row.get("kind"), str) or row["kind"] not in ISSUE_KINDS
-                                          or not nonblank(row.get("detail"))):
-                    audit.errors.append(f"{key}[{index}]: issue requires a recognized kind and specific detail.")
-        changes = ledger.get("changes")
-        audit.scan(args.manuscript, audit.verified, changes if isinstance(changes, list) else [])
+        apply_ledger(audit, ledger, args.manuscript)
     except (ValueError, OSError, KeyError) as exc:
         audit.errors.append(f"Cannot read evidence ledger or source index: {exc}")
     for filename in sorted(artifacts):
         try:
-            path = output_path(args.output, filename)
-            if not path or not path.stat().st_size:
-                raise ValueError("file missing or empty")
-            if path.suffix.lower() == ".docx":
-                with ZipFile(path) as archive:
-                    archive.getinfo("word/document.xml")
-            if path.suffix.lower() == ".pdf":
-                with path.open("rb") as stream:
-                    if stream.read(5) != b"%PDF-":
-                        raise ValueError("missing PDF signature")
+            verify_artifact(args.output, filename)
         except (ValueError, OSError, KeyError, BadZipFile) as exc:
             audit.errors.append(f"{filename}: {exc}")
-    status = "needs_revision" if audit.errors else "needs_review" if audit.risks else "passed"
-    report = {"schema": "paper-audit/v1", "status": status,
-              "errors": audit.errors, "review": audit.risks, "replayed_claims": audit.verified}
-    write_json(args.work / "audit.json", report)
-    print(json.dumps({**report, "replayed_claims": len(audit.verified)}, ensure_ascii=False, indent=2))
+    print(json.dumps(save_audit(audit), ensure_ascii=False, indent=2))
     return 2 if audit.errors else 0
 
 
