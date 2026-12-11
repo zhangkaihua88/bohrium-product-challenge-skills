@@ -1,0 +1,45 @@
+# 图稿清单及交付绑定
+
+## 图稿清单
+
+`graph.json` 是从当前案例抄录的绘图参数。端点与标签均来自案例。
+
+```json
+{
+  "layout": {"orientation": "portrait", "flow": "TB", "width": 900, "height": 1260},
+  "nodes": [
+    {"id": "input", "label": "输入样本"},
+    {"id": "read", "label": "读数"},
+    {"id": "ref", "label": "参考值", "rank": 1, "order": 1}
+  ],
+  "edges": [
+    {"id": "e1", "source": "input", "target": "read", "start": "none", "end": "arrow"},
+    {"id": "e2", "source": "read", "target": "ref", "start": "arrow", "end": "arrow",
+     "style": "dashed", "label": "交叉校验"}
+  ]
+}
+```
+
+- `orientation` 选 `portrait`、`landscape` 或 `square`。主轴 `flow` 选 `TB`、`BT`、`LR` 或 `RL`。一起给定 `width` 和 `height` 才固定尺寸。案例确有主标题或 DPI 时填写 `layout.title` 或 `layout.dpi`。
+- 边始、末记号显式选择 `none`、`arrow`、`open`、`bar`、`circle`、`diamond`。画在 `source` 或 `target` 的一端取决于输入图例。前端是第一个字段 `start`。确属布局反馈的边可加 `feedback: true`，箭头方向始终由这条边的实际端点和记号决定。
+- `style` 可选 `solid`、`dashed`、`dotted`。未知记号、复杂汇接、复合节点、图片内嵌图案及按像素锁定的版式由图像编辑处理，并逐项回看。脚本主绘图元是圆角矩形、直角连线及显式端记号。
+- `rank` 指主流向上的阶段，`order` 指同层内从左到右或从上到下的次序。按案例具体要求设置，有变化时可协商留白和层间距。支持多条并行关系及自环，各自用独立的边 ID。
+- 如案例要求保留特定颜色，使用 `style` 对象中的 `background`、`node_fill`、`node_border`、`ink`、`edge`，值为 `#RRGGBB`。个别节点可覆写 `fill` 和 `border`。
+- 生图草稿的可选 `draft.json` 示例为 `{"anchors":{"input":[0.34,0.16],"read":[0.34,0.46],"ref":[0.62,0.48]},"cross_center":0.40,"feedback_side":"E"}`。位置是原图或草稿观察的单位画布坐标，反馈通道用 `N/E/S/W`。草稿不会覆盖图稿清单中的关系及文字。
+- 稀疏布局的标签紧邻关系线。空间不足时，较远的文字用细引线指回来源线，并避开节点和其他关系。几何回读可按端部实际形状核对 T 端、折线、环及虚线；掩膜检查要求源图、可编辑掩膜和成图使用同一坐标。
+
+## 交付绑定
+
+根据本案例的 `output_contract` 指定真实字段名、类型、路径、尺寸和文件格式。例子中的字段名只服务于这个示例。
+
+```json
+{
+  "result": {"files": {"figure": "revised.png"}, "notes": "已复核 3 个节点和 2 条边。"},
+  "files": [
+    {"field": "/files/figure", "kind": "image", "format": "PNG", "size": [900, 1260]},
+    {"field": "/notes", "kind": "inline-notes"}
+  ]
+}
+```
+
+文件型修改说明用 `"kind":"notes"`，附属工件可用 `"kind":"file"`。字段使用 JSON Pointer 表达，包括嵌套对象或数组元素。结果写到案例根输出目录，`case_id` 直接从案例复制。绑定可检查普通必填字段列表、常见 JSON Schema 字段类型和实际产物。自由文本契约和复杂 Schema 条件继续按案例人工或用提供的验证工具核对。
