@@ -1,0 +1,49 @@
+{
+  "status": "success",
+  "assertions": [
+    {
+      "statement": "Plate K removed 32.0 ± 0.5 W of heat at a 20 °C inlet and 1.0 L/min across five runs (mean ± SD).",
+      "subject": "Plate K",
+      "relation": "measures",
+      "object": "heat removal",
+      "scope": {"inlet": "20 °C", "flow": "1.0 L/min", "runs": 5},
+      "polarity": "affirmed",
+      "knowledge": "observed",
+      "quantity": {"value": "32.0", "unit": "W", "uncertainty": "± 0.5 SD"},
+      "evidence": [
+        {
+          "source": "lab-note.md",
+          "role": "supports",
+          "quote": "At an inlet temperature of 20 °C and a flow of 1.0 L/min, Plate K removed 32.0 ± 0.5 W of heat (mean ± SD, five runs)."
+        }
+      ],
+      "confidence_basis": "The bench note directly reports the quantity, uncertainty definition, and test conditions.",
+      "targets": ["heat removal"]
+    }
+  ],
+  "sources": {
+    "lab-note.md": {
+      "title": "Cooling plate bench note",
+      "authors": ["Mei Lin"],
+      "year": 2026,
+      "version": "revision 2",
+      "data_origin": "Fictional bench note",
+      "metadata_evidence": [
+        {"fields": ["title"], "quote": "Cooling plate bench note"},
+        {"fields": ["authors", "year", "version", "data_origin"], "quote": "Fictional training material, edited by Mei Lin, 2026, revision 2."}
+      ]
+    }
+  },
+  "coverage": [
+    {"target": "heat removal", "state": "answered"},
+    {"target": "operation at 60 °C", "state": "not_evaluated"}
+  ],
+  "uncertainties": [
+    {
+      "target": "operation at 60 °C",
+      "kind": "not_tested",
+      "reason": "The note explicitly excludes this condition.",
+      "next_review": "lab-note.md L6"
+    }
+  ]
+}

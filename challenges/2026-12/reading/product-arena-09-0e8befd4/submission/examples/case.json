@@ -1,0 +1,5 @@
+{
+  "case_id": "example-cooling-plate",
+  "task": "Extract the test result for Plate K and identify whether operation at 60 °C was evaluated.",
+  "output_contract": ["case_id", "status", "assertions", "sources", "uncertainties"]
+}

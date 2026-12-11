@@ -1,0 +1,624 @@
+"""Compile an Agent's claim draft against the original source index."""
+
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+
+from output_contract import assemble_result, case_identifier
+from source_index import (digest_file, inventory, normalize, quote_matches, read_json, relative_source,
+                          source_by_ref, stable_id, write_json, write_text)
+
+
+RELATIONS = set(read_json(Path(__file__).parent.parent / "references/relations.json"))
+ROLES = {"supports", "qualifies", "contradicts", "context"}
+POLARITIES = {"affirmed", "negated", "inconclusive"}
+KNOWLEDGE = {"observed", "reported", "inferred", "hypothesized"}
+STATUSES = {"success", "partial", "undetermined", "refused", "failed"}
+METADATA = ("title", "authors", "year", "version", "doi", "identifiers", "data_origin")
+NUMBER = re.compile(r"(?<![0-9.,+−-])[-+−]?(?:\d+(?:[.,]\d+)?|\.\d+)(?:[eE][+-]?\d+)?(?!\d|[.,]\d)")
+COUNT_WORDS = {word: number for number, word in enumerate(
+    ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+     "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+     "nineteen", "twenty")
+)}
+HAN_COUNTS = {word: number for number, word in enumerate("零一二三四五六七八九十")}
+HAN_COUNTS["两"] = 2
+
+
+def string(value, field):
+    if not isinstance(value, str) or not normalize(value):
+        raise ValueError(f"{field} requires nonempty text")
+    return normalize(value)
+
+
+def list_of(value, field):
+    if not isinstance(value, list):
+        raise ValueError(f"{field} requires an array")
+    return value
+
+
+def object_of(value, field):
+    if not isinstance(value, dict):
+        raise ValueError(f"{field} requires an object")
+    return value
+
+
+def choice(value, permitted, field):
+    if not isinstance(value, str) or value not in permitted:
+        raise ValueError(f"{field} expects one of {', '.join(sorted(permitted))}")
+    return value
+
+
+def positive_int(row, field):
+    value = row.get(field)
+    if value is not None and (type(value) is not int or value < 1):
+        raise ValueError(f"{field} must be a positive integer")
+    return value
+
+
+def text_list(value, field):
+    return list(dict.fromkeys(string(item, field) for item in list_of(value, field)))
+
+
+def anchor(index, row):
+    row = object_of(row, "evidence entry")
+    string(row.get("source"), "evidence source")
+    # File names are identifiers and can contain repeated whitespace.
+    ref = row["source"].replace("\\", "/").removeprefix("./")
+    source = source_by_ref(index, ref)
+    mode = choice(row.get("mode", "text"), {"text", "visual"}, "mode")
+    role = choice(row.get("role", "supports"), ROLES, "role")
+    locator = {name: positive_int(row, name) for name in ("page", "line_start", "line_end")}
+    for name in ("section", "label", "row", "column", "panel", "detail"):
+        if row.get(name) is not None:
+            locator[name] = string(row[name], name)
+    evidence = {"source": ref, "source_id": source["source_id"] if source else None,
+                "role": role, "mode": mode, "locator": locator, "quote": None}
+    if mode == "text":
+        fragment = string(row.get("quote"), "quote")
+        evidence["requested_quote"] = fragment
+    else:
+        evidence["observation"] = string(row.get("observation"), "visual observation")
+        if not locator["page"] or not (locator.get("label") or locator.get("detail")):
+            raise ValueError("Visual evidence requires a physical PDF page and a figure/table label or precise region")
+    start, end = locator["line_start"], locator["line_end"]
+    if bool(start) != bool(end) or (start is not None and start > end):
+        raise ValueError("Supply both line bounds in ascending order, or omit both")
+    if source is None or source["state"] == "missing":
+        state = "missing_source"
+    elif not source["units"]:
+        state = "unreadable_source"
+    elif locator["page"] is not None and not any(unit["page"] == locator["page"] for unit in source["units"]):
+        state = "invalid_page"
+    elif start is not None and not any(
+        end <= len(unit["lines"]) and (locator["page"] is None or locator["page"] == unit["page"])
+        for unit in source["units"]
+    ):
+        state = "invalid_lines"
+    elif mode == "visual":
+        state = "visual_review"
+    else:
+        matches = quote_matches(source, fragment, locator["page"], start, end)
+        if len(matches) == 1:
+            match = matches[0]
+            locator.update({key: match[key] for key in ("page", "line_start", "line_end", "prefix", "suffix")})
+            evidence["quote"] = evidence.pop("requested_quote")
+            state = "ocr_anchored" if match["method"] == "ocr" else "anchored"
+        elif matches:
+            evidence["candidate_locations"] = matches
+            state = "ambiguous_quote"
+        else:
+            state = "quote_not_found"
+    evidence["verification"] = state
+    evidence["id"] = stable_id("e", [
+        evidence["source_id"] or ref, ref, mode, locator.get("page"), locator.get("line_start"),
+        locator.get("line_end"), locator.get("prefix"), locator.get("suffix"),
+        evidence.get("quote") or evidence.get("requested_quote") or evidence.get("observation"),
+        *[locator.get(key) for key in ("section", "label", "row", "column", "panel", "detail")],
+    ])
+    return evidence
+
+
+def metadata_for(source, draft, index, queue):
+    info = {field: None for field in METADATA}
+    checked, located_quotes = [], defaultdict(list)
+    if draft is not None:
+        draft = object_of(draft, "source metadata")
+        for field in METADATA:
+            value = draft.get(field)
+            if value is None:
+                continue
+            try:
+                if field == "authors":
+                    info[field] = text_list(value, field) or None
+                elif field == "year":
+                    if type(value) is not int or not 1000 <= value <= 9999:
+                        raise ValueError("year requires a four-digit integer or null")
+                    info[field] = value
+                elif field == "identifiers":
+                    info[field] = {key: string(item, "identifier")
+                                   for key, item in object_of(value, field).items()} or None
+                elif field == "doi":
+                    doi = re.sub(r"^(https?://(?:dx\.)?doi\.org/|doi:\s*)", "", string(value, field), flags=re.I)
+                    if not re.fullmatch(r"10\.\d{4,9}/[^\s]+", doi, re.I):
+                        raise ValueError("doi has an invalid syntax")
+                    info[field] = doi.lower()
+                else:
+                    info[field] = string(value, field)
+            except ValueError as error:
+                queue.append({"code": "invalid_metadata_field", "source": source["ref"],
+                              "field": field, "reason": str(error)})
+        for row in list_of(draft.get("metadata_evidence", []), "metadata_evidence"):
+            fields = text_list(row.get("fields", []), "metadata fields") if isinstance(row, dict) else []
+            if not fields or not set(fields) <= set(METADATA):
+                queue.append({"code": "invalid_metadata_evidence", "source": source["ref"],
+                              "reason": "Specify recognized metadata fields."})
+                continue
+            try:
+                bound = anchor(index, {**row, "source": row.get("source", source["ref"])})
+            except (ValueError, TypeError) as error:
+                queue.append({"code": "invalid_metadata_evidence", "source": source["ref"], "reason": str(error)})
+                continue
+            checked.append({"fields": fields, **bound})
+            if bound["verification"] == "anchored":
+                for field in fields:
+                    located_quotes[field].append(bound["quote"])
+            else:
+                queue.append({"code": "metadata_evidence_review", "source": source["ref"],
+                              "evidence_id": bound["id"], "reason": bound["verification"]})
+    return {**source, "metadata": info, "metadata_evidence": checked,
+            "metadata_missing": [field for field, value in info.items() if value is None],
+            "metadata_unlocated": [field for field, value in info.items()
+                                   if value is not None and not metadata_located(field, value, located_quotes[field])]}
+
+
+def metadata_located(field, value, quotes):
+    if not quotes:
+        return False
+    joined = " ".join(quotes).casefold()
+    if field == "year":
+        return re.search(rf"(?<!\d){value}(?!\d)", joined) is not None
+    if field in {"data_origin", "version"}:
+        # These labels can be normalized descriptions of source text.
+        return True
+    if isinstance(value, dict):
+        parts = list(value.values())
+    else:
+        parts = value if isinstance(value, list) else [value]
+    return all(part.casefold() in joined for part in parts)
+
+
+def normalized_scope(value):
+    if isinstance(value, str):
+        return normalize(value)
+    if isinstance(value, list):
+        return [normalized_scope(item) for item in value]
+    if isinstance(value, dict):
+        return {key: normalized_scope(item) for key, item in value.items()}
+    return value
+
+
+def claim_from_draft(case_id, row, index, queue):
+    row = object_of(row, "assertion")
+    identity = {
+        "subject": string(row.get("subject"), "subject"),
+        "relation": choice(row.get("relation"), RELATIONS, "relation"),
+        "object": string(row.get("object"), "object"),
+        "scope": normalized_scope(object_of(row.get("scope", {}), "scope")),
+        "polarity": choice(row.get("polarity"), POLARITIES, "polarity"),
+        "knowledge": choice(row.get("knowledge"), KNOWLEDGE, "knowledge"),
+    }
+    if row.get("quantity") is not None:
+        quantity = object_of(row["quantity"], "quantity")
+        identity["quantity"] = {key: string(value, f"quantity.{key}") if value is not None else None
+                                for key, value in quantity.items()}
+        if not identity["quantity"].get("value"):
+            raise ValueError("quantity.value requires the original numeric text")
+    identifier = stable_id("a", [case_id, identity])
+    statement = string(row.get("statement"), "statement")
+    basis = string(row.get("confidence_basis"), "confidence_basis")
+    targets = text_list(row.get("targets", []), "targets")
+    assessment = choice(row.get("assessment", "evaluate"), {"evaluate", "disputed", "insufficient"},
+                        "assessment")
+    evidence = []
+    dropped = 0
+    for position, raw in enumerate(list_of(row.get("evidence", []), "evidence"), 1):
+        try:
+            evidence.append(anchor(index, raw))
+        except (ValueError, TypeError) as error:
+            dropped += 1
+            queue.append({"code": "invalid_evidence", "assertion_id": identifier,
+                          "position": position, "reason": str(error)})
+    claim = {"id": identifier, "statement": statement, **identity, "targets": targets,
+             "confidence_basis": basis, "evidence": evidence}
+    return claim, assessment, dropped
+
+
+def deduplicate_evidence(evidence):
+    retained = {}
+    for entry in evidence:
+        retained.setdefault((entry["id"], entry["role"]), entry)
+    return list(retained.values())
+
+
+def numeric_tokens(text):
+    return {token.replace("−", "-") for token in NUMBER.findall(text)}
+
+
+def comparable_number(token):
+    try:
+        return Decimal(token)
+    except ArithmeticError:
+        return token
+
+
+def contextual_numbers(quotes):
+    raw = {token for quote in quotes for token in numeric_tokens(quote)}
+    found = {comparable_number(token) for token in raw}
+    for quote in quotes:
+        found.update(COUNT_WORDS[word] for word in re.findall(r"\b[a-z]+\b", quote.casefold())
+                     if word in COUNT_WORDS)
+        found.update(HAN_COUNTS[word] for word in re.findall(r"([零一二两三四五六七八九十])(?=[次组天项轮个])", quote))
+    return found
+
+
+def scope_numbers(value):
+    if isinstance(value, dict):
+        return set().union(*(scope_numbers(item) for item in value.values()))
+    if isinstance(value, list):
+        return set().union(*(scope_numbers(item) for item in value))
+    return numeric_tokens(str(value)) if type(value) in (str, int, float) else set()
+
+
+def unit_is_located(unit, evidence):
+    pattern = rf"(?<![A-Za-zµμ]){re.escape(unit)}(?![A-Za-zµμ])"
+    return any(re.search(pattern, row["quote"]) for row in evidence)
+
+
+def assign_support(claim, assessments, dropped, queue):
+    rows = claim["evidence"]
+    anchored = [row for row in rows if row["verification"] == "anchored"]
+    direct = [row for row in anchored if row["role"] == "supports"]
+    support = [row for row in anchored if row["role"] in {"supports", "qualifies"}]
+    contradictions = [row for row in rows if row["role"] == "contradicts"]
+    unverified = [row for row in rows if row["verification"] != "anchored"]
+    identifier = claim["id"]
+    claim["assessment"] = ("disputed" if "disputed" in assessments else
+                           "insufficient" if "insufficient" in assessments else "evaluate")
+    status = "insufficient_evidence"
+    if contradictions or "disputed" in assessments:
+        status = "disputed" if direct and any(row["verification"] == "anchored" for row in contradictions) else "needs_review"
+        queue.append({"code": "conflicting_evidence", "assertion_id": identifier,
+                      "reason": "Inspect the stated scope and both sides before resolving the claim."})
+    elif "insufficient" not in assessments and not dropped:
+        if direct and not any(row["role"] in {"supports", "qualifies"} for row in unverified):
+            status = "inferred" if claim["knowledge"] == "inferred" else "supported"
+        elif unverified:
+            status = "needs_review"
+    quantity = claim.get("quantity")
+    if status == "supported" and claim["knowledge"] in {"observed", "reported"}:
+        quotes = [row["quote"] for row in support]
+        if quantity:
+            wanted = numeric_tokens(quantity["value"]) | numeric_tokens(quantity.get("uncertainty") or "")
+            found = set().union(*(numeric_tokens(quote) for quote in quotes))
+            if wanted - found:
+                status = "needs_review"
+                queue.append({"code": "reported_number_not_anchored", "assertion_id": identifier,
+                              "reason": ", ".join(sorted(wanted - found))})
+            unit = quantity.get("unit")
+            if unit and unit != "1" and not unit_is_located(unit, support):
+                status = "needs_review"
+                queue.append({"code": "reported_unit_not_anchored", "assertion_id": identifier,
+                              "reason": unit})
+        values = contextual_numbers(quotes)
+        scope = scope_numbers(claim["scope"])
+        statement = numeric_tokens(claim["statement"])
+        for code, required in (("scope_number_not_anchored", scope), ("statement_number_not_anchored", statement)):
+            missing = sorted(token for token in required if comparable_number(token) not in values)
+            if missing:
+                status = "needs_review"
+                queue.append({"code": code, "assertion_id": identifier, "reason": ", ".join(missing)})
+    for row in unverified:
+        queue.append({"code": "evidence_review", "assertion_id": identifier, "evidence_id": row["id"],
+                      "source": row["source"], "reason": row["verification"]})
+    if status == "insufficient_evidence":
+        queue.append({"code": "insufficient_evidence", "assertion_id": identifier,
+                      "reason": "No accepted direct support for this scoped assertion."})
+    claim["support_status"] = status
+    claim["confidence"] = ("high" if status == "supported" and claim["knowledge"] in {"observed", "reported"}
+                           else "moderate" if status in {"inferred", "supported"} else "low")
+
+
+def flag_value_disagreements(case_id, claims, queue, changes):
+    groups = defaultdict(list)
+    for claim in claims:
+        quantity = claim.get("quantity") or {}
+        value = (quantity.get("value") or "").replace("−", "-")
+        if (claim["relation"] != "measures" or claim["knowledge"] != "observed"
+                or claim["support_status"] != "supported" or claim["polarity"] != "affirmed"
+                or not claim["scope"] or not re.fullmatch(r"[-+]?\d+(?:\.\d+)?", value)):
+            continue
+        key = [claim["subject"], claim["object"], claim["scope"], quantity.get("unit"), quantity.get("metric")]
+        groups[stable_id("c", [case_id, "value", key])].append((Decimal(value), claim))
+    conflicts = []
+    for identifier, group in groups.items():
+        if len({value for value, _ in group}) < 2:
+            continue
+        readings = [{"assertion_id": claim["id"], "quantity": claim["quantity"],
+                     "evidence": [row for row in claim["evidence"] if row["role"] == "supports"]}
+                    for _, claim in group]
+        ids = [row["assertion_id"] for row in readings]
+        conflicts.append({"id": identifier, "kind": "different_reported_values", "assertion_ids": ids,
+                          "readings": readings, "resolution": "review_scope_precision_and_versions"})
+        changes.append({"action": "flagged_different_readings", "assertion_ids": ids})
+        queue.append({"code": "different_reported_values", "conflict_id": identifier,
+                      "reason": "Check comparable scope, measurement uncertainty, rounding, and revisions."})
+    return conflicts
+
+
+def flag_polarity_conflicts(case_id, claims, queue, changes):
+    groups = defaultdict(list)
+    for claim in claims:
+        marked_disputed = claim["assessment"] == "disputed" and any(
+            row["role"] == "supports" and row["verification"] == "anchored" for row in claim["evidence"]
+        )
+        if (claim["support_status"] not in {"supported", "disputed"} and not marked_disputed
+                or claim["knowledge"] not in {"observed", "reported"}):
+            continue
+        key = [claim["subject"], claim["relation"], claim["object"], claim["scope"], claim.get("quantity")]
+        groups[stable_id("c", [case_id, key])].append(claim)
+    conflicts = []
+    for group, members in groups.items():
+        if not {"affirmed", "negated"} <= {claim["polarity"] for claim in members}:
+            continue
+        relevant = [claim for claim in members if claim["polarity"] in {"affirmed", "negated"}]
+        ids = [claim["id"] for claim in relevant]
+        conflicts.append({"id": group, "kind": "opposing_polarity", "assertion_ids": ids})
+        changes.append({"action": "flagged_opposing_polarities", "assertion_ids": ids})
+        for claim in relevant:
+            claim.update(support_status="disputed", confidence="low")
+            queue.append({"code": "opposing_polarity", "assertion_id": claim["id"], "conflict_id": group,
+                          "reason": "Compare the two observed claims and check that their scopes coincide."})
+    return conflicts
+
+
+def compile_ledger(case, index, draft):
+    case_id = case_identifier(case)
+    queue, changes, sources, claims = [], [], [], {}
+    if index.get("index_version") != "1":
+        raise ValueError("Source index version must be 1")
+    metadata = object_of(draft.get("sources", {}), "sources")
+    for source in inventory(index):
+        ref = source["ref"]
+        try:
+            sources.append(metadata_for(source, metadata.get(ref), index, queue))
+        except (ValueError, TypeError) as error:
+            queue.append({"code": "invalid_source_metadata", "source": ref, "reason": str(error)})
+            sources.append(metadata_for(source, None, index, queue))
+    for ref in sorted(set(metadata) - {source["ref"] for source in sources}):
+        queue.append({"code": "unindexed_metadata", "source": ref, "reason": "Index the material before binding metadata."})
+    for position, row in enumerate(list_of(draft.get("assertions", []), "assertions"), 1):
+        try:
+            claim, assessment, dropped = claim_from_draft(case_id, row, index, queue)
+        except (ValueError, TypeError) as error:
+            queue.append({"code": "invalid_assertion", "position": position, "reason": str(error)})
+            continue
+        identifier = claim["id"]
+        if identifier in claims:
+            existing, assessments, prior_dropped = claims[identifier]
+            existing["evidence"].extend(claim["evidence"])
+            existing["targets"] = list(dict.fromkeys(existing["targets"] + claim["targets"]))
+            if claim["confidence_basis"] != existing["confidence_basis"]:
+                alternate = existing.setdefault("additional_confidence_bases", [])
+                if claim["confidence_basis"] not in alternate:
+                    alternate.append(claim["confidence_basis"])
+            assessments.add(assessment)
+            claims[identifier] = (existing, assessments, prior_dropped + dropped)
+            changes.append({"action": "merged_exact_semantic_key", "assertion_id": identifier,
+                            "draft_position": position})
+        else:
+            claims[identifier] = (claim, {assessment}, dropped)
+    assertions = []
+    for claim, assessments, dropped in claims.values():
+        deduped = deduplicate_evidence(claim["evidence"])
+        if len(deduped) != len(claim["evidence"]):
+            changes.append({"action": "merged_duplicate_evidence", "assertion_id": claim["id"],
+                            "removed": len(claim["evidence"]) - len(deduped)})
+        claim["evidence"] = deduped
+        assign_support(claim, assessments, dropped, queue)
+        assertions.append(claim)
+    conflicts = flag_polarity_conflicts(case_id, assertions, queue, changes)
+    conflicts.extend(flag_value_disagreements(case_id, assertions, queue, changes))
+    uncertainties = list_of(draft.get("uncertainties", []), "uncertainties")
+    changes = list_of(draft.get("change_log", []), "change_log") + changes
+    status = choice(draft.get("status", "partial"), STATUSES, "status")
+    status_reason = draft.get("status_reason")
+    if status == "success" and queue:
+        status = "partial" if assertions else "undetermined"
+        status_reason = "Some entries require source or support review. See review_queue."
+    if not (isinstance(status_reason, str) and status_reason.strip()):
+        status_reason = ("The requested work is recorded with its evidence and scope."
+                         if status == "success"
+                         else "Some requested results remain unresolved. See uncertainties and review_queue.")
+    return {
+        "schema_version": "nanopublication-ledger/1.0",
+        "case_id": case_id,
+        "status": status,
+        "status_reason": status_reason,
+        "assertions": assertions,
+        "sources": sources,
+        "coverage": draft.get("coverage", []),
+        "uncertainties": uncertainties,
+        "conflicts": conflicts,
+        "review_queue": queue,
+        "change_log": changes,
+        "artifacts": {"ledger": "ledger.json", "rdf_draft": "assertions.trig"},
+    }
+
+
+def literal(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+def export_trig(ledger):
+    rows = [
+        "@prefix np: <http://www.nanopub.org/nschema#> .",
+        "@prefix prov: <http://www.w3.org/ns/prov#> .",
+        "@prefix dct: <http://purl.org/dc/terms/> .",
+        "@prefix npl: <urn:nanopublication-ledger:v1:> .",
+        "",
+    ]
+    source_map = {record["ref"]: record for record in ledger["sources"]}
+    for claim in ledger["assertions"]:
+        if claim["support_status"] not in {"supported", "inferred"}:
+            continue
+        provenance_fields = {
+            item["source"]: source_map[item["source"]]["metadata"]
+            for item in claim["evidence"] if item["verification"] == "anchored"
+        }
+        identifier = stable_id("np", [claim, provenance_fields])
+        iri = f"urn:nanopublication-ledger:{identifier}"
+        nanopub, head, assertion, provenance, info = (f"<{iri}{suffix}>"
+                                                       for suffix in ("", ":head", ":assertion", ":provenance", ":info"))
+        rows.extend([
+            f"{head} {{",
+            f"  {nanopub} a np:Nanopublication ; np:hasAssertion {assertion} ;",
+            f"    np:hasProvenance {provenance} ; np:hasPublicationInfo {info} .",
+            "}",
+            f"{assertion} {{",
+            f"  {nanopub} npl:statement {literal(claim['statement'])} ;",
+            f"    npl:subjectLabel {literal(claim['subject'])} ; npl:relation npl:{claim['relation']} ;",
+            f"    npl:objectLabel {literal(claim['object'])} ; npl:polarity {literal(claim['polarity'])} ;",
+            f"    npl:knowledge {literal(claim['knowledge'])} ;",
+            f"    npl:scopeJson {literal(json.dumps(claim['scope'], ensure_ascii=False, sort_keys=True))} .",
+        ])
+        if "quantity" in claim:
+            quantity = json.dumps(claim["quantity"], ensure_ascii=False, sort_keys=True)
+            rows.append(f"  {nanopub} npl:quantityJson {literal(quantity)} .")
+        rows.extend(["}", f"{provenance} {{"])
+        seen = set()
+        for evidence in claim["evidence"]:
+            key = (evidence["id"], evidence["role"])
+            if evidence["verification"] != "anchored" or key in seen:
+                continue
+            seen.add(key)
+            evidence_iri = f"<urn:nanopublication-ledger:{evidence['id']}>"
+            source_iri = f"<urn:nanopublication-ledger:{evidence['source_id']}>"
+            location = json.dumps(evidence["locator"], ensure_ascii=False, sort_keys=True)
+            rows.extend([
+                f"  {assertion} prov:wasDerivedFrom {evidence_iri} .",
+                f"  {evidence_iri} prov:wasQuotedFrom {source_iri} ;",
+                f"    npl:quote {literal(evidence['quote'])} ; npl:locatorJson {literal(location)} ;",
+                f"    npl:evidenceRole {literal(evidence['role'])} .",
+                f"  {source_iri} dct:identifier {literal(evidence['source'])} .",
+            ])
+        for ref, metadata in provenance_fields.items():
+            record = source_map[ref]
+            source_iri = f"<urn:nanopublication-ledger:{record['source_id']}>"
+            rows.append(f"  {source_iri} npl:sha256 {literal(record['sha256'])} .")
+            if metadata["title"] and "title" not in record["metadata_unlocated"]:
+                rows.append(f"  {source_iri} dct:title {literal(metadata['title'])} .")
+            for author in metadata["authors"] or []:
+                if "authors" not in record["metadata_unlocated"]:
+                    rows.append(f"  {source_iri} dct:creator {literal(author)} .")
+        rows.extend([
+            "}",
+            f"{info} {{",
+            f"  {nanopub} dct:identifier {literal(claim['id'])} ;",
+            f"    npl:status {literal(claim['support_status'])} ;",
+            f"    npl:confidenceBasis {literal(claim['confidence_basis'])} ; npl:formatVersion \"1.0-draft\" .",
+            "}",
+            "",
+        ])
+    return "\n".join(rows)
+
+
+def compile_case(case, index, draft):
+    ledger = compile_ledger(case, index, draft)
+    explicit = draft.get("contract_values", {})
+    status_labels = draft.get("status_labels")
+    try:
+        result, errors = assemble_result(case, ledger, explicit, status_labels)
+        if errors and ledger["status"] == "success":
+            ledger.update(status="partial", status_reason="Result fields need output contract review.")
+            result, final_errors = assemble_result(case, ledger, explicit, status_labels)
+            errors = list(dict.fromkeys(errors + final_errors))
+    except (ValueError, TypeError, re.error) as error:
+        if ledger["status"] == "success":
+            ledger.update(status="partial", status_reason="Result fields need output contract review.")
+        result, errors = dict(ledger), [str(error)]
+    if errors:
+        ledger["contract_issues"] = errors
+    return ledger, result, export_trig(ledger), errors
+
+
+def source_drift(index, root):
+    issues = []
+    for source in index["sources"]:
+        ref = source["ref"]
+        path = root / relative_source(root, ref)
+        try:
+            current = digest_file(path) if path.is_file() else None
+        except OSError as error:
+            issues.append(f"{ref}: {type(error).__name__}")
+            continue
+        if current != source["sha256"]:
+            issues.append(f"{ref}: source bytes differ from the index")
+    return issues
+
+
+def report(ledger, errors, check_errors):
+    counts = defaultdict(int)
+    for claim in ledger["assertions"]:
+        counts[claim["support_status"]] += 1
+    return {"case_id": ledger["case_id"], "status": ledger["status"], "assertions": dict(counts),
+            "review_items": len(ledger["review_queue"]), "review_preview": ledger["review_queue"][:10],
+            "contract_errors": errors, "check_errors": check_errors}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("build", "check"))
+    parser.add_argument("--case", required=True)
+    parser.add_argument("--index", required=True)
+    parser.add_argument("--draft", required=True)
+    parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--root", help="Rehash the original source files against the index")
+    args = parser.parse_args()
+    output = Path(args.out_dir)
+    check_errors = []
+    try:
+        case, index, draft = (object_of(read_json(path), "input JSON")
+                              for path in (args.case, args.index, args.draft))
+        ledger, result, trig, errors = compile_case(case, index, draft)
+        if args.root:
+            check_errors.extend(source_drift(index, Path(args.root).resolve(strict=True)))
+        if args.action == "build":
+            if check_errors:
+                raise ValueError("; ".join(check_errors))
+            write_json(output / "ledger.json", ledger)
+            write_text(output / "assertions.trig", trig)
+            write_json(output / "result.json", result)
+        else:
+            for name, expected in (("ledger.json", ledger), ("result.json", result), ("assertions.trig", trig)):
+                path = output / name
+                try:
+                    previous = read_json(path) if name.endswith(".json") else path.read_text(encoding="utf-8")
+                    if previous != expected:
+                        check_errors.append(f"{name}: differs from the draft replay")
+                except (OSError, ValueError) as error:
+                    check_errors.append(f"{name}: {type(error).__name__}")
+        print(json.dumps(report(ledger, errors, check_errors), ensure_ascii=False))
+    except (OSError, ValueError, TypeError) as error:
+        parser.exit(2, f"{error}\n")
+    return int(bool(args.action == "check" and (errors or check_errors)))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    raise SystemExit(main())
