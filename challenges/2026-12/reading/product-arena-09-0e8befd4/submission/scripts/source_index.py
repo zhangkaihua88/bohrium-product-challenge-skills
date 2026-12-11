@@ -110,14 +110,28 @@ def pymupdf_pages(path):
 def ocr_page(path, page, language):
     with tempfile.TemporaryDirectory(prefix="nano-ocr-") as temporary:
         target = Path(temporary) / "page"
-        command_output(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "220",
-                        "-singlefile", "-png", str(path), str(target)], 35)
-        raw = command_output(["tesseract", str(target.with_suffix(".png")), "stdout",
-                              "-l", language, "--psm", "6"], 45)
-        return raw.decode("utf-8")
+        image = target.with_suffix(".png")
+        try:
+            command_output(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "220",
+                            "-singlefile", "-png", str(path), str(target)], 35)
+        except (OSError, subprocess.SubprocessError):
+            import fitz
+
+            with fitz.open(path) as pdf:
+                pdf[page - 1].get_pixmap(dpi=220).save(image)
+        try:
+            raw = command_output(["tesseract", str(image), "stdout", "-l", language, "--psm", "6"], 45)
+            return raw.decode("utf-8")
+        except FileNotFoundError:
+            import tesserocr
+
+            options = {"path": os.environ["TESSDATA_PREFIX"]} if os.environ.get("TESSDATA_PREFIX") else {}
+            with tesserocr.PyTessBaseAPI(lang=language, psm=tesserocr.PSM.SINGLE_BLOCK, **options) as engine:
+                engine.SetImageFile(str(image))
+                return engine.GetUTF8Text()
 
 
-def read_pdf(path, ocr, language, limit):
+def read_pdf(path, ocr, language, limit, ocr_pages=()):
     try:
         pages, extractor = poppler_pages(path), "pdftotext-layout"
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -128,19 +142,17 @@ def read_pdf(path, ocr, language, limit):
     units, issues = [], []
     attempts = 0
     for number, text in enumerate(pages, 1):
-        method = "pdf_text"
-        if not contains_text(text):
-            method = "image_or_blank"
-            if ocr and attempts < limit:
-                attempts += 1
-                try:
-                    transcribed = ocr_page(path, number, language)
-                    if contains_text(transcribed):
-                        text, method = transcribed, "ocr"
-                    else:
-                        issues.append({"page": number, "reason": "ocr_no_readable_text"})
-                except (OSError, ValueError, subprocess.SubprocessError) as error:
-                    issues.append({"page": number, "reason": "ocr_failed", "detail": type(error).__name__})
+        method = "pdf_text" if contains_text(text) else "image_or_blank"
+        if (number in ocr_pages or (ocr and method == "image_or_blank")) and attempts < limit:
+            attempts += 1
+            try:
+                transcribed = ocr_page(path, number, language)
+                if contains_text(transcribed):
+                    text, method = transcribed, "ocr"
+                else:
+                    issues.append({"page": number, "reason": "ocr_no_readable_text"})
+            except (ImportError, RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
+                issues.append({"page": number, "reason": "ocr_failed", "detail": type(error).__name__})
         units.append({"page": number, "method": method, "lines": text.splitlines()})
     missing = [unit["page"] for unit in units if unit["method"] == "image_or_blank"]
     state = "needs_visual_review" if len(missing) == len(units) else "partial_text" if missing else "readable"
@@ -156,7 +168,7 @@ def relative_source(root, supplied):
         raise ValueError(f"Source must be inside the input root: {supplied}") from error
 
 
-def index_files(root, files, *, ocr=False, language="eng", ocr_limit=6):
+def index_files(root, files, *, ocr=False, language="eng", ocr_limit=6, ocr_pages=()):
     root = Path(root).resolve(strict=True)
     records = {}
     for supplied in files:
@@ -175,7 +187,7 @@ def index_files(root, files, *, ocr=False, language="eng", ocr_limit=6):
             digest = digest_file(path)
             record.update(sha256=digest, source_id="src-" + digest[:20])
             if suffix == ".pdf":
-                units, extractor, state, issues = read_pdf(path, ocr, language, ocr_limit)
+                units, extractor, state, issues = read_pdf(path, ocr, language, ocr_limit, ocr_pages)
                 record.update(units=units, extractor=extractor, state=state, issues=issues)
             elif suffix in TEXT_SUFFIXES:
                 text = path.read_text(encoding="utf-8-sig")
@@ -218,10 +230,14 @@ def completes_token(text, start, end):
     return not (last.isdigit() and after in {".", ","} and text[end + 1:end + 2].isdigit())
 
 
-def quote_matches(source, quote, page=None, line_start=None, line_end=None):
+def quote_matches(source, quote, page=None, line_start=None, line_end=None, json_pointer=None, paragraph_id=None):
     matches = []
     for unit in source["units"]:
         if page is not None and page != unit["page"]:
+            continue
+        if json_pointer is not None and unit.get("json_pointer") != json_pointer:
+            continue
+        if paragraph_id is not None and unit.get("paragraph_id") != paragraph_id:
             continue
         lower, upper = line_start or 1, line_end or len(unit["lines"])
         text, offsets = unit_text(unit, lower, upper)
@@ -230,7 +246,8 @@ def quote_matches(source, quote, page=None, line_start=None, line_end=None):
             end = offset + len(quote)
             if completes_token(text, offset, end):
                 coordinates = [number for start, stop, number in offsets if stop > offset and start < end]
-                matches.append({"page": unit["page"], "line_start": coordinates[0],
+                location = {name: unit[name] for name in ("json_pointer", "paragraph_id", "section") if name in unit}
+                matches.append({**location, "page": unit["page"], "line_start": coordinates[0],
                                 "line_end": coordinates[-1], "prefix": text[max(0, offset - 32):offset],
                                 "suffix": text[end:end + 32], "method": unit["method"]})
                 if len(matches) >= 8:
@@ -263,7 +280,8 @@ def inventory(index):
     return [{**{key: value for key, value in entry.items() if key != "units"},
              "pages": len(entry["units"]) if entry["format"] == "pdf" else None,
              "pages_without_text": [unit["page"] for unit in entry["units"]
-                                    if unit["method"] == "image_or_blank"]}
+                                    if unit["method"] == "image_or_blank"],
+             "ocr_pages": [unit["page"] for unit in entry["units"] if unit["method"] == "ocr"]}
             for entry in index["sources"]]
 
 
@@ -276,6 +294,7 @@ def main():
     index.add_argument("--ocr", action="store_true")
     index.add_argument("--ocr-lang", default="eng")
     index.add_argument("--ocr-limit", type=int, default=6)
+    index.add_argument("--ocr-page", action="append", type=int, default=[])
     index.add_argument("sources", nargs="*")
     view = actions.add_parser("show")
     view.add_argument("--index", required=True)
@@ -287,10 +306,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == "index":
-            if not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", args.ocr_lang) or args.ocr_limit < 0:
+            if not re.fullmatch(r"[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*", args.ocr_lang) or (
+                args.ocr_limit < 0 or any(page < 1 for page in args.ocr_page)
+            ):
                 raise ValueError("Invalid OCR language or page limit")
             data = index_files(args.root, args.sources, ocr=args.ocr, language=args.ocr_lang,
-                               ocr_limit=args.ocr_limit)
+                               ocr_limit=args.ocr_limit, ocr_pages=args.ocr_page)
             write_json(args.out, data)
             print(json.dumps(inventory(data), ensure_ascii=False))
         else:

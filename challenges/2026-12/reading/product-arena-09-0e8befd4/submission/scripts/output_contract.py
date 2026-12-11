@@ -5,6 +5,14 @@ import re
 
 
 TYPES = {"null", "boolean", "integer", "number", "string", "array", "object"}
+SUCCESS_LABELS = {"success", "successful", "succeeded", "complete", "completed", "done", "ok", "成功", "完成", "已完成"}
+STATUS_EQUIVALENTS = {
+    "success": ("completed", "complete", "successful", "succeeded", "done", "ok", "已完成"),
+    "partial": ("partially_completed", "partial_success", "incomplete", "部分完成"),
+    "undetermined": ("unable_to_determine", "insufficient_evidence", "无法判断"),
+    "failed": ("error", "failure", "运行失败"),
+    "refused": ("rejected", "拒答"),
+}
 STATE_FIELDS = {"status", "run_status", "execution_status", "result_status"}
 ALIASES = {
     "claims": "assertions",
@@ -62,13 +70,13 @@ def contract_schema(contract):
         contract.get("type") == "object" and "required" in contract
     ):
         return contract
-    if isinstance(contract.get("required"), list) and "fields" not in contract:
+    if isinstance(contract.get("required"), list) and not any(key in contract for key in ("fields", "required_fields")):
         fields = declaration_schema(contract["required"])
         return {"type": "object", "properties": fields, "required": list(fields)}
     wrapper = next((key for key in ("fields", "required_fields") if key in contract), None)
     if wrapper:
         fields = declaration_schema(contract[wrapper])
-        required = contract.get("required_fields", list(fields))
+        required = contract.get("required", contract.get("required_fields", list(fields)))
         return {"type": "object", "properties": fields, "required": list(declaration_schema(required)),
                 "additionalProperties": contract.get("additionalProperties", True)}
     fields = declaration_schema(contract)
@@ -89,6 +97,11 @@ def kind(value):
     if isinstance(value, dict):
         return "object"
     return "null"
+
+
+def includes_type(schema, type_name):
+    declared = schema.get("type") if isinstance(schema, dict) else None
+    return declared == type_name or isinstance(declared, list) and type_name in declared
 
 
 def equivalent(first, second):
@@ -207,8 +220,16 @@ def projected_tree(data, schema, root):
             for alias, field in ASSERTION_ALIASES.items():
                 if alias in properties and alias not in remapped and field in data:
                     remapped[alias] = data[field]
+            if "quantity" not in remapped and includes_type(properties.get("quantity"), "null"):
+                remapped["quantity"] = None
+        metadata = data.get("metadata")
+        if isinstance(metadata, dict):
+            for key in metadata.keys() & properties.keys() - remapped.keys():
+                remapped[key] = metadata[key]
         keep = remapped.keys() & properties.keys() if schema.get("additionalProperties") is False else remapped
-        return {key: projected_tree(remapped[key], properties.get(key, {}), root) for key in remapped if key in keep}
+        additional = schema.get("additionalProperties", {})
+        return {key: projected_tree(remapped[key], properties.get(key, additional), root)
+                for key in remapped if key in keep}
     return data
 
 
@@ -273,6 +294,34 @@ def bind_field(key, value, canonical, path, errors):
     return bound
 
 
+def pick_state(state, current, labels, properties, declared):
+    if state in labels:
+        return current
+    permitted = set()
+    for key in sorted(STATE_FIELDS & declared):
+        spec = properties.get(key)
+        enum = spec.get("enum", []) if isinstance(spec, dict) else []
+        allowed = {option for option in enum if isinstance(option, str)} if isinstance(enum, list) else set()
+        if allowed:
+            permitted = allowed if not permitted else permitted & allowed
+    if not permitted or current in permitted:
+        return current
+    return next((label for label in STATUS_EQUIVALENTS.get(state, ()) if label in permitted), current)
+
+
+def canonical_field(name, schema, record):
+    field = ALIASES.get(name, name)
+    if field == "sources" and includes_type(schema, "object") and isinstance(record.get(field), list):
+        return True, {row["ref"]: row for row in record[field]}
+    if field in record:
+        return True, record[field]
+    if name in {"assertion_ids", "claim_ids"}:
+        return True, [row["id"] for row in record["assertions"]]
+    if name in {"assertion_count", "claim_count"}:
+        return True, len(record["assertions"])
+    return False, None
+
+
 def assemble_result(case, canonical, explicit, status_labels=None):
     if not isinstance(explicit, dict):
         raise ValueError("contract_values must be an object")
@@ -284,16 +333,29 @@ def assemble_result(case, canonical, explicit, status_labels=None):
     properties = schema.get("properties", {})
     declared = set(properties) | set(schema.get("required", []))
     errors = []
-    case_state = status_labels.get(canonical["status"], canonical["status"])
+    active = canonical["status"]
+    case_state = pick_state(active, status_labels.get(active, active), status_labels, properties, declared)
+    preferred_success = status_labels.get("success", "success")
+    if active != "success" and case_state.strip().casefold() in SUCCESS_LABELS | {preferred_success.casefold()}:
+        errors.append("$.status: an unresolved run requires an incomplete status label")
+        case_state = active
     normalized = {**canonical, "status": case_state}
     if schema.get("additionalProperties") is False:
         result = {key: normalized[key] for key in normalized if key in declared or key == "case_id"}
     else:
         result = dict(normalized)
-    for name in sorted(declared - result.keys()):
-        alias = ALIASES.get(name)
-        if alias in normalized:
-            result[name] = normalized[alias]
+    for name in sorted(declared):
+        found, value = canonical_field(name, properties.get(name, {}), normalized)
+        if found:
+            result[name] = value
+        elif name in {"findings", "results"} and isinstance(properties.get(name), dict):
+            nested = {}
+            for child, spec in properties[name].get("properties", {}).items():
+                found, value = canonical_field(child, spec, normalized)
+                if found:
+                    nested[child] = value
+            if nested:
+                result[name] = nested
     result = {key: projected_tree(value, properties.get(key, {}), schema) for key, value in result.items()}
     for key, value in explicit.items():
         bound = bind_field(key, value, normalized, f"$.{key}", errors)

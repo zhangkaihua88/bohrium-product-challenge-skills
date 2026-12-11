@@ -12,7 +12,7 @@
 | 2026 年 12 月 | 文献检索 | 最新文献发现与追踪 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-1e85736f-v1.0.0/challenges/2026-12/search/challenge-1e85736f/submission) |
 | 2026 年 12 月 | 文献检索 | 专利与技术文献检索 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-ad3e9357-v1.0.0/challenges/2026-12/search/challenge-ad3e9357/submission) |
 | 2026 年 12 月 | 文献检索 | 文献研究质量评价 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-bace1c46-v1.0.0/challenges/2026-12/search/challenge-bace1c46/submission) |
-| 2026 年 12 月 | 文献阅读 | Nanopublication | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-09-0e8befd4-v1.0.0/challenges/2026-12/reading/product-arena-09-0e8befd4/submission) |
+| 2026 年 12 月 | 文献阅读 | Nanopublication | [v1.1.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-09-0e8befd4-v1.1.0/challenges/2026-12/reading/product-arena-09-0e8befd4/submission) |
 | 2026 年 12 月 | 科研数据分析 | 科研数据可视化 | [v1.2.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-9562cc8d-v1.2.0/challenges/2026-12/data-analysis/challenge-9562cc8d/submission) · 79.6667 分 |
 | 2026 年 12 月 | 学术写作 | 学术论文写作 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-308a6fdc-v1.0.0/challenges/2026-12/writing/challenge-308a6fdc/submission) |
 

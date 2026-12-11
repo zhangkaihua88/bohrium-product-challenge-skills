@@ -11,15 +11,27 @@ from pathlib import Path
 from output_contract import assemble_result, case_identifier
 from source_index import (digest_file, inventory, normalize, quote_matches, read_json, relative_source,
                           source_by_ref, stable_id, write_json, write_text)
+from table_cells import read_cell
+from target_coverage import reconcile, target_ids
 
 
 RELATIONS = set(read_json(Path(__file__).parent.parent / "references/relations.json"))
 ROLES = {"supports", "qualifies", "contradicts", "context"}
+COVERAGE_PARTS = {"subject", "relation", "object", "value", "unit", "scope", "comparator", "uncertainty", "method"}
 POLARITIES = {"affirmed", "negated", "inconclusive"}
 KNOWLEDGE = {"observed", "reported", "inferred", "hypothesized"}
 STATUSES = {"success", "partial", "undetermined", "refused", "failed"}
 METADATA = ("title", "authors", "year", "version", "doi", "identifiers", "data_origin")
 NUMBER = re.compile(r"(?<![0-9.,+−-])[-+−]?(?:\d+(?:[.,]\d+)?|\.\d+)(?:[eE][+-]?\d+)?(?!\d|[.,]\d)")
+STRUCTURE_REF = re.compile(
+    r"(?:\b(?:table|fig(?:ure)?|sec(?:tion)?|eq(?:uation)?|appendix)\.?\s+|(?:图|表|式)\s*)"
+    r"\(?[A-Z]?\d+(?:\.\d+)*(?:[a-z])?\)?",
+    re.IGNORECASE,
+)
+PAGE_REF = re.compile(r"\b(?:physical|printed)\s+pages?\s+\d+(?:\s*[-–—]\s*\d+)?", re.IGNORECASE)
+PAGE_FIELD_NUMBER = re.compile(r"(?:^|(?<=[,;]))\s*\d+(?:\s*[-–—]\s*\d+)?(?=\s*[,;(]|\s*$)")
+SECTION_FIELD_NUMBER = re.compile(r"^\s*\d+(?:\.\d+)*(?=\s|$)")
+LOCATOR_TEXT_FIELDS = ("section", "label", "row", "column", "panel", "detail", "json_pointer", "paragraph_id")
 COUNT_WORDS = {word: number for number, word in enumerate(
     ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
      "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
@@ -73,14 +85,21 @@ def anchor(index, row):
     mode = choice(row.get("mode", "text"), {"text", "visual"}, "mode")
     role = choice(row.get("role", "supports"), ROLES, "role")
     locator = {name: positive_int(row, name) for name in ("page", "line_start", "line_end")}
-    for name in ("section", "label", "row", "column", "panel", "detail"):
+    for name in LOCATOR_TEXT_FIELDS:
         if row.get(name) is not None:
             locator[name] = string(row[name], name)
     evidence = {"source": ref, "source_id": source["source_id"] if source else None,
                 "role": role, "mode": mode, "locator": locator, "quote": None}
+    if row.get("covers") is not None:
+        covers = text_list(row["covers"], "evidence covers")
+        evidence["covers"] = [choice(part, COVERAGE_PARTS, "evidence component") for part in covers]
+    cell_selection = row.get("cell")
+    if cell_selection is not None and mode != "text":
+        raise ValueError("Use structured cell selection in text mode")
     if mode == "text":
-        fragment = string(row.get("quote"), "quote")
-        evidence["requested_quote"] = fragment
+        if cell_selection is None:
+            fragment = string(row.get("quote"), "quote")
+            evidence["requested_quote"] = fragment
     else:
         evidence["observation"] = string(row.get("observation"), "visual observation")
         if not locator["page"] or not (locator.get("label") or locator.get("detail")):
@@ -101,11 +120,26 @@ def anchor(index, row):
         state = "invalid_lines"
     elif mode == "visual":
         state = "visual_review"
+    elif cell_selection is not None:
+        cell = read_cell(source, cell_selection)
+        if "bbox" in cell:
+            if locator["page"] not in (None, cell["page"]) or start is not None:
+                raise ValueError("Use the cell's physical PDF page and geometric locator")
+            locator.update(page=cell["page"], bbox=cell["bbox"], column_index=cell["column_index"],
+                           row_index=cell["row_index"], table_index=cell["table"])
+        else:
+            if start is not None and not start <= cell["row_line"] <= end:
+                raise ValueError("The selected table row is outside the supplied line bounds")
+            locator.update(line_start=cell["row_line"], line_end=cell["row_line"])
+        locator.update(column=cell["column"], row=" | ".join(cell["row"].values()))
+        evidence.update(cell=cell, quote=cell["row_quote"])
+        state = "anchored"
     else:
-        matches = quote_matches(source, fragment, locator["page"], start, end)
+        matches = quote_matches(source, fragment, locator["page"], start, end,
+                                locator.get("json_pointer"), locator.get("paragraph_id"))
         if len(matches) == 1:
             match = matches[0]
-            locator.update({key: match[key] for key in ("page", "line_start", "line_end", "prefix", "suffix")})
+            locator.update({key: value for key, value in match.items() if key != "method"})
             evidence["quote"] = evidence.pop("requested_quote")
             state = "ocr_anchored" if match["method"] == "ocr" else "anchored"
         elif matches:
@@ -118,7 +152,8 @@ def anchor(index, row):
         evidence["source_id"] or ref, ref, mode, locator.get("page"), locator.get("line_start"),
         locator.get("line_end"), locator.get("prefix"), locator.get("suffix"),
         evidence.get("quote") or evidence.get("requested_quote") or evidence.get("observation"),
-        *[locator.get(key) for key in ("section", "label", "row", "column", "panel", "detail")],
+        *[locator.get(key) for key in LOCATOR_TEXT_FIELDS[:6]],
+        locator.get("json_pointer"), locator.get("paragraph_id"), evidence.get("cell"),
     ])
     return evidence
 
@@ -182,9 +217,6 @@ def metadata_located(field, value, quotes):
     joined = " ".join(quotes).casefold()
     if field == "year":
         return re.search(rf"(?<!\d){value}(?!\d)", joined) is not None
-    if field in {"data_origin", "version"}:
-        # These labels can be normalized descriptions of source text.
-        return True
     if isinstance(value, dict):
         parts = list(value.values())
     else:
@@ -241,7 +273,12 @@ def claim_from_draft(case_id, row, index, queue):
 def deduplicate_evidence(evidence):
     retained = {}
     for entry in evidence:
-        retained.setdefault((entry["id"], entry["role"]), entry)
+        key = entry["id"], entry["role"]
+        if key not in retained:
+            retained[key] = entry
+        elif entry.get("covers"):
+            earlier = retained[key]
+            earlier["covers"] = list(dict.fromkeys(earlier.get("covers", []) + entry["covers"]))
     return list(retained.values())
 
 
@@ -257,26 +294,77 @@ def comparable_number(token):
 
 
 def contextual_numbers(quotes):
-    raw = {token for quote in quotes for token in numeric_tokens(quote)}
-    found = {comparable_number(token) for token in raw}
+    found = set()
     for quote in quotes:
+        found.update(comparable_number(token) for token in numeric_tokens(quote))
         found.update(COUNT_WORDS[word] for word in re.findall(r"\b[a-z]+\b", quote.casefold())
                      if word in COUNT_WORDS)
         found.update(HAN_COUNTS[word] for word in re.findall(r"([零一二两三四五六七八九十])(?=[次组天项轮个])", quote))
     return found
 
 
-def scope_numbers(value):
+def scientific_numbers(text):
+    return numeric_tokens(PAGE_REF.sub("", STRUCTURE_REF.sub("", text)))
+
+
+def scope_numbers(value, field=None):
     if isinstance(value, dict):
-        return set().union(*(scope_numbers(item) for item in value.values()))
+        return set().union(*(scope_numbers(item, key) for key, item in value.items()))
     if isinstance(value, list):
-        return set().union(*(scope_numbers(item) for item in value))
-    return numeric_tokens(str(value)) if type(value) in (str, int, float) else set()
+        return set().union(*(scope_numbers(item, field) for item in value))
+    if type(value) not in (str, int, float):
+        return set()
+    text = str(value)
+    if field in {"physical_page", "printed_page"}:
+        text = PAGE_FIELD_NUMBER.sub("", text)
+    elif field == "section":
+        text = SECTION_FIELD_NUMBER.sub("", text)
+    return scientific_numbers(text)
 
 
-def unit_is_located(unit, evidence):
+def evidence_fragment(row):
+    return row["cell"]["value"] if "cell" in row else row["quote"]
+
+
+def condition_fragments(row):
+    return row.get("cell", {}).get("row_values", [row["quote"]])
+
+
+def unit_fragments(support, value_cells):
+    if not value_cells:
+        return [evidence_fragment(row) for row in support]
+    fragments = [row["cell"]["column"] + " " + evidence_fragment(row) for row in value_cells]
+    # A separate units field or passage needs to be cited as such.
+    fragments.extend(evidence_fragment(row) for row in support
+                     if row not in value_cells and "unit" in row.get("covers", ()))
+    return fragments
+
+
+def unit_is_located(unit, fragments):
     pattern = rf"(?<![A-Za-zµμ]){re.escape(unit)}(?![A-Za-zµμ])"
-    return any(re.search(pattern, row["quote"]) for row in evidence)
+    return any(re.search(pattern, text) for text in fragments)
+
+
+def quantity_issues(quantity, direct, support):
+    cells = [row for row in direct if "cell" in row]
+    value_cells = [row for row in cells if "value" in row.get("covers", ())]
+    value_cells = value_cells or [row for row in cells if not row.get("covers")]
+    value_rows = value_cells or [row for row in direct if "cell" not in row]
+    found = set().union(*(numeric_tokens(evidence_fragment(row)) for row in value_rows))
+    if missing := numeric_tokens(quantity["value"]) - found:
+        code = "quantity_outside_selected_cells" if value_cells else "reported_number_not_anchored"
+        yield code, ", ".join(sorted(missing))
+
+    uncertainty = numeric_tokens(quantity.get("uncertainty") or "")
+    if uncertainty:
+        rows = [row for row in support if not row.get("covers") or "uncertainty" in row["covers"]]
+        found = set().union(*(numeric_tokens(evidence_fragment(row)) for row in value_rows + rows))
+        if missing := uncertainty - found:
+            yield "reported_uncertainty_not_anchored", ", ".join(sorted(missing))
+
+    unit = quantity.get("unit")
+    if unit and unit != "1" and not unit_is_located(unit, unit_fragments(support, value_cells)):
+        yield "reported_unit_not_anchored", unit
 
 
 def assign_support(claim, assessments, dropped, queue):
@@ -301,30 +389,25 @@ def assign_support(claim, assessments, dropped, queue):
             status = "needs_review"
     quantity = claim.get("quantity")
     if status == "supported" and claim["knowledge"] in {"observed", "reported"}:
-        quotes = [row["quote"] for row in support]
         if quantity:
-            wanted = numeric_tokens(quantity["value"]) | numeric_tokens(quantity.get("uncertainty") or "")
-            found = set().union(*(numeric_tokens(quote) for quote in quotes))
-            if wanted - found:
+            for code, reason in quantity_issues(quantity, direct, support):
                 status = "needs_review"
-                queue.append({"code": "reported_number_not_anchored", "assertion_id": identifier,
-                              "reason": ", ".join(sorted(wanted - found))})
-            unit = quantity.get("unit")
-            if unit and unit != "1" and not unit_is_located(unit, support):
-                status = "needs_review"
-                queue.append({"code": "reported_unit_not_anchored", "assertion_id": identifier,
-                              "reason": unit})
-        values = contextual_numbers(quotes)
+                queue.append({"code": code, "assertion_id": identifier, "reason": reason})
+        values = contextual_numbers(fragment for row in support for fragment in condition_fragments(row))
         scope = scope_numbers(claim["scope"])
-        statement = numeric_tokens(claim["statement"])
+        statement = scientific_numbers(claim["statement"])
         for code, required in (("scope_number_not_anchored", scope), ("statement_number_not_anchored", statement)):
             missing = sorted(token for token in required if comparable_number(token) not in values)
             if missing:
                 status = "needs_review"
                 queue.append({"code": code, "assertion_id": identifier, "reason": ", ".join(missing)})
     for row in unverified:
-        queue.append({"code": "evidence_review", "assertion_id": identifier, "evidence_id": row["id"],
-                      "source": row["source"], "reason": row["verification"]})
+        review = {"code": "evidence_review", "assertion_id": identifier, "evidence_id": row["id"],
+                  "source": row["source"], "reason": row["verification"]}
+        if (status in {"supported", "inferred"} and row["role"] == "context"
+                and row["verification"] == "visual_review"):
+            review["blocking"] = False
+        queue.append(review)
     if status == "insufficient_evidence":
         queue.append({"code": "insufficient_evidence", "assertion_id": identifier,
                       "reason": "No accepted direct support for this scoped assertion."})
@@ -434,24 +517,28 @@ def compile_ledger(case, index, draft):
     conflicts = flag_polarity_conflicts(case_id, assertions, queue, changes)
     conflicts.extend(flag_value_disagreements(case_id, assertions, queue, changes))
     uncertainties = list_of(draft.get("uncertainties", []), "uncertainties")
+    coverage = reconcile(case, draft, assertions, sources, queue)
     changes = list_of(draft.get("change_log", []), "change_log") + changes
     status = choice(draft.get("status", "partial"), STATUSES, "status")
     status_reason = draft.get("status_reason")
-    if status == "success" and queue:
+    if status == "success" and any(item.get("blocking", True) for item in queue):
         status = "partial" if assertions else "undetermined"
         status_reason = "Some entries require source or support review. See review_queue."
+    if status == "success" and not assertions and not (target_ids(case) or target_ids(draft)):
+        status = "undetermined"
+        status_reason = "No supported assertions or explicit target dispositions were returned."
     if not (isinstance(status_reason, str) and status_reason.strip()):
         status_reason = ("The requested work is recorded with its evidence and scope."
                          if status == "success"
                          else "Some requested results remain unresolved. See uncertainties and review_queue.")
     return {
-        "schema_version": "nanopublication-ledger/1.0",
+        "schema_version": "nanopublication-ledger/1.1",
         "case_id": case_id,
         "status": status,
         "status_reason": status_reason,
         "assertions": assertions,
         "sources": sources,
-        "coverage": draft.get("coverage", []),
+        "coverage": coverage,
         "uncertainties": uncertainties,
         "conflicts": conflicts,
         "review_queue": queue,
@@ -575,8 +662,12 @@ def report(ledger, errors, check_errors):
     counts = defaultdict(int)
     for claim in ledger["assertions"]:
         counts[claim["support_status"]] += 1
+    lengthy = [{"assertion_id": claim["id"], "evidence_id": row["id"], "length": len(row["quote"])}
+               for claim in ledger["assertions"] for row in claim["evidence"]
+               if isinstance(row["quote"], str) and len(row["quote"]) > 340]
     return {"case_id": ledger["case_id"], "status": ledger["status"], "assertions": dict(counts),
             "review_items": len(ledger["review_queue"]), "review_preview": ledger["review_queue"][:10],
+            "long_quotes_to_review": lengthy[:8],
             "contract_errors": errors, "check_errors": check_errors}
 
 

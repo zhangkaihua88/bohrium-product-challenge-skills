@@ -30,9 +30,9 @@ All sources and values below are invented for practice. Each row gives one candi
 Run from the Skill root. The example output shown below is illustrative and describes only `examples/lab-note.md`.
 
 ```sh
-python -B scripts/source_index.py index --root examples --out work/example-index.json lab-note.md
-python -B scripts/nanopub.py build --case examples/case.json --index work/example-index.json --draft examples/draft.json --root examples --out-dir work/example-output
-python -B scripts/nanopub.py check --case examples/case.json --index work/example-index.json --draft examples/draft.json --root examples --out-dir work/example-output
+python -B scripts/case_run.py prepare --input examples --work work/example --sources lab-note.md
+python -B scripts/case_run.py finish --input examples --work work/example --draft examples/draft.json --out work/example-output
+python -B scripts/case_run.py check --input examples --work work/example --draft examples/draft.json --out work/example-output
 ```
 
 Expected summary fields include `"case_id":"example-cooling-plate"`, `"status":"success"`, and `"assertions":{"supported":1}`. The evidence anchor resolves to line 5. The uncertainty points to the explicit exclusion on line 6. The original case contract remains in force when this example is replaced by a supplied case.
