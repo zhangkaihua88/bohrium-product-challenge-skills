@@ -1,0 +1,5 @@
+{
+  "case_id": "fictional-demo",
+  "replay_manifest": "demo.json",
+  "output_contract": ["case_id", "status", "windows", "queued_count", "uncertainty"]
+}

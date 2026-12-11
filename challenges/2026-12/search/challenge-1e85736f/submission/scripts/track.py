@@ -7,6 +7,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from case_run import contract_projection, run_case, write_projected
+from contract import check_result
 from evidence import canonical, discover, first, load, write_json
 from tracking import config_from, connect, registration, replay
 
@@ -44,68 +46,6 @@ def inventory(root):
     return {"root": str(root), "count": len(files), "files": files}
 
 
-def names(spec):
-    if isinstance(spec, list):
-        return [item if isinstance(item, str) else item.get("name", item.get("field"))
-                for item in spec if isinstance(item, (str, dict))]
-    return list(spec) if isinstance(spec, dict) else []
-
-
-def check_result(case, result):
-    contract = case.get("output_contract")
-    if not isinstance(result, dict):
-        return {"status": "invalid", "errors": ["result.json must contain an object"], "checked_fields": []}
-    errors = []
-    expected_id = case.get("case_id", case.get("id"))
-    if "case_id" not in result or (expected_id is not None and result["case_id"] != expected_id):
-        errors.append("case_id is missing or differs from the original input")
-    fields, schema = [], None
-    if isinstance(contract, dict):
-        contract = contract.get("result.json", contract)
-    if isinstance(contract, list):
-        fields = names(contract)
-    elif isinstance(contract, dict):
-        schema = contract.get("schema", contract.get("json_schema"))
-        if not isinstance(schema, dict) and ("properties" in contract or "required" in contract
-                                             or contract.get("type") == "object"):
-            schema = contract
-        if isinstance(schema, dict):
-            fields.extend(names(schema.get("required")))
-        fields.extend(names(contract.get("required_fields")) or names(contract.get("fields")))
-        if not fields and not schema:
-            metadata = {"format", "file", "filename", "path", "description", "notes", "example", "schema", "json_schema",
-                        "type", "additionalProperties", "preferred_format"}
-            fields.extend(key for key in contract if key not in metadata)
-    fields = sorted({name for name in fields if isinstance(name, str)})
-    errors.extend(f"missing field: {name}" for name in fields if name not in result)
-    validator, status = "top_level", "checked" if fields else "requires_manual_contract_check"
-    if isinstance(schema, dict):
-        try:
-            from jsonschema.validators import validator_for
-        except ImportError:
-            validator = "top_level_only_jsonschema_unavailable"
-            status = "partially_checked"
-        else:
-            validator = "jsonschema"
-            try:
-                if any(key in canonical(schema) for key in ('"$ref"', '"$dynamicRef"')):
-                    # A local-only registry prevents remote schema retrieval.
-                    from referencing import Registry
-                    schema_validator = validator_for(schema)(schema, registry=Registry())
-                else:
-                    schema_validator = validator_for(schema)(schema)
-                errors.extend(f"{error.json_path}: {error.message}" for error in schema_validator.iter_errors(result))
-            except Exception as error:
-                status = "partially_checked"
-                validator = f"schema_unresolved_{type(error).__name__}"
-            else:
-                status = "checked"
-    return {
-        "status": "invalid" if errors else status,
-        "validator": validator, "errors": errors, "checked_fields": fields,
-    }
-
-
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
@@ -122,7 +62,21 @@ def parser():
     child = commands.add_parser("check", help="check the original case_id and declared result fields")
     child.add_argument("--case", required=True, type=Path)
     child.add_argument("--result", required=True, type=Path)
+    child.add_argument("--facts", type=Path, help="additional consistency check against verified projection facts")
+    child.add_argument("--bindings", type=Path)
     child.add_argument("--out", type=Path)
+    child = commands.add_parser("case", help="replay and project the actual retained case in one execution")
+    child.add_argument("--case", required=True, type=Path)
+    child.add_argument("--manifest", type=Path, help="explicit case-to-evidence mapping")
+    child.add_argument("--evidence-root", type=Path)
+    child.add_argument("--work", required=True, type=Path)
+    child.add_argument("--out", required=True, type=Path, help="output directory")
+    child.add_argument("--bindings", type=Path, help="explicit output projection for case-specific field names")
+    child = commands.add_parser("project", help="write result.json from persisted case facts and explicit bindings")
+    child.add_argument("--case", required=True, type=Path)
+    child.add_argument("--facts", required=True, type=Path)
+    child.add_argument("--bindings", type=Path)
+    child.add_argument("--out", required=True, type=Path, help="output directory")
     child = commands.add_parser("add", help="register a subscription with configuration from a manifest")
     child.add_argument("--manifest", required=True, type=Path)
     child.add_argument("--state", required=True, type=Path)
@@ -141,7 +95,26 @@ def execute(args):
             raise ValueError("input root does not exist")
         return inventory(args.root)
     if args.command == "check":
-        return check_result(load(args.case), load(args.result))
+        case, result = load(args.case), load(args.result)
+        report = check_result(case, result)
+        if args.facts and isinstance(result, dict):
+            facts = load(args.facts)
+            expected = contract_projection(case, facts, load(args.bindings) if args.bindings else None)
+            mismatches = sorted(name for name, value in expected.items()
+                                if name not in result or canonical(result[name]) != canonical(value))
+            report["projection_fields"] = sorted(expected)
+            if mismatches:
+                report["status"] = "invalid"
+                report["errors"].append("projected fields differ from retained facts: " + ", ".join(mismatches))
+        return report
+    if args.command == "case":
+        return run_case(args.case, args.manifest, args.evidence_root or args.case.resolve().parent,
+                        args.work, args.out, load(args.bindings) if args.bindings else None)
+    if args.command == "project":
+        case, facts = load(args.case), load(args.facts)
+        if case.get("case_id", case.get("id")) != facts.get("case_id"):
+            raise ValueError("fact book belongs to another case")
+        return write_projected(case, facts, args.out, load(args.bindings) if args.bindings else None)
     if args.command == "discover":
         return discover(load(args.manifest), args.evidence_root or args.manifest.resolve().parent)
     args.state.parent.mkdir(parents=True, exist_ok=True)
@@ -204,6 +177,10 @@ def main():
     args = parser().parse_args()
     try:
         result = execute(args)
+        if args.command in ("case", "project"):
+            print(canonical(result))
+            status = result.get("contract_status", result["status"])
+            return {"checked": 0, "invalid": 1}.get(status, 3)
         if getattr(args, "out", None):
             write_json(args.out, result)
             print(canonical(command_summary(args.command, result, args.out)))

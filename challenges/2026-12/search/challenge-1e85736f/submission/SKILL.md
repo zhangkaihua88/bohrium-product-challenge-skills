@@ -1,27 +1,36 @@
 ---
 name: latest-literature-tracking
-description: Track new literature, late imports, revisions, and notices across retained source snapshots. Use for fixed-window scholarly subscriptions, Crossref/Europe PMC or publisher evidence, snapshot comparison, and replayable local alerts.
+description: Track new literature, late imports, versions, and notices across retained source snapshots. Use for literature subscriptions, case-bound search iterations, citation paths, and auditable local alert digests.
 ---
 
 # Latest literature tracking
 
-Read the original research request, `/input/case.json`, the actual `task.md`, and relevant material files. Determine which clocks, collections, comparison windows, and output fields the case defines. Use the evidence scope selected by the case. In the Playground, all discovery is over retained materials. An organizer-local import establishes membership in that collection only.
+Read the actual case, task, and retained sources. Attribute newness to the declared local collection and clock. Keep publication, local import, and metadata change separate.
 
 ## Run a case
 
-1. Create `/app/work` and `/app/output`. Save an initial `/app/output/result.json` with the original `case_id`, the actual `output_contract` fields and honest partial values. Update it as evidence is verified. Inspect the input tree with `python3 -B /skills/weekly-skill/scripts/track.py inspect --root /input --out /app/output/input-inventory.json`. Read relevant files and follow references in the case and task. Get PDF evidence from actual pages with the available PDF text or rendering tool when the case requires it. Record page/section and collector access. A filename is only a locator.
-2. Bind the research scope to the retained evidence. Write a small versioned mapping at `/app/output/replay-manifest.json` using [the manifest interface](references/interface.md). A compatible supplied manifest can be used directly. Record exact supplied query text and returned pages. Scope each retained local query by sources and explicitly chosen terms. If the case calls for reference search or query iteration, run `discover` using actual catalogs and located directed edges. Compare query changes on the same scope and explain additions, exclusions, overlaps, and unreachable targets. Give a reason and source location for relevance, quality, and conflict decisions requiring study context.
-3. Build the baseline and each requested window from the original material. Preserve local import or change evidence, source timestamps, published dates, and snapshot observations in their actual roles. Capture all source outcomes, including missing sources, zero pages, access failures and incomplete results. Run the snapshot comparison and retain the full ledger. Use explicit retained relation evidence to join editions and route status notices to the referenced work. Keep ambiguous identities and status claims under review. If the case has only a previous and current local membership set, use `mode: state` and assign `state_basis: local_import_state` only when the case establishes that meaning. If the case lacks a baseline, surface unverified first sightings and state the affected coverage.
-4. Project verified results into the exact original `output_contract` at `/app/output/result.json`. Read every required name, nesting, and type. Include case ID, prioritized candidates with the requested metadata and evidence, concrete change and reminder decisions, exact window/query/source identifiers and a clear coverage/status summary. Carry citation edges, query comparison, quality decisions, and uncertainty when requested. Reference the relevant ledger location for each result. Use actual `null`, empty arrays, or explicitly qualified partial values consistent with the contract. A missing input, an empty complete result, and a failed run have different meanings.
-5. Reread `result.json` and compare its totals with the source rows, work groups, and events. Run the `check` command and manually verify any contract constraints that it cannot parse. Include evidence locators and prioritized open questions in the result rather than leaving them only in the chat.
+1. Read `/input/case.json` and the actual task. If the case declares a compatible manifest, use it directly. Otherwise inspect only needed sources and make a small [replay mapping](references/interface.md) under `/app/work`. Use raw relative file paths and JSON pointers for nested records. Preserve query text, returned pages, local import times, source errors, and directed references. Use `mode: state` for comparable prior/current membership snapshots. Record the membership scope, and read any required PDF or publisher evidence at the actual page or section.
+2. Run the engine once. It saves an early result and writes complete event lists, candidate decisions, query comparisons, and evidence checks. Use the actual input root. Keep work state under `/app/work` and deliverables under `/app/output`.
 
 ```bash
 PY=/skills/weekly-skill/scripts/track.py
-python3 -B "$PY" discover --manifest /app/output/replay-manifest.json --evidence-root /input --out /app/output/discovery-ledger.json
-python3 -B "$PY" replay --manifest /app/output/replay-manifest.json --evidence-root /input --state /app/work/subscriptions.sqlite --out /app/output/tracking-ledger.json
-python3 -B "$PY" check --case /input/case.json --result /app/output/result.json --out /app/output/contract-check.json
+python3 -B "$PY" case --case /input/case.json --work /app/work --out /app/output
 ```
 
-Use `discover` when query or graph evidence is relevant. Start from the short CLI summaries for result projection. The ledgers retain the full row and evidence detail. For supported CSV, JSON or JSONL input, the mapping can reference the source file and preserve its checksum. Map unfamiliar structures from their actual fields. Provide explicit field locations when transcribing paper, status, graph, or import evidence. An unparsed source stays visible with its failure and retriable window. Deliver verified partial results if a helper fails.
+Add `--manifest /app/work/mapping.json --evidence-root /input` for an explicitly mapped case, and `--bindings` when the case supplies a compatible projection. Use `inspect --root /input --out /app/work/inventory.json` when the layout is unclear. It lists paths and JSON shapes. Use those shapes to select the actual row pointer, verify the original field values, and make the mapping. Prefer the compact command result and specific fact or ledger paths. The output files contain all events.
 
-The engine writes a local reminder queue. Report its state as queued, suppressed, or ledger-only. External notifications and schedules require an authorized caller. See [the interface and repeatable demo](references/interface.md) for adding, pausing, resuming, inspecting, and replaying a subscription.
+3. Check the actual `output_contract`, especially custom nested fields. If the contract uses other names or structure, map the verified facts with [output bindings](references/interface.md#case-output-bindings). Apply study judgement on relevance, quality, exclusions, and source limitations, with an original record or page locator. Use partial values the contract permits, and state the affected fields and sources.
+
+```bash
+python3 -B "$PY" project --case /input/case.json --facts /app/output/case-facts.json --bindings /app/work/bindings.json --out /app/output
+python3 -B "$PY" check --case /input/case.json --result /app/output/result.json --facts /app/output/case-facts.json --bindings /app/work/bindings.json
+```
+
+Omit `--bindings` for direct projection. For a manually extended result, inspect the new claims and use `check` for the contract. Review both the contract and source-location checks before treating the case as complete.
+
+## Decide from retained evidence
+
+- Query membership from a retained response and lexical replay are separate workflows. Record exact scope and compare iterations under the same scope. Use located directed graph edges for references and citing results. Report missing endpoints and conflicting metadata with their alternatives.
+- Preserve failed sources and positive rows for which the capture was incomplete. Compare each completed source to its own watermark. A baseline labelled complete needs actual compatible coverage. Distinguish uncertain time, edition, source status, and absence.
+- Distinguish new local imports, delayed imports, version updates, and supported notices. Cite the prior edition when declaring an update. Review weak links and disputed notice targets. Digests record local queue decisions and the reasons for suppression or deferral.
+- For unsupported source or contract shapes, preserve a partial result with every verified fact and report the missing material or binding. See [the interface](references/interface.md) for replay, add, pause, resume, and viewing saved state.
