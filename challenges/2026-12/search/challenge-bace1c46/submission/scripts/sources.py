@@ -7,7 +7,11 @@ import shutil
 import subprocess
 import unicodedata
 from html.parser import HTMLParser
+from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from retained import records_from, snapshot_kind
 
 
 TEXT = {".txt", ".md", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".html", ".htm", ".yaml", ".yml", ".rst", ".log"}
@@ -15,11 +19,21 @@ VISUAL = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".svg"}
 MAX_BYTES = 64 * 1024 * 1024
 
 
-def dump(path, obj):
+def write_text(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", newline="\n", prefix=f".{path.name}.", suffix=".tmp", delete=False) as handle:
+        tmp = Path(handle.name)
+        try:
+            handle.write(text)
+            handle.close()
+            tmp.replace(path)
+        finally:
+            handle.close()
+            tmp.unlink(missing_ok=True)
+
+
+def dump(path, obj):
+    write_text(path, json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
 
 
 def read_json(path):
@@ -104,7 +118,7 @@ def pdf_pages(path, data, preferred=None):
             return fallback
         raise ValueError("PDF extraction unavailable or failed; inspect with a PDF reader/OCR or record inaccessible pages") from None
     try:
-        reader = PdfReader(path)
+        reader = PdfReader(BytesIO(data))
         return [[i, page.extract_text() or ""] for i, page in enumerate(reader.pages, 1)], "pypdf"
     except PyPdfError as error:
         raise ValueError(f"PDF cannot be read: {error}") from error
@@ -132,30 +146,25 @@ def extracted(path, data, preferred=None):
     return [[None, body]], "original text"
 
 
-def metadata_index(path, data):
-    if path.suffix.lower() != ".json":
-        return False
-    try:
-        data = json.loads(decoded_text(data))
-    except ValueError:
-        return False
-    return isinstance(data, dict) and (data.get("message-type") in ("work", "work-list") or ("resultList" in data and "hitCount" in data))
-
-
-def build_inventory(root, case_path, work):
+def build_inventory(root, case_path, work, output=None):
     root = root.resolve()
     corpus = work / "indexed"
     corpus.mkdir(parents=True, exist_ok=True)
     records = []
+    catalog = []
+    excluded = [folder.resolve() for folder in (work, output) if folder is not None and folder.resolve() != root]
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root):
+        if not path.is_file() or path.is_symlink():
             continue
-        if path.resolve().is_relative_to(work.resolve()):
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root) or any(resolved.is_relative_to(folder) for folder in excluded):
             continue
         name = path.relative_to(root).as_posix()
         size = path.stat().st_size
         record = {"path": name, "bytes": size, "status": "unreadable"}
         records.append(record)
+        if resolved == case_path.resolve() or path.name.lower() == "task.md":
+            record["kind"] = "case_instruction"
         if size > MAX_BYTES:
             record["note"] = "file exceeds automatic indexing limit; inspect explicitly"
             continue
@@ -167,10 +176,14 @@ def build_inventory(root, case_path, work):
             record["note"] = f"{type(error).__name__}: {error}"
             continue
         record.update(method=method, page_count=len(pages) if pages and pages[0][0] else None)
-        if path.resolve() == case_path.resolve() or path.name.lower() == "task.md":
-            record["kind"] = "case_instruction"
-        elif metadata_index(path, data):
-            record["kind"] = "bibliographic_api_snapshot"
+        if path.suffix.lower() == ".json" and "kind" not in record:
+            try:
+                snapshot = json.loads(decoded_text(data))
+            except ValueError:
+                snapshot = None
+            if kind := snapshot_kind(snapshot):
+                record["kind"] = kind
+                catalog.extend(records_from(name, snapshot))
         if not any(page.strip() for _, page in pages):
             record["status"] = "visual_only" if pages or path.suffix.lower() in VISUAL else "unsupported"
             record["note"] = "no searchable text; inspect image/PDF or acknowledge missing evidence" if pages else method
@@ -187,6 +200,7 @@ def build_inventory(root, case_path, work):
                     if value.strip():
                         handle.write(f"{prefix}L{line:04d} {value}\n")
     dump(work / "inventory.json", {"files": records})
+    dump(work / "catalog.json", {"records": catalog})
     return records
 
 
@@ -231,8 +245,10 @@ class EvidenceIndex:
 
     def anchor(self, evidence):
         path, page = evidence.get("path"), evidence.get("page")
+        if not isinstance(path, str):
+            return {**evidence, "verification": "not_a_material_source"}
         source = self.files.get(path)
-        quote = normalized(str(evidence.get("quote") or ""))
+        quote = normalized(evidence["quote"]) if isinstance(evidence.get("quote"), str) else ""
         if evidence.get("role") not in {"full_text", "supplement", "protocol", "abstract", "metadata", "graph", "local_state", "visual"}:
             return {**evidence, "verification": "invalid_source_role"}
         if evidence.get("stance") not in {"supports", "counter", "context"}:
@@ -241,6 +257,8 @@ class EvidenceIndex:
             return {**evidence, "verification": "not_a_material_source"}
         if source.get("kind") == "bibliographic_api_snapshot" and evidence.get("role") in {"full_text", "supplement", "protocol"}:
             return {**evidence, "verification": "metadata_is_not_primary_text"}
+        if source.get("kind") == "local_import_snapshot" and evidence.get("role") in {"full_text", "supplement", "protocol"}:
+            return {**evidence, "verification": "import_snapshot_is_not_primary_text"}
         if evidence.get("role") == "visual":
             # Visual findings remain available for a human to re-open without claiming text replay.
             locator = evidence.get("locator")
