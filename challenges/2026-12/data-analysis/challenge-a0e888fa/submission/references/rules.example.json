@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "source": "Synthetic demonstration in references/example.md, work order E1",
+  "input": {"encoding": "utf-8-sig", "delimiter": ","},
+  "fields": {
+    "station": {"type": "text", "trim": true, "case": "upper", "basis": "E1.1 station identifier"},
+    "metric": {"type": "text", "trim": true, "case": "lower", "basis": "E1.1 metric identifier"},
+    "value": {
+      "type": "number",
+      "basis": "E1.2 reported reading",
+      "missing": {"ND": "not_measured", "-999": "missing", "—": "not_applicable"},
+      "censor": ["<=", "<"],
+      "select_by": "metric",
+      "by": {
+        "mass": {
+          "unit": {
+            "column": "unit", "target": "mg/L",
+            "from": {
+              "µg/L": {"factor": "0.001", "anchor": {"source": "1000", "target": "1"}, "basis": "E1.3 mass per litre, micro to milli"},
+              "µg/mL": {"factor": "1", "basis": "E1.3 µg/mL is numerically equal to mg/L"}
+            }
+          },
+          "qc": {"min": "0", "max": "100", "action": "flag", "basis": "E1.3 demonstration range in mg/L"}
+        },
+        "temperature": {
+          "unit": {"column": "unit", "target": "K", "from": {"°C": {"offset": "273.15", "anchor": {"source": "0", "target": "273.15"}, "basis": "E1.4 Kelvin offset"}}},
+          "qc": {"min": "253.15", "max": "313.15", "basis": "E1.4 demonstration range in K"}
+        }
+      }
+    }
+  },
+  "dedupe": {"key": ["station", "metric"], "keep": "first", "on_conflict": "retain", "basis": "E1.1 first equivalent record, preserve conflicts"},
+  "report_by": ["metric"]
+}

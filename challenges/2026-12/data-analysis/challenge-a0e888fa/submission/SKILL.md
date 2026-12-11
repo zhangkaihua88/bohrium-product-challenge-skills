@@ -1,0 +1,32 @@
+---
+name: clean-research-tables
+description: Clean research table transcriptions according to a data dictionary and work order. Handles field-specific missingness and censoring, exact unit conversion, normalized keys, QC flags, reconciliation and auditable results. Use for 科研数据清洗、缺失与异常、单位换算、重复记录、数据质量报告 or a cleaning case with case.json and task.md.
+---
+
+# Clean research tables
+
+Use the actual materials to clean supplied tables. Keep the published transcription and work-order evidence. Leave absent, censored and invalid measurements unfilled. Limit scientific conclusions to the supplied aggregates. The names, required files, decisions and QC limits in the current case govern the run.
+
+## Run the case
+
+1. Read `case.json`, `task.md`, the actual table headers and rows, the data dictionary, metric-specific rules and work order. In Harbor these are under `/input`; use `/app/work` for temporary files and `/app/output` for deliverables. `python3 /skills/weekly-skill/scripts/contract.py show --case /input/case.json` lists common machine-readable output contracts. Read the original contract directly for any prose or extra constraints. For a local copy, use its actual input, work, output and Skill paths.
+2. Write one JSON plan per table using [the example plan](references/rules.example.json) and [rule reference](references/rules.md). Tie each decision to the dictionary entry, work-order clause or source cell. Check the actual delimiter, encoding, header, key and units. `clean.py inspect --data INPUT --input-options PLAN --limit 4` reports literal samples, physical source lines and the input hash. This command is optional when the raw shape is already clear.
+3. Execute once the source and explicit rules are mapped. For additional tables, use new bundle directories and preserve the relation between them. Keep a partially usable bundle if another material is absent. Record unresolved rules, source discrepancies, and failed steps with locations. During a long run, put a truthful partial `result.json` under output as soon as there are usable results and update it when files are verified.
+
+   ```bash
+   python3 /skills/weekly-skill/scripts/clean.py run --data /input/table.csv --plan /app/work/plan.json --out /app/output/cleaning
+   python3 /skills/weekly-skill/scripts/clean.py check --out /app/output/cleaning --replay
+   ```
+
+   If the documented encoding is correct overall but some cells are damaged, set `input.encoding_errors` to `replace` for a partial run with byte snapshot, physical locations and review flags. If quote boundaries are valid and a record has the wrong width, `input.ragged_rows: "quarantine"` preserves its raw cells without guessing the alignment. Report these records separately from deduplication. When record boundaries cannot be established, keep the original and deliver the verified portion or an explicit failure for that source.
+
+4. Map the **actual** artifacts to `result.json` under the output root. Copy the original `case_id` and use every requested `output_contract` field with its original spelling, shape, type and enums. Read any shape described in words as well as JSON Schema keywords. For example, if the case says an array of sources, give one array entry per source with its locator. Follow case-specific names, layouts and path conventions. Report what ran, what the data support, retained/rejected rows with their source coordinates, issue reasons and where to replay the run. Surface material absence, undecidable cells and execution errors as separate issues. Review the output files and run `contract.py check --case CASE --result OUTPUT/result.json`. Add `--artifact FIELD` for fields containing file paths. The helper checks common shapes and local schema references. When the helper cannot interpret a condition, use the original contract as the authority.
+
+## Scientific choices that affect the result
+
+- **Treatment by field and metric.** Use `missing` to separate source blank, not applicable, not measured and other explicit markers. Use `censor` for a reported bound. A valid numeric zero remains a measurement. Read composite displays such as mean ± SD as separate reported quantities only when the dictionary defines this transformation, with both values traced to the same cell.
+- **Normalize units before applying QC.** Specify decimal/group conventions and exact factors or offsets from the rule. Supply a documented equivalent pair as an anchor where available. Keep the source lexeme, unit and factor. Keep source and converted censoring bounds in the audit when the unit is known. Apply bounds specific to the detection threshold only when documented. When a source unit or locale cannot be determined, record the cell for review and apply documented invalid-value handling. Flag out-of-range measurements by default and change their value only if the work order explicitly requires it.
+- **Match using the real key.** Normalize only declared superficial variations. Compare canonical measurement values and distinguish a missing or invalid value from a measured zero. Follow the specified survivor rule on equivalent groups. Keep conflicting or incomplete keys with review evidence unless the work order explicitly authorizes a defensible selection. Distinguish duplicate rows from replicates, batches and independent strata. Preserve join cardinality and list unmatched keys if the case asks for a cross-table join.
+- **Ground the report.** `quality.json` comes from the retained table and per-input audit. Keep its raw, pre-deduplication and retained scopes when projecting counts. Present only requested descriptive tables/charts/queries from the cleaned values. State exclusions, units and the applicable denominator. Cite exact source locations, including the original paper table/row coordinates when available. QC flags and computational failures belong in the result even when the table can be read.
+
+Python 3.10+ and its standard library are sufficient for flat CSV/TSV/text and JSON records. For an actual sheet, PDF table, database, wide-to-long work order or other layout, use an available reader and an explicit extraction or projection step. Save the original, reader version, extraction code, and row/column locator map. Check the extracted values against actual cells before cleaning, and keep unverifiable entries unresolved. The [walkthrough](references/example.md) demonstrates the command, evidence and result mapping.

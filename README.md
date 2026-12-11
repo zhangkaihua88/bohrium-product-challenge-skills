@@ -14,6 +14,7 @@
 | 2026 年 12 月 | 文献检索 | 文献研究质量评价 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-bace1c46-v1.0.0/challenges/2026-12/search/challenge-bace1c46/submission) |
 | 2026 年 12 月 | 文献阅读 | Nanopublication | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-09-0e8befd4-v1.0.0/challenges/2026-12/reading/product-arena-09-0e8befd4/submission) |
 | 2026 年 12 月 | 科研数据分析 | 科研数据可视化 | [v1.2.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-9562cc8d-v1.2.0/challenges/2026-12/data-analysis/challenge-9562cc8d/submission) · 79.6667 分 |
+| 2026 年 12 月 | 科研数据分析 | 科研数据清洗与处理 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-a0e888fa-v1.0.0/challenges/2026-12/data-analysis/challenge-a0e888fa/submission) |
 | 2026 年 12 月 | 学术写作 | 学术论文写作 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-308a6fdc-v1.0.0/challenges/2026-12/writing/challenge-308a6fdc/submission) |
 | 2026 年 12 月 | 科研绘图 | 文字修正与中英双语排版 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-f2630d48-v1.0.0/challenges/2026-12/scientific-plotting/challenge-f2630d48/submission) |
 | 2026 年 12 月 | 科研绘图 | 关系图的箭头校正与版面重排 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-1233bebf-v1.0.0/challenges/2026-12/scientific-plotting/challenge-1233bebf/submission) |
