@@ -11,7 +11,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from itertools import pairwise
 
-from layout import Box, distance, label_boxes, place, route
+from layout import Box, distance, label_boxes, layer_orders, place, route
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -40,11 +40,25 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def color(value):
+    return isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+
+
+def validate_stroke(row, name):
+    if any(not isinstance(row.get(side), str) or row[side] not in MARKERS
+           for side in ("start", "end")):
+        raise ValueError(f"Explicit start and end markers are required on {name}")
+    if row.get("style", "solid") not in DASHES:
+        raise ValueError(f"Unknown line style on {name}")
+    if "color" in row and not color(row["color"]):
+        raise ValueError(f"Invalid stroke color on {name}")
+
+
 def validate_graph(graph):
     if not isinstance(graph, dict):
         raise ValueError("Graph must be an object")
-    for group in ("nodes", "edges"):
-        rows = graph.get(group)
+    for group in ("nodes", "edges", "legend"):
+        rows = graph.get(group, [] if group == "legend" else None)
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise ValueError(f"{group} must be an array of objects")
         ids = [row.get("id") for row in rows]
@@ -59,7 +73,7 @@ def validate_graph(graph):
     if not isinstance(style, dict):
         raise ValueError("style must be an object")
     for key, value in style.items():
-        if key not in COLORS or not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        if key not in COLORS or not color(value):
             raise ValueError(f"Invalid palette entry {key}")
         palette[key] = value.lower()
     for node in nodes:
@@ -69,19 +83,19 @@ def validate_graph(graph):
             if key in node and type(node[key]) is not int:
                 raise ValueError(f"{node['id']} {key} must be an integer")
         for key in ("fill", "border"):
-            if key in node and (not isinstance(node[key], str)
-                                or not re.fullmatch(r"#[0-9a-fA-F]{6}", node[key])):
+            if key in node and not color(node[key]):
                 raise ValueError(f"{node['id']} {key} must be #RRGGBB")
     for edge in graph["edges"]:
         key = edge["id"]
         if any(not isinstance(edge.get(k), str) or edge[k] not in known for k in ("source", "target")):
             raise ValueError(f"Unknown endpoint on {key}")
-        if any(not isinstance(edge.get(k), str) or edge[k] not in MARKERS for k in ("start", "end")):
-            raise ValueError(f"Explicit start and end markers are required on {key}")
-        if edge.get("style", "solid") not in DASHES:
-            raise ValueError(f"Unknown line style on {key}")
+        validate_stroke(edge, key)
         if not isinstance(edge.get("label", ""), str) or type(edge.get("feedback", False)) is not bool:
             raise ValueError(f"Invalid label or feedback flag on {key}")
+    for entry in graph.get("legend", []):
+        validate_stroke(entry, f"legend {entry['id']}")
+        if not isinstance(entry.get("label"), str) or not entry["label"].strip():
+            raise ValueError(f"Missing text on legend {entry['id']}")
     layout = graph.get("layout", {})
     if not isinstance(layout, dict):
         raise ValueError("layout must be an object")
@@ -97,6 +111,8 @@ def validate_graph(graph):
         raise ValueError("Canvas dimensions contradict orientation")
     if not isinstance(layout.get("title", ""), str):
         raise ValueError("An explicit canvas title must be a string")
+    if layout.get("legend_position", "bottom") not in ("top", "bottom"):
+        raise ValueError("Legend must be above or below the diagram")
     dpi = layout.get("dpi", 300)
     if type(dpi) is not int or not 1 <= dpi <= 2400:
         raise ValueError("Invalid DPI")
@@ -196,6 +212,55 @@ def wrap(text, width, measure_text):
     return lines
 
 
+def place_legend(entries, width, height, margin, top, leading, measure, position):
+    if not entries:
+        return {}, 0
+    swatch_width, gap = 58, 17
+    usable = width - 2 * margin
+    longest = max(measure(entry["label"]) for entry in entries)
+    columns = 2 if len(entries) > 1 and usable // 2 >= swatch_width + 2 * gap + longest else 1
+    column_width = min(usable // columns, max(210, longest + swatch_width + 2 * gap))
+    block_left = (width - columns * column_width) // 2
+    words = [wrap(entry["label"], column_width - swatch_width - 2 * gap, measure) for entry in entries]
+    row_heights = [max(map(len, words[i:i + columns])) * leading + 10
+                   for i in range(0, len(words), columns)]
+    reserve = sum(row_heights) + 28
+    y = top + 8 if position == "top" else height - margin - reserve + 24
+    placements = {}
+    for i, row_height in enumerate(row_heights):
+        center = y + row_height // 2
+        for j, rows in enumerate(words[i * columns:(i + 1) * columns]):
+            left = block_left + j * column_width
+            start, end = (left, center), (left + swatch_width, center)
+            text_left = end[0] + gap
+            text_height = len(rows) * leading
+            label = Box(text_left, center - text_height // 2,
+                        text_left + max(map(measure, rows)) + 4,
+                        center - text_height // 2 + text_height)
+            placements[entries[i * columns + j]["id"]] = ((start, end), label, rows)
+        y += row_height
+    return placements, reserve
+
+
+def readable_routes(edges, boxes, border, flow, draft, edge_sizes):
+    best, last_error = None, None
+    for order in ("default", "feedback-first", "long-first"):
+        try:
+            paths = route(edges, boxes, border, flow, draft, order=order)
+            labels, leaders = label_boxes(edges, paths, boxes, border, edge_sizes)
+        except ValueError as exc:
+            last_error = exc
+            continue
+        crossings = sum(value[1] for value in paths.values())
+        if best is None or crossings < best[0]:
+            best = crossings, paths, labels, leaders
+        if crossings == 0:
+            break
+    if best is None:
+        raise last_error
+    return best
+
+
 def geometry(graph, draft, dims, flow, typefaces):
     w, h = dims
     nodes, edges = graph["nodes"], graph["edges"]
@@ -203,7 +268,7 @@ def geometry(graph, draft, dims, flow, typefaces):
     margin = max(26, min(62, round(min(w, h) * 0.062)))
     max_width = min(288, max(104, int(w * (0.40 if flow in ("TB", "BT") else 0.155))))
     preferred_font = max(17, min(35, round(min(w, h) * 0.036)))
-    last_error = None
+    best, last_error = None, None
     for scale in (1, 0.87, 0.74):
         fs = max(15, round(preferred_font * scale))
         es = max(13, round(fs * 0.72))
@@ -211,8 +276,18 @@ def geometry(graph, draft, dims, flow, typefaces):
         edge_width = typefaces.measure(es)
         title_lines = wrap(title, w - 2 * margin, text_width) if title else []
         title_space = 20 + len(title_lines) * round(fs * 1.31) if title else 0
-        outer = Box(13, 13 + title_space, w - 13, h - 13)
-        inner = Box(margin, margin + title_space, w - margin, h - margin)
+        legend_position = graph["layout"].get("legend_position", "bottom")
+        legend, reserve = place_legend(graph.get("legend", []), w, h, margin, margin + title_space,
+                                       round(es * 1.28), edge_width, legend_position)
+        top_space = title_space + (reserve if legend_position == "top" else 0)
+        bottom_space = reserve if legend_position == "bottom" else 0
+        outer_top, outer_bottom = 13 + top_space, h - 13 - bottom_space
+        if legend and legend_position == "top":
+            outer_top = max(outer_top, max(item[1].bottom for item in legend.values()) + 10)
+        if legend and legend_position == "bottom":
+            outer_bottom = min(outer_bottom, min(item[1].top for item in legend.values()) - 10)
+        outer = Box(13, outer_top, w - 13, outer_bottom)
+        inner = Box(margin, margin + top_space, w - margin, h - margin - bottom_space)
         node_lines = {n["id"]: wrap(n["label"], max_width, text_width) for n in nodes}
         edge_lines = {e["id"]: wrap(e["label"], min(190, w // 4), edge_width)
                       for e in edges if e.get("label")}
@@ -223,14 +298,25 @@ def geometry(graph, draft, dims, flow, typefaces):
                  for k, lines in node_lines.items()}
         edge_sizes = {k: (max(map(edge_width, lines)) + 10, len(lines) * round(es * 1.28) + 4)
                       for k, lines in edge_lines.items()}
-        try:
-            boxes = place(nodes, edges, draft, sizes, inner, flow)
-            paths = route(edges, boxes, outer, flow, draft)
-            labels, leaders = label_boxes(edges, paths, boxes, outer, edge_sizes)
-        except ValueError as exc:
-            last_error = exc
-            continue
-        return boxes, paths, labels, leaders, node_lines, edge_lines, title_lines, fs, es
+        for layers in layer_orders(nodes, edges, draft, flow):
+            try:
+                boxes = place(nodes, edges, draft, sizes, inner, flow, layers)
+            except ValueError as exc:
+                last_error = exc
+                break  # Reordering within a rank cannot change the space it needs.
+            try:
+                crossings, paths, labels, leaders = readable_routes(edges, boxes, outer, flow, draft,
+                                                                   edge_sizes)
+            except ValueError as exc:
+                last_error = exc
+                continue
+            diagram = boxes, paths, labels, leaders, node_lines, edge_lines, title_lines, fs, es, legend
+            if best is None or crossings < best[0]:
+                best = crossings, diagram
+            if crossings == 0:
+                return diagram
+    if best is not None:
+        return best[1]
     raise last_error
 
 
@@ -283,8 +369,8 @@ def shape_parts(edge, points):
             yield end, edge[end], part
 
 
-def write_svg(path, graph, dims, palette, family, geom):
-    boxes, paths, labels, leaders, node_text, edge_text, title_text, fs, es = geom
+def write_svg(path, graph, dims, palette, typefaces, geom):
+    boxes, paths, labels, leaders, node_text, edge_text, title_text, fs, es, legend = geom
     w, h = dims
     root = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", width=str(w), height=str(h),
                       viewBox=f"0 0 {w} {h}")
@@ -297,36 +383,40 @@ def write_svg(path, graph, dims, palette, family, geom):
                        height=b.bottom-b.top, **attrs)
 
     def lines(parent, words, x, y, size, leading):
+        measure = typefaces.measure(size)
         for j, row in enumerate(words):
             baseline = y + (j - (len(words) - 1) / 2) * leading
             elt = element(parent, "text", x=x, y=baseline, font_size=size,
                           text_anchor="middle", dominant_baseline="central",
-                          font_family=family + ", 'Noto Sans CJK SC', sans-serif", fill=palette["ink"])
+                          font_family=typefaces.families + ", 'Noto Sans CJK SC', sans-serif",
+                          fill=palette["ink"], data_check_width=measure(row), data_check_height=leading)
             elt.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
             elt.text = row
 
     def encoded(points):
         return " ".join(f"{x:g},{y:g}" for x, y in points)
 
-    rect(root, Box(0, 0, w, h), fill=palette["background"])
-    for edge in graph["edges"]:
-        key = edge["id"]
-        points, _ = paths[key]
-        group = element(root, "g", data_edge=key, data_source=edge["source"], data_target=edge["target"])
-        dash = DASHES[edge.get("style", "solid")]
+    def relation(group, row, points):
+        ink = row.get("color", palette["edge"])
+        dash = DASHES[row.get("style", "solid")]
         attrs = {"stroke_dasharray": " ".join(map(str, dash))} if dash else {}
-        element(group, "polyline", points=encoded(points), stroke=palette["edge"],
+        element(group, "polyline", points=encoded(points), stroke=ink,
                 stroke_width=3, stroke_linejoin="round", fill="none", **attrs)
-        for side, kind, (shape, coords) in shape_parts(edge, points):
+        for side, kind, (shape, coords) in shape_parts(row, points):
             attrs = {"data_marker": side, "data_kind": kind}
             if shape == "oval":
                 (x, y), r = coords
                 element(group, "circle", cx=x, cy=y, r=r, fill=palette["background"],
-                        stroke=palette["edge"], stroke_width=3, **attrs)
+                        stroke=ink, stroke_width=3, **attrs)
             else:
                 tag = "polygon" if shape == "polygon" else "polyline"
-                element(group, tag, points=encoded(coords), stroke=palette["edge"],
-                        stroke_width=2, fill=palette["edge"] if tag == "polygon" else "none", **attrs)
+                element(group, tag, points=encoded(coords), stroke=ink,
+                        stroke_width=2, fill=ink if tag == "polygon" else "none", **attrs)
+    rect(root, Box(0, 0, w, h), fill=palette["background"])
+    for edge in graph["edges"]:
+        key = edge["id"]
+        group = element(root, "g", data_edge=key, data_source=edge["source"], data_target=edge["target"])
+        relation(group, edge, paths[key][0])
     for node in graph["nodes"]:
         key = node["id"]
         b = boxes[key]
@@ -344,13 +434,18 @@ def write_svg(path, graph, dims, palette, family, geom):
     if title_text:
         leading = round(fs * 1.31)
         lines(root, title_text, w // 2, 24 + len(title_text) * leading / 2, fs, leading)
+    for entry in graph.get("legend", []):
+        group = element(root, "g", data_legend=entry["id"])
+        swatch, label, words = legend[entry["id"]]
+        relation(group, entry, swatch)
+        lines(group, words, *label.center, es, round(es * 1.28))
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
 def write_raster(path, graph, dims, palette, typefaces, geom):
     if Image is None:
         raise ValueError("Raster export needs Pillow. Use the available rasterizer on the verified SVG")
-    boxes, paths, labels, leaders, node_text, edge_text, title_text, fs, es = geom
+    boxes, paths, labels, leaders, node_text, edge_text, title_text, fs, es, legend = geom
     w, h = dims
     scale = 2 if max(w, h) <= 2500 else 1
     img = Image.new("RGB", (w * scale, h * scale), palette["background"])
@@ -359,8 +454,8 @@ def write_raster(path, graph, dims, palette, typefaces, geom):
     def points(seq):
         return [(round(x * scale), round(y * scale)) for x, y in seq]
 
-    def stroke(seq, width=3):
-        pen.line(points(seq), fill=palette["edge"], width=width * scale, joint="curve")
+    def stroke(seq, ink, width=3):
+        pen.line(points(seq), fill=ink, width=width * scale, joint="curve")
 
     def lines(words, center, size, leading):
         x, y = center
@@ -378,23 +473,25 @@ def write_raster(path, graph, dims, palette, typefaces, geom):
                 pen.text((left, baseline), text, font=font, anchor="ls", fill=palette["ink"])
                 left += width
 
-    for edge in graph["edges"]:
-        path_points, _ = paths[edge["id"]]
-        dash = DASHES[edge.get("style", "solid")]
+    def relation(row, path_points):
+        ink = row.get("color", palette["edge"])
+        dash = DASHES[row.get("style", "solid")]
         if not dash:
-            stroke(path_points)
+            stroke(path_points, ink)
         else:
             for segment in strokes(path_points, dash):
-                stroke(segment)
-        for _, _, (shape, coords) in shape_parts(edge, path_points):
+                stroke(segment, ink)
+        for _, _, (shape, coords) in shape_parts(row, path_points):
             if shape == "polygon":
-                pen.polygon(points(coords), fill=palette["edge"])
+                pen.polygon(points(coords), fill=ink)
             elif shape == "line":
-                stroke(coords)
+                stroke(coords, ink)
             else:
                 (x, y), r = coords
                 pen.ellipse(points(((x-r, y-r), (x+r, y+r))), fill=palette["background"],
-                            outline=palette["edge"], width=2 * scale)
+                            outline=ink, width=2 * scale)
+    for edge in graph["edges"]:
+        relation(edge, paths[edge["id"]][0])
     for node in graph["nodes"]:
         key = node["id"]
         b = boxes[key]
@@ -412,8 +509,12 @@ def write_raster(path, graph, dims, palette, typefaces, geom):
     if title_text:
         leading = round(fs * 1.31)
         lines(title_text, (w // 2, 24 + len(title_text) * leading / 2), fs, leading)
+    for entry in graph.get("legend", []):
+        swatch, label, words = legend[entry["id"]]
+        relation(entry, swatch)
+        lines(words, label.center, es, round(es * 1.28))
     if scale != 1:
-        img = img.resize(dims, Image.Resampling.LANCZOS)
+        img = img.resize(dims, Image.Resampling.BOX)
     img.save(path, dpi=(graph["layout"].get("dpi", 300),) * 2)
 
 
@@ -424,8 +525,14 @@ def draft_prompt(graph):
     edges = "\n".join(
         f'- {e["id"]}: "{labels[e["source"]]}" [{e["start"]}] to '
         f'"{labels[e["target"]]}" [{e["end"]}], {e.get("style", "solid")}, '
-        f'label {json.dumps(e.get("label", ""), ensure_ascii=False)}.'
+        f'label {json.dumps(e.get("label", ""), ensure_ascii=False)}'
+        f'{", color " + e["color"] if "color" in e else ""}.'
         for e in graph["edges"]
+    )
+    legend = "\n".join(
+        f'- "{entry["label"]}": {entry["start"]} to {entry["end"]}, '
+        f'{entry.get("style", "solid")}, color {entry.get("color", "as in source")}.'
+        for entry in graph.get("legend", [])
     )
     return (
         f"Edit the supplied raster diagram into a {layout['orientation']} figure ({w}x{h}), "
@@ -435,6 +542,8 @@ def draft_prompt(graph):
         "adjacent node, a bar is perpendicular to its incident stroke, and none means a plain "
         "stroke at that end. Route feedback in a separate channel. Read labels verbatim.\n"
         f"Nodes: {json.dumps(list(labels.values()), ensure_ascii=False)}\nRelations:\n{edges}\n"
+        + (f"Retain the exact legend labels and swatches at the {layout.get('legend_position', 'bottom')}:\n"
+           f"{legend}\n" if legend else "") +
         "Leave space around every box and line label. Keep crossings, broken connections, "
         "extra text and added nodes out of the figure.\n"
     )
@@ -461,24 +570,26 @@ def main():
         draft = validate_draft(read_json(arg.draft), graph["nodes"]) if arg.draft else {}
         texts = [n["label"] for n in graph["nodes"]]
         texts.extend(e.get("label", "") for e in graph["edges"])
+        texts.extend(entry["label"] for entry in graph.get("legend", []))
         texts.append(graph["layout"].get("title", ""))
         typefaces = choose_fonts(texts, arg.font)
         family = typefaces.families
         geom = geometry(graph, draft, dims, flow, typefaces)
-        boxes, paths, labels, leaders, _, _, _, fs, es = geom
+        boxes, paths, labels, leaders, _, _, _, fs, es, legend = geom
         for destination in (arg.out, arg.proof_svg, arg.audit):
             if destination:
                 destination.parent.mkdir(parents=True, exist_ok=True)
         if arg.out.suffix.lower() == ".svg":
-            write_svg(arg.out, graph, dims, palette, family, geom)
+            write_svg(arg.out, graph, dims, palette, typefaces, geom)
         else:
             write_raster(arg.out, graph, dims, palette, typefaces, geom)
         if arg.proof_svg:
-            write_svg(arg.proof_svg, graph, dims, palette, family, geom)
+            write_svg(arg.proof_svg, graph, dims, palette, typefaces, geom)
         report = {"canvas": list(dims), "flow": flow, "node_font_px": fs, "edge_font_px": es,
                   "font": family, "draft_hints_used": draft, "crossings": sum(p[1] for p in paths.values()),
                   "nodes": {key: vars(b) for key, b in boxes.items()},
                   "edge_labels": {key: vars(b) for key, b in labels.items()},
+                  "legend_labels": {key: vars(item[1]) for key, item in legend.items()},
                   "label_leaders": leaders,
                   "routes": {key: points for key, (points, _) in paths.items()}}
         if arg.audit:

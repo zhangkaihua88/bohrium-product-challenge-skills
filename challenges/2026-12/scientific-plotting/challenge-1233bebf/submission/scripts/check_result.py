@@ -78,13 +78,15 @@ def check_contract(contract, result):
             continue
         for row in rows:
             field = {"name": row} if isinstance(row, str) else row
-            if not isinstance(field, dict) or field.get("required", True) is False:
+            if not isinstance(field, dict):
                 continue
             name = field.get("name", field.get("key", field.get("field")))
             if not isinstance(name, str):
                 continue
             if name not in result:
-                raise ValueError(f"Required field {name} is missing")
+                if field.get("required", True) is not False:
+                    raise ValueError(f"Required field {name} is missing")
+                continue
             check_schema(result[name], field, "$." + name)
 
 
