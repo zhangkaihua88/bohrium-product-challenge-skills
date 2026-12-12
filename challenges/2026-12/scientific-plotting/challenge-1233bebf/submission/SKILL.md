@@ -1,46 +1,44 @@
 ---
 name: relation-figure-correction
-description: Revise a scientific relationship diagram from a source image and authoritative nodes and edges. Use for arrow repair, arrow reversal, relation labels, and portrait or landscape re-layout. Produces a verified image, change notes, and the case-defined result.json.
+description: Repair reversed or misplaced arrows in a scientific diagram, preserve node artwork, and reflow the figure to the requested layout. Reads the original image and authoritative relations, then delivers a checked image, change notes and contract-matching result.json.
 ---
 
 # 关系图的箭头校正与版面重排
 
-## 1. 读入案例并锁定内容
+## 1. 确认真值、范围和文件名
 
-1. 打开 `/input/case.json`、案例的 `task.md`、原图和所有关系表。按运行环境中的 `environment/resources.yaml` 或工具清单确认可用的图像编辑模型、文件读取及图像导出工具。脚本位于本 Skill 自己的 `scripts/`。中间文件放 `/app/work`，交付写进 `/app/output`。
-2. 先从 `output_contract` 记下必填字段、嵌套结构、允许值、产物文件名和格式。记录目标方向、画布尺寸、必须保留的元素和可编辑范围。读取图例对空心/实心箭头、T 端、无向、双向、实线/虚线的定义。以案例指定关系和端点角色为准。原图用来定位问题、固定元素和延续画风。
-3. 将逐节点、逐条边抄入 `graph.json`。字段见 [图稿清单](references/graph.md)。每条边分别填写贴近 source 和 target 的端部记号及线型。同一对端点的不同关系各占一行。别名只用于找回 ID，画面里保留原标签。回读一次，逐条勾对原清单。若输入内部矛盾，保留能确认的内容，在说明里写明冲突和涉及的边。
+打开 `/input/case.json` 及其中引用的案例说明、关系表、原图与 `capability_scope`。常见分文件输入是 `/input/task.md`、`/input/relations.json`、`/input/original.png` 和 `/input/capability_scope.json`。关系表决定正确端点和科学含义。看原图确认哪条线连错或反向，记下需保留的标题、逐字标签、色标、图例、节点图案和固定区域。按任务书确认层序和同层顺序。`output_contract` 中路径描述的 `value` 是落盘文件名，字段和值均须复制到 `result.json`，另带原样的 `case_id`。
 
-## 2. 先调用生图模型
-
-用 `python scripts/render.py /app/work/graph.json --prompt` 生成逐边提示，再补上原图和案例的改动范围、固定对象和严格版式。把原图作为编辑输入，保存返回文件和实际工具引用到工作区。选用当前环境声明的生图或图像编辑模型。优先使用图像编辑和区域遮罩能力，锁定授权范围之外的内容。
-
-- **原图像素或插图必须保留时**，审阅生成图逐个端点、逐字标签，必要时对错误局部用掩膜再修一轮。优先保留合格生成图。允许局部绘制时，可在源图的可编辑区域合成已修图层。若案例提供同坐标的保护范围，使用 `check_figure.py --protected-source 源图 --editable-mask 掩膜 --raster 成图`，掩膜纯白代表可编辑，其他像素逐一比较。若合法重排改变画布坐标，按案例指定的变换逐区对照源图，记录复核位置。
-- **允许重画关系图时**，把生成图中清楚的节点分列和反馈通道带入 `draft.json`。以可见节点标签匹配坐标和 ID，用画布宽高归一化。主列设 `cross_center`，选择 `feedback_side`。在工作记录写明草稿文件、所用设计和舍弃的冲突。未知节点、错箭头与模型新增文字都按给定清单纠正。
-- 当前工具不可用或调用失败时，记录实际情况并在授权可重画范围内生成可查验图。保持限制像素的案例原约束，用案例允许的状态与说明描述具体残项。
-
-在 900 秒预算里，优先确保实际交付。一次生图加一次针对已定位差异的修复通常足够。为实际文件回读和 result.json 留时间。
-
-## 3. 重排与实际文件检查
-
-授权重画时，按目标格式在工作目录导出实际图。例如：
+工具和联网以本案例能力约束为准。工作文件放 `/app/work`，结果落盘在 `/app/output`。本地用 `python <Skill目录>/scripts/revise.py --case <输入目录>/case.json --work <工作目录>`，重画时再加 `--out <输出目录>`。
 
 ```sh
-python /skills/weekly-skill/scripts/render.py /app/work/graph.json \
-  --draft /app/work/draft.json --out /app/work/revised.png \
-  --proof-svg /app/work/geometry.svg --audit /app/work/geometry.json
+python3 /skills/weekly-skill/scripts/revise.py
 ```
 
-草稿不可读时省略对应参数，并在修改说明里说明实际使用了哪种方式。渲染会按主流向分层、区分自环/回边和并行关系，依实际字宽排标签，避开节点及已有线段。原图给定 CJK 或专用字符时可以用 `--font` 选可用字体。PNG 等栅格输出用 Pillow。可用环境缺少 Pillow 时，先生成 SVG，再调用环境提供的栅格导出器生成要求的图片。以真实内容格式为准，后缀随编码一起确认。
+命令从案例和独立关系表准备 `/app/work/graph.json`。仅当目标方向只写在任务书中时，用 `--orientation portrait`、`landscape` 或 `square` 明示。如果输入是自由文本或结构不同，按 [图稿清单](references/graph.md) 转录并传 `--graph`。回读所有关系和布局，特别核对每条汇聚边的箭头是否分别指向同一目标、反馈经过哪一侧、双向或 T 端各在哪一端。显式约束用 `rank`、`order` 和 `ports`。原图有需复刻的标题或图例时补入图稿清单。
 
-打开实际图稿，按输入清单检查下列各项。对脚本重绘还可使用 `check_figure.py --graph ... --svg ... --raster ...`，将 `--svg` 指向同次导出的图稿或几何副本，`--raster` 指向实际交付图片。
+## 2. 按授权范围生成可交付的图
 
-1. 从起点框沿线走到目标框，查看箭头或 T 端确实在规定的一端。双向、无向、虚线、平行边和反馈边逐条确认。方向看实际图元和框边，勿仅看 JSON 或台账。
-2. 文本与输入逐字核对，确保没有截断、方框缺字、重叠、漏项；重复名称用位置或节点 ID 复核。同一条线的文字优先靠近它并离开别的线路。区分十字交叉与实际汇接。确认目标横竖、阅读顺序、版心和固定元素。
-3. 若有失败，优先拉开间距或挪通道、移动标签，然后重导出并再次检查。有限画布中出现不可避免的交叉时，明确交叉处的走向并记录。案例规定素材和区域边界时，按其限制执行。
+- 案例允许且环境提供图像编辑时，把原图和逐边要求送入已声明的图像编辑工具。可先运行 `python3 /skills/weekly-skill/scripts/render.py /app/work/graph.json --prompt`，再补任务书与保护区域。若任务要求用生图模型，按此步骤编辑已有原图。放大查看各箭头的尖端与两翼、节点纹理和逐字标签，再决定是否采用生成图。发现错字、反向、少边或图形变样时，按允许范围用掩膜修正，或将合格的布局草稿作为 `--draft` 交给下方重画流程。说明实际调用及取舍。
+- 允许移动原节点并重画连线时，按 ID 为需要保留的节点记录源图矩形 `[left, top, right, bottom]`，右下边界不含，框内须排除旧箭头或连线。把这些坐标写入 `/app/work/node-crops.json`，并在命令中加入 `--source /input/original.png --node-crops /app/work/node-crops.json`。脚本原尺寸搬运框内图案与标签。普通标签或不需保留原像素的节点按清单重画。必须保留其他复杂插图时，在获准的重排或局部编辑中保留对应区域。
+- 对原坐标固定的区域，只修改许可的像素。若给了同坐标编辑掩膜，以 `check_figure.py --protected-source 原图 --editable-mask 掩膜 --raster 成图` 校验，纯白为可编辑。工具不可用时在说明中写明实际状态，按许可范围处理。
 
-## 4. 交付并回读本案例契约
+把看图确认的原箭头、改后端点、层序和保留内容写入 `/app/work/changes.md`。重画已获准时，用下面的命令生成成图并读回，必要时加 `--draft`、`--source` 与 `--node-crops`。
 
-将验过的实际图稿放进 `/app/output`，使用案例指定的文件名。修改说明至少交代已修的端点/方向或线型、重新布局的位置、保留的标签和元素、实际生图及核查方式，以及仍待复核的内容。原图看不清的线段标记为无法定位原走向。把说明写成本案例指定的文件或内联字段。
+```sh
+python3 /skills/weekly-skill/scripts/revise.py --redraw \
+  --graph /app/work/graph.json --notes /app/work/changes.md
+```
 
-用原案例的字段名和值写结果。辅助计划见 [图稿清单](references/graph.md)。`check_result.py --case /input/case.json --out /app/output --plan /app/work/result-plan.json --write` 检查文件和契约并原子拟定 `result.json`。去掉 `--write` 从输出目录重读验证。特殊契约以案例为准，额外执行案例要求的检查。最终交付只保留该案例要求的文件。
+`--redraw` 默认写 `/app/output`。标准路径契约自动绑定结果。图像编辑路径也把成图和说明写入契约指定路径，然后直接执行下方命令生成及校验 `result.json`。遇到额外或复杂字段时，按图稿清单说明准备显式 `--plan`。按要求导出真实 PNG 或其他许可格式。
+
+```sh
+python3 /skills/weekly-skill/scripts/check_result.py \
+  --case /input/case.json --out /app/output --write
+```
+
+## 3. 打开成图后验收
+
+1. 从每个源节点沿实际的线走到目标，逐条确认箭头、平头、虚线、反馈和边标签。汇聚箭头分别对齐目标的不同接点。每个箭头的尖端朝向目标，张开的两翼留在线杆一侧。检查交叉、碰框和短线断口。
+2. 对照原图逐字核对标题、节点、图例和边标签。逐块查看复杂图案、线色和端记号，实际画布须满足尺寸和横竖版。重画记录在 `/app/work/inspection.json`，包括图元、终端像素和已搬运区的逐像素回读。发现偏差后重新生成并复验。
+3. 阅读实际修改说明，区分原图确认的改动、版面迁移和未核查项。在输出目录验证 `result.json` 中的字段和文件可读。最终回复给出这些路径及实际检查结果。

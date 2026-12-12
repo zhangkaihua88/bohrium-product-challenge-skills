@@ -7,9 +7,11 @@ import mimetypes
 import os
 from pathlib import Path, PurePosixPath
 import re
-import struct
 import tempfile
 import xml.etree.ElementTree as ET
+import zlib
+
+from raster import read_png
 
 
 def read(path):
@@ -20,7 +22,7 @@ TYPE_CHECKS = {
     "string": lambda x: isinstance(x, str), "object": lambda x: isinstance(x, dict),
     "array": lambda x: isinstance(x, list), "integer": lambda x: type(x) is int,
     "number": lambda x: type(x) in (int, float), "boolean": lambda x: type(x) is bool,
-    "null": lambda x: x is None,
+    "null": lambda x: x is None, "path": lambda x: isinstance(x, str) and bool(x.strip()),
 }
 
 
@@ -34,13 +36,18 @@ def check_schema(value, schema, at="$"):
             TYPE_CHECKS[x](value) for x in types if x in TYPE_CHECKS
         ):
             raise ValueError(f"{at} must be {expected}")
+    if expected == "path":
+        relative_path(value)
+        if "value" in schema and value != schema["value"]:
+            raise ValueError(f"{at} must use the case-declared filename {schema['value']!r}")
     if "const" in schema and value != schema["const"]:
         raise ValueError(f"{at} differs from the fixed value")
     if "enum" in schema and value not in schema["enum"]:
         raise ValueError(f"{at} is outside the allowed values")
     if isinstance(value, dict):
         properties = schema.get("properties", {})
-        for key in schema.get("required", []):
+        required = schema.get("required", [])
+        for key in required if isinstance(required, list) else ():
             if key not in value:
                 raise ValueError(f"Required field {at}.{key} is missing")
         for key, item in value.items():
@@ -60,32 +67,83 @@ def check_schema(value, schema, at="$"):
         raise ValueError(f"{at} does not match the required pattern")
 
 
-def check_contract(contract, result):
+def named_fields(contract):
+    """Read organizer path descriptors and older named-field contract forms."""
     if isinstance(contract, list):
         contract = {"required_fields": contract}
     if not isinstance(contract, dict) or not contract:
         raise ValueError("Open the case contract and confirm the result fields before writing")
-    check_schema(result, contract)
-    for key in ("json_schema", "result_schema", "schema"):
-        if isinstance(contract.get(key), dict):
-            check_schema(result, contract[key])
-    for key in ("required_fields", "required_output_fields", "fields"):
-        rows = contract.get(key, [])
+    fields = {key: spec for key, spec in contract.items()
+              if isinstance(spec, dict) and spec.get("type") == "path"}
+    for container in ("required_fields", "required_output_fields", "fields"):
+        rows = contract.get(container, [])
         if isinstance(rows, dict):
-            rows = [dict(desc, name=name) if isinstance(desc, dict) else {"name": name}
-                    for name, desc in rows.items()]
+            rows = [dict(spec, name=key) if isinstance(spec, dict) else {"name": key}
+                    for key, spec in rows.items()]
         if not isinstance(rows, list):
             continue
         for row in rows:
-            field = {"name": row} if isinstance(row, str) else row
-            if not isinstance(field, dict) or field.get("required", True) is False:
+            spec = {"name": row} if isinstance(row, str) else row
+            if not isinstance(spec, dict):
                 continue
-            name = field.get("name", field.get("key", field.get("field")))
-            if not isinstance(name, str):
+            name = spec.get("name", spec.get("key", spec.get("field")))
+            if isinstance(name, str):
+                fields[name] = fields.get(name, {}) | spec
+    return fields
+
+
+def check_contract(contract, result):
+    fields = named_fields(contract)
+    check_schema(result, contract)
+    if isinstance(contract, dict):
+        for key in ("json_schema", "result_schema", "schema"):
+            check_schema(result, contract.get(key))
+    for name, spec in fields.items():
+        if name in result:
+            check_schema(result[name], spec, "$." + name)
+        elif spec.get("required", True) is not False:
+            raise ValueError(f"Required field {name} is missing")
+
+
+def field_pointer(key):
+    return "/" + key.replace("~", "~0").replace("/", "~1")
+
+
+ARTIFACT_FORMATS = {".png": "PNG", ".svg": "SVG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP",
+                    ".tif": "TIFF", ".tiff": "TIFF", ".gif": "GIF"}
+
+
+def path_binding(name, value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"$.{name} must be path")
+    suffix = relative_path(value).suffix.lower()
+    binding = {"field": field_pointer(name), "kind": "file"}
+    if suffix in ARTIFACT_FORMATS:
+        binding.update(kind="image", format=ARTIFACT_FORMATS[suffix])
+    elif suffix in {".md", ".txt"}:
+        binding["kind"] = "notes"
+    return binding
+
+
+def declared_path_plan(case, result=None):
+    """Bind already generated files to exact filenames in a mapped path contract."""
+    fields = named_fields(case["output_contract"])
+    if result is None:
+        result = {"case_id": case["case_id"]}
+        for name, spec in fields.items():
+            if spec.get("required", True) is False or name == "case_id":
                 continue
-            if name not in result:
-                raise ValueError(f"Required field {name} is missing")
-            check_schema(result[name], field, "$." + name)
+            value = spec.get("value", spec.get("const"))
+            if spec.get("type") != "path" or not isinstance(value, str):
+                raise ValueError(f"Bind {name} with an explicit --plan")
+            result[name] = value
+    if not isinstance(result, dict):
+        raise ValueError("result.json must contain an object")
+    files = [path_binding(name, result[name]) for name, spec in fields.items()
+             if spec.get("type") == "path" and name in result]
+    if not files:
+        raise ValueError("This contract needs an explicit --plan with artifact bindings")
+    return {"result": result, "files": files}
 
 
 def at_field(result, pointer):
@@ -105,13 +163,18 @@ def at_field(result, pointer):
     return value
 
 
+def relative_path(value):
+    relative = value.removeprefix("/app/output/")
+    path = PurePosixPath(relative)
+    if (not path.parts or path.is_absolute() or ".." in path.parts or "\\" in relative
+            or ":" in relative or path == PurePosixPath("result.json")):
+        raise ValueError(f"Invalid artifact path: {value}")
+    return path
+
+
 def output_file(root, value):
-    value = value.removeprefix("/app/output/")
-    p = PurePosixPath(value)
-    if p.is_absolute() or ".." in p.parts or "\\" in value or ":" in value:
-        raise ValueError(f"Output must be inside the case output directory: {value}")
-    file = root.joinpath(*p.parts)
-    if not file.resolve().is_relative_to(root.resolve()) or file == root / "result.json":
+    file = root.joinpath(*relative_path(value).parts)
+    if not file.resolve().is_relative_to(root.resolve()):
         raise ValueError(f"Invalid artifact path: {value}")
     if not file.is_file() or file.stat().st_size == 0:
         raise ValueError(f"Required artifact missing or empty: {value}")
@@ -152,16 +215,12 @@ def inspect_image(file):
     try:
         from PIL import Image
     except ImportError:
-        # On a minimal runner a PNG can still be checked structurally.
-        with file.open("rb") as handle:
-            header = handle.read(24)
-            if header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" or len(header) != 24:
-                raise ValueError(f"Install an available image decoder to inspect {file.name}")
-            size = struct.unpack(">II", header[16:24])
-            handle.seek(-12, os.SEEK_END)
-            if handle.read(12) != b"\x00\x00\x00\x00IEND\xaeB`\x82" or min(size) <= 0:
-                raise ValueError(f"Incomplete PNG: {file.name}")
-        return "PNG", size
+        image = read_png(file)
+        pixel = image.rows[0][:image.channels]
+        total = pixel * image.size[0]
+        if all(row == total for row in image.rows):
+            raise ValueError(f"Image is a blank solid color: {file.name}")
+        return "PNG", image.size
     with Image.open(file) as img:
         kind, size = img.format, img.size
         img.verify()
@@ -173,9 +232,16 @@ def inspect_image(file):
     return kind, size
 
 
-def verify_files(root, result, bindings):
+def verify_files(root, result, bindings, contract=None):
     if not isinstance(bindings, list) or not bindings:
         raise ValueError("Declare the actual case artifact pointers")
+    if contract is not None:
+        expected = [path_binding(name, result[name]) for name, spec in named_fields(contract).items()
+                    if spec.get("type") == "path" and name in result]
+        for artifact in expected:
+            matches = [row for row in bindings if row["field"] == artifact["field"]]
+            if len(matches) != 1 or matches[0]["kind"] != artifact["kind"]:
+                raise ValueError(f"Verify the actual declared artifact {artifact['field']}")
     observations = []
     for binding in bindings:
         value = at_field(result, binding["field"])
@@ -188,8 +254,7 @@ def verify_files(root, result, bindings):
         if kind == "image":
             mime = mimetypes.guess_type(file.name)[0]
             fmt, size = inspect_image(file)
-            suffix_format = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".svg": "SVG",
-                             ".webp": "WEBP", ".tif": "TIFF", ".tiff": "TIFF", ".gif": "GIF"}.get(file.suffix.lower())
+            suffix_format = ARTIFACT_FORMATS.get(file.suffix.lower())
             if (suffix_format and suffix_format != fmt) or ("format" in binding and fmt != binding["format"].upper()):
                 raise ValueError(f"{value} does not contain the declared image format")
             if "size" in binding and list(size) != binding["size"]:
@@ -211,13 +276,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--plan", required=True, type=Path)
+    parser.add_argument("--plan", type=Path)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     result_path = args.out / "result.json"
     try:
-        case, plan = read(args.case), read(args.plan)
-        result = plan["result"] if args.write else read(result_path)
+        case = read(args.case)
+        result = None if args.write else read(result_path)
+        if args.plan:
+            plan = read(args.plan)
+        else:
+            plan = declared_path_plan(case, result)
+        if args.write:
+            result = plan["result"]
         if not isinstance(result, dict):
             raise ValueError("result.json must contain an object")
         if not isinstance(case.get("case_id"), str) or not case["case_id"].strip():
@@ -227,7 +298,7 @@ def main():
         if args.write:
             result = {"case_id": case["case_id"], **result}
         check_contract(case.get("output_contract"), result)
-        observations = verify_files(args.out, result, plan["files"])
+        observations = verify_files(args.out, result, plan["files"], case["output_contract"])
         if args.write:
             pending = None
             try:
@@ -241,7 +312,7 @@ def main():
                 if pending and pending.exists():
                     pending.unlink()
         print(json.dumps({"case_id": case["case_id"], "observations": observations}, ensure_ascii=False))
-    except (KeyError, ValueError, OSError, TypeError, ET.ParseError, struct.error) as exc:
+    except (KeyError, ValueError, OSError, TypeError, ET.ParseError, zlib.error) as exc:
         parser.exit(1, f"Contract or artifact check failed: {exc}\n")
 
 
