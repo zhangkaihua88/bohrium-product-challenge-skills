@@ -1,7 +1,6 @@
 matplotlib>=3.6
 numpy>=1.23
-Pillow>=9.0
-# Optional but recommended: CMYK/gray PDF conversion, embedded-image DPI and
-# PDF text-clipping checks. The exporter still runs without it and reports
-# unsupported PDF colour conversions honestly.
+Pillow>=9.1
+# Recommended for independent PDF rasterization and font, vector and image inspection.
+# The exporter has a structural fallback if PyMuPDF is absent.
 PyMuPDF>=1.23

@@ -43,6 +43,7 @@ def load_figure(script_path: str | os.PathLike[str]) -> tuple[Figure, Any]:
         raise ImportError(f"cannot import figure script: {script_path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
+    sys.path.insert(0, str(script_path.parent))
     spec.loader.exec_module(module)
     if not hasattr(module, "make_figure"):
         raise AttributeError("figure script does not define make_figure()")
@@ -57,13 +58,17 @@ def load_figure(script_path: str | os.PathLike[str]) -> tuple[Figure, Any]:
         figure = result
     if not isinstance(figure, Figure):
         raise TypeError("make_figure() must return a matplotlib Figure")
+    if not hasattr(figure.canvas, "get_renderer"):
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        FigureCanvasAgg(figure)
     figure._export_warnings = [str(w.message) for w in caught]  # type: ignore[attr-defined]
     return figure, module
 
 
 def _pick_font(requested: str | None) -> tuple[list[str], str | None]:
     """Return a font family fallback chain and an optional note."""
-    installed = {name.lower(): name for name in font_manager.get_font_names()}
+    installed = {name.lower(): name for name in {f.name for f in font_manager.fontManager.ttflist}}
     fallbacks = [
         "DejaVu Sans",
         "Microsoft YaHei",
@@ -130,24 +135,30 @@ def _apply_line_widths(fig: Figure, minimum: float) -> None:
     for artist in fig.findobj():
         if isinstance(artist, Line2D):
             _set_line_width(artist, minimum)
+            if artist.get_markeredgewidth() and artist.get_marker() not in ("None", None, "", " "):
+                artist.set_markeredgewidth(max(minimum, artist.get_markeredgewidth()))
         elif isinstance(artist, Patch):
-            _set_line_width(artist, minimum)
+            if artist.get_linewidth() > 0:
+                _set_line_width(artist, minimum)
         elif isinstance(artist, Collection):
             widths = artist.get_linewidths()
             if widths is None or len(widths) == 0:
-                try:
-                    artist.set_linewidth(minimum)
-                except Exception:
-                    pass
+                continue
             else:
                 try:
-                    artist.set_linewidth([max(float(x), minimum) for x in widths])
+                    artist.set_linewidth([max(float(x), minimum) if x > 0 else 0 for x in widths])
                 except Exception:
                     pass
     for ax in _iter_axes(fig):
         for spine in ax.spines.values():
             _set_line_width(spine, minimum)
         for axis in (ax.xaxis, ax.yaxis):
+            for which in ("major", "minor"):
+                ticks = axis.get_major_ticks() if which == "major" else axis.get_minor_ticks()
+                if ticks:
+                    axis.set_tick_params(
+                        which=which, width=max(minimum, ticks[0].tick1line.get_markeredgewidth())
+                    )
             for tick in axis.get_major_ticks() + axis.get_minor_ticks():
                 _set_line_width(tick.tick1line, minimum)
                 _set_line_width(tick.tick2line, minimum)
@@ -183,7 +194,11 @@ def _composite_image(artist: AxesImage) -> None:
 
         data = np.asarray(array)
         if data.ndim == 3 and data.shape[-1] == 4:
+            if np.issubdtype(data.dtype, np.integer):
+                data = data.astype(float) / np.iinfo(data.dtype).max
             alpha = data[..., 3:4]
+            if artist.get_alpha() is not None:
+                alpha = alpha * np.asarray(artist.get_alpha())[..., None]
             rgb = data[..., :3] * alpha + (1.0 - alpha)
             artist.set_data(rgb)
             artist.set_alpha(1.0)
@@ -206,8 +221,28 @@ def _apply_opacity(fig: Figure, transparent: bool | None) -> None:
         try:
             if isinstance(artist, AxesImage):
                 _composite_image(artist)
-            elif isinstance(artist, (Line2D, Patch, Collection, Text)):
-                artist.set_alpha(1.0)
+            elif (
+                isinstance(artist, (Line2D, Patch, Collection, Text))
+                and artist.get_alpha() is not None
+            ):
+                from matplotlib.colors import to_rgba
+
+                alpha = artist.get_alpha()
+                if isinstance(alpha, (float, int)) and alpha < 1:
+                    # Approximate flat semi-transparent paints over white in vector modes.
+                    def white(c):
+                        r, g, b, _ = to_rgba(c)
+                        return tuple(1 - alpha * (1 - v) for v in (r, g, b))
+
+                    if isinstance(artist, (Line2D, Text)):
+                        artist.set_color(white(artist.get_color()))
+                    elif isinstance(artist, Patch) and artist.get_facecolor()[-1] > 0:
+                        artist.set_facecolor(white(artist.get_facecolor()))
+                    elif isinstance(artist, Collection) and artist.get_array() is None:
+                        colors = artist.get_facecolors()
+                        if len(colors):
+                            artist.set_facecolor([white(c) for c in colors])
+                    artist.set_alpha(1.0)
         except Exception:
             pass
     for ax in fig.axes:
@@ -236,6 +271,8 @@ def _nudge_texts(fig: Figure, width_in: float, height_in: float) -> list[str]:
     for text in list(fig.findobj(Text)):
         try:
             if not text.get_visible() or not text.get_text().strip():
+                continue
+            if text.axes is not None and text.get_transform() == text.axes.transData:
                 continue
             bbox = text.get_window_extent(renderer).transformed(fig.dpi_scale_trans.inverted())
             dx = 0.0
@@ -266,8 +303,12 @@ def _nudge_texts(fig: Figure, width_in: float, height_in: float) -> list[str]:
                     parent = text.axes
                     if parent is not None:
                         bbox_px = parent.bbox
-                        text.set_position((x + dx * fig.dpi / max(bbox_px.width, 1),
-                                           y + dy * fig.dpi / max(bbox_px.height, 1)))
+                        text.set_position(
+                            (
+                                x + dx * fig.dpi / max(bbox_px.width, 1),
+                                y + dy * fig.dpi / max(bbox_px.height, 1),
+                            )
+                        )
                     else:
                         continue
             moved += 1
@@ -293,19 +334,23 @@ def _detect_clipped_texts(fig: Figure) -> dict[str, Any]:
                     continue
                 clip_path = text.get_clip_path()
                 if clip_path is not None:
-                    clip_box = clip_path.get_window_extent(renderer)
+                    clip_box = clip_path.get_fully_transformed_path().get_extents()
                 else:
                     clip_box = text.get_clip_box()
                 if clip_box is None:
                     continue
                 box = text.get_window_extent(renderer)
                 intersects = not (
-                    box.x1 <= clip_box.x0 or box.x0 >= clip_box.x1
-                    or box.y1 <= clip_box.y0 or box.y0 >= clip_box.y1
+                    box.x1 <= clip_box.x0
+                    or box.x0 >= clip_box.x1
+                    or box.y1 <= clip_box.y0
+                    or box.y0 >= clip_box.y1
                 )
-                if intersects and (
-                    box.x0 < clip_box.x0 - 1 or box.x1 > clip_box.x1 + 1
-                    or box.y0 < clip_box.y0 - 1 or box.y1 > clip_box.y1 + 1
+                if not intersects or (
+                    box.x0 < clip_box.x0 - 1
+                    or box.x1 > clip_box.x1 + 1
+                    or box.y0 < clip_box.y0 - 1
+                    or box.y1 > clip_box.y1 + 1
                 ):
                     count += 1
                     if len(examples) < 10:
@@ -317,7 +362,9 @@ def _detect_clipped_texts(fig: Figure) -> dict[str, Any]:
     return {"clipped_text_count": count, "clipped_text_examples": examples}
 
 
-def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | None = None) -> dict[str, Any]:
+def fit_layout(
+    fig: Figure, width_in: float | None = None, height_in: float | None = None
+) -> dict[str, Any]:
     """Reduce clipping while keeping the figure's physical size fixed.
 
     Strategy: first add subplot margins for content that belongs to an Axes,
@@ -327,6 +374,7 @@ def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | No
         width_in, height_in = fig.get_size_inches()
     width_in, height_in = float(width_in), float(height_in)
     notes: list[str] = []
+    fig.canvas.draw()
     try:
         fig.set_layout_engine("none")
     except Exception:
@@ -341,6 +389,44 @@ def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | No
         "bottom": max(0.0, canvas.y0 - before.y0),
         "top": max(0.0, before.y1 - canvas.y1),
     }
+    # Keep free margin notes out of the data area. Group only figure-level
+    # texts originating outside the canvas, never change data coordinates.
+    rows = [[], []]
+    if fig.axes:
+        for t in fig.texts:
+            if (
+                not t.get_visible()
+                or not t.get_text().strip()
+                or t.get_transform() != fig.transFigure
+            ):
+                continue
+            x, y = t.get_position()
+            if not (0 <= x <= 1 and 0 <= y <= 1):
+                rows[int(y >= 0.5)].append(t)
+    if any(rows):
+        reserves = [0.0, 0.0]
+        for k, row in enumerate(rows):
+            row.sort(key=lambda t: t.get_position()[0])
+            if not row:
+                continue
+            widths = [max(1, t.get_window_extent(renderer).width) for t in row]
+            factor = min(1.0, 0.88 * fig.bbox.width / sum(widths))
+            x = 0.04
+            for t, w in zip(row, widths):
+                fraction = 0.92 * w / sum(widths)
+                t.set_fontsize(max(6, t.get_fontsize() * factor))
+                t.set_ha("center")
+                t.set_va("top" if k else "bottom")
+                t.set_position((x + fraction / 2, 0.975 if k else 0.025))
+                reserves[k] = max(
+                    reserves[k], t.get_window_extent(renderer).height / fig.bbox.height + 0.045
+                )
+                x += fraction
+        try:
+            fig.tight_layout(rect=(0, reserves[0], 1, 1 - reserves[1]), pad=0.65)
+            notes.append("allocated figure margin rows for external labels")
+        except ValueError:
+            notes.append("insufficient space for margin rows")
     for _ in range(5):
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
@@ -351,7 +437,7 @@ def fit_layout(fig: Figure, width_in: float | None = None, height_in: float | No
             "bottom": max(0.0, canvas.y0 - tight.y0),
             "top": max(0.0, tight.y1 - canvas.y1),
         }
-        if max(overflow.values()) < 0.01:
+        if max(overflow.values()) < 0.001:
             break
         if fig.axes:
             current = fig.subplotpars
@@ -393,7 +479,9 @@ def prepare_figure(fig: Figure, req: Requirements) -> tuple[dict[str, Any], list
         fig.set_size_inches(req.width_in, req.height_in, forward=True)
     width_in, height_in = fig.get_size_inches()
 
-    if req.dpi:
+    if not all(math.isfinite(v) and v > 0 for v in (width_in, height_in)):
+        raise ValueError("invalid physical dimensions")
+    if req.dpi and req.fmt == "tiff":
         fig.set_dpi(float(req.dpi))
 
     family, font_note = _pick_font(req.font_family)
@@ -403,7 +491,13 @@ def prepare_figure(fig: Figure, req: Requirements) -> tuple[dict[str, Any], list
     info["font_family"] = family[0]
     info["font_fallbacks"] = family
 
-    if req.min_line_width_pt:
+    if req.min_line_width_pt and req.fmt == "tiff":
+        # Round UP to at least one whole device pixel for a hard raster minimum.
+        dpi = float(req.dpi or 300)
+        minimum = math.ceil(req.min_line_width_pt * dpi / 72 - 1e-10) * 72 / dpi
+        _apply_line_widths(fig, minimum)
+        info["min_line_width_pt_applied"] = minimum
+    elif req.min_line_width_pt:
         _apply_line_widths(fig, float(req.min_line_width_pt))
         info["min_line_width_pt_applied"] = float(req.min_line_width_pt)
 
@@ -418,30 +512,73 @@ def prepare_figure(fig: Figure, req: Requirements) -> tuple[dict[str, Any], list
     except Exception:
         info["vector_element_count"] = 0
 
-    _apply_opacity(fig, req.transparent)
+    # For raster output composite all layers during painting. Preserve translucent
+    # confidence bands and overlapping marks instead of making them solid.
+    if req.fmt != "tiff" or req.transparent:
+        _apply_opacity(fig, False if req.fmt == "eps" else req.transparent)
     info["transparent"] = req.transparent
 
     fit = fit_layout(fig, width_in, height_in)
     fit.update(_detect_clipped_texts(fig))
     info["layout_fit"] = fit
+    if req.fmt == "tiff" and req.min_line_width_pt:
+        from .strokes import locate
+
+        info["stroke_coordinates"] = locate(fig)
+    info["source_images"] = []
+    for im in fig.findobj(AxesImage):
+        if not im.get_visible():
+            continue
+        h, w = im.get_array().shape[:2]
+        rect = im.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
+        if abs(rect.width * rect.height) > 0:
+            info["source_images"].append(
+                dict(
+                    width_px=w,
+                    height_px=h,
+                    width_in=abs(rect.width),
+                    height_in=abs(rect.height),
+                    native_ppi_before_placement=min(w / abs(rect.width), h / abs(rect.height)),
+                )
+            )
+    if req.min_line_width_pt:
+        _apply_line_widths(fig, info["min_line_width_pt_applied"])
+    info["text_count"] = sum(
+        1 for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip()
+    )
+    info["requested_font_available"] = not bool(font_note)
+    info["source_has_visible_vectors"] = any(
+        ax.get_visible()
+        and (
+            ax.axison
+            or any(
+                a.get_visible()
+                for a in [*ax.lines, *ax.texts, *ax.patches, *ax.collections]
+                if not a.get_rasterized()
+            )
+        )
+        for ax in fig.axes
+    ) or any(t.get_visible() for t in fig.texts)
     notes.extend(fit.get("notes", []))
     info["warnings"] = list(getattr(fig, "_export_warnings", []))
     return info, notes
 
 
 def configure_backend(req: Requirements) -> None:
-    embed = req.font_mode != "none"
-    rcParams.update({
-        "pdf.fonttype": 42 if embed else 1,
-        "ps.fonttype": 42 if embed else 3,
-        "pdf.use14corefonts": not embed,
-        "ps.useafm": False,
-        "pdf.compression": 0 if req.compression == "none" else 9,
-        "savefig.bbox": None,
-        "savefig.pad_inches": 0,
-        "savefig.transparent": bool(req.transparent),
-        "svg.fonttype": "path",
-    })
+    embed = True
+    rcParams.update(
+        {
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42 if embed else 3,
+            "pdf.use14corefonts": False,
+            "ps.useafm": False,
+            "pdf.compression": 0 if req.compression == "none" else 9,
+            "savefig.bbox": None,
+            "savefig.pad_inches": 0,
+            "savefig.transparent": bool(req.transparent),
+            "svg.fonttype": "path",
+        }
+    )
 
 
 def _save_tiff(fig: Figure, path: Path, req: Requirements) -> list[str]:
@@ -465,54 +602,44 @@ def _save_tiff(fig: Figure, path: Path, req: Requirements) -> list[str]:
         "zstd": None,
     }
     compression = compression_map.get((req.compression or "").lower(), "tiff_lzw")
-    pil_kwargs: dict[str, Any] = {}
-    if compression:
-        pil_kwargs["compression"] = compression
-    if compression == "jpeg":
-        pil_kwargs["quality"] = 95
-
-    tmp = path.with_suffix(".tmp.tiff")
+    tmp = path.with_suffix(".tmp.png")
     try:
+        # Lossless intermediate. Apply lossy compression only once to each candidate.
         fig.savefig(
             tmp,
-            format="tiff",
+            format="png",
             dpi=dpi,
             facecolor="none" if req.transparent else "white",
             edgecolor="none",
             transparent=bool(req.transparent),
-            bbox_inches="tight",
-            pad_inches=0.0,
-            pil_kwargs=pil_kwargs,
+            bbox_inches=None,
         )
-        image = Image.open(tmp)
-        image.load()
+        with Image.open(tmp) as raw:
+            rgba = raw.convert("RGBA")
         mode = (req.color_mode or "rgb").lower()
+        if req.transparent:
+            image = rgba
+        else:
+            image = Image.new("RGB", rgba.size, "white")
+            image.paste(rgba, mask=rgba.getchannel("A"))
         if mode == "cmyk":
             image = image.convert("CMYK")
-        elif mode == "gray":
-            image = image.convert("L")
-        elif req.transparent:
-            if image.mode not in ("RGBA", "LA"):
-                image = image.convert("RGBA")
-        else:
-            if image.mode in ("RGBA", "LA", "P"):
-                background = Image.new("RGB", image.size, "white")
-                if image.mode == "P":
-                    image = image.convert("RGBA")
-                background.paste(image, mask=image.split()[-1] if image.mode in ("RGBA", "LA") else None)
-                image = background
-            elif image.mode not in ("RGB", "L", "CMYK"):
-                image = image.convert("RGB")
+        elif mode == "gray" and not req.transparent:
+            image = image.convert("1" if compression == "group4" else "L")
 
         target = req.target_pixels
         if target and image.size != target:
-            notes.append(
-                f"tight render {image.size} placed on exact canvas {target}"
-            )
+            notes.append(f"render {image.size} placed on exact canvas {target}")
             image = _fit_canvas(image, target, req.transparent)
-        image.save(path, format="TIFF", dpi=(dpi, dpi), compression=compression or "raw", **(
-            {"quality": 95} if compression == "jpeg" else {}
-        ))
+        if mode == "gray" and req.transparent:
+            image = image.convert("LA")
+        image.save(
+            path,
+            format="TIFF",
+            dpi=(dpi, dpi),
+            compression=compression or "raw",
+            **({"quality": 95} if compression == "jpeg" else {}),
+        )
         notes.append(f"tiff compression={compression or 'raw'} mode={image.mode} size={image.size}")
 
         # If the case gives only a size budget (no fixed compression), try the
@@ -540,7 +667,9 @@ def _save_tiff(fig: Figure, path: Path, req: Requirements) -> list[str]:
             for quality in (90, 80, 70, 60):
                 alt = path.with_suffix(f".q{quality}.tiff")
                 try:
-                    image.save(alt, format="TIFF", dpi=(dpi, dpi), compression="jpeg", quality=quality)
+                    image.save(
+                        alt, format="TIFF", dpi=(dpi, dpi), compression="jpeg", quality=quality
+                    )
                     if alt.stat().st_size < path.stat().st_size:
                         os.replace(alt, path)
                     else:
@@ -563,7 +692,10 @@ def _fit_canvas(image: Any, target: tuple[int, int], transparent: bool | None) -
     tw, th = target
     scale = min(tw / image.width, th / image.height, 1.0)
     if scale < 1.0:
-        image = image.resize((max(1, int(round(image.width * scale))), max(1, int(round(image.height * scale)))), Image.Resampling.LANCZOS)
+        image = image.resize(
+            (max(1, int(round(image.width * scale))), max(1, int(round(image.height * scale)))),
+            Image.Resampling.LANCZOS,
+        )
     if image.mode == "RGBA":
         canvas = Image.new("RGBA", (tw, th), (255, 255, 255, 0))
         canvas.alpha_composite(image, ((tw - image.width) // 2, (th - image.height) // 2))
@@ -592,47 +724,29 @@ def _fit_canvas(image: Any, target: tuple[int, int], transparent: bool | None) -
 def _save_pdf(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -> list[str]:
     notes: list[str] = []
     tmp = path.with_suffix(".tmp.pdf")
-    colored = path.with_suffix(".colored.pdf")
     # Only use the tight-render + page-wrap path when PyMuPDF is available.
     # The pure-Python fallback was found to produce a blank page on some
     # matplotlib PDFs; an exact-size export is safer than a blank page.
-    use_tight = _has_fitz()
+    use_tight = _has_fitz() and not fit.get("fits", False)
     try:
         fig.savefig(
             tmp,
             format="pdf",
-            dpi=float(req.dpi or 300),
+            dpi=max(float(req.dpi or 300), float(req.min_raster_dpi or 0)),
             facecolor="none" if req.transparent else "white",
             edgecolor="none",
             transparent=bool(req.transparent),
             bbox_inches="tight" if use_tight else None,
             pad_inches=0.0,
             metadata={
-                "Title": req.case_id or path.stem,
+                "Title": str(req.case_id or path.stem),
                 "Creator": "export_artwork.py",
                 "Producer": "matplotlib",
                 "Subject": "scientific figure export",
             },
         )
         source = tmp
-        if req.color_mode in ("cmyk", "gray", "rgb"):
-            try:
-                import fitz  # type: ignore
-
-                doc = fitz.open(str(tmp))
-                try:
-                    doc.recolor({"cmyk": 4, "gray": 1, "rgb": 3}[req.color_mode])
-                finally:
-                    save_kwargs = {"garbage": 4, "deflate": req.compression != "none"}
-                    if req.compression == "none":
-                        save_kwargs["expand"] = 255
-                    doc.save(str(colored), **save_kwargs)
-                    doc.close()
-                source = colored
-                notes.append(f"converted PDF to Device{req.color_mode.upper()} with PyMuPDF")
-            except Exception as exc:
-                notes.append(f"{req.color_mode.upper()} conversion unavailable: {exc}")
-
+        notes.append("PDF encoded by Matplotlib with native device operators")
         if use_tight:
             try:
                 _place_pdf_on_canvas(source, path, req)
@@ -642,7 +756,7 @@ def _save_pdf(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
                 fig.savefig(
                     path,
                     format="pdf",
-                    dpi=float(req.dpi or 300),
+                    dpi=max(float(req.dpi or 300), float(req.min_raster_dpi or 0)),
                     facecolor="none" if req.transparent else "white",
                     edgecolor="none",
                     transparent=bool(req.transparent),
@@ -653,7 +767,12 @@ def _save_pdf(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
             path.write_bytes(source.read_bytes())
 
         # Try a stronger compression pass when PyMuPDF is present.
-        if req.compression != "none" and req.max_file_size_mb and path.stat().st_size > req.max_file_size_mb * 1024 * 1024 and _has_fitz():
+        if (
+            req.compression != "none"
+            and req.max_file_size_mb
+            and path.stat().st_size > req.max_file_size_mb * 1024 * 1024
+            and _has_fitz()
+        ):
             try:
                 import fitz  # type: ignore
 
@@ -665,7 +784,7 @@ def _save_pdf(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
             except Exception:
                 pass
     finally:
-        for leftover in (tmp, colored):
+        for leftover in (tmp,):
             try:
                 leftover.unlink(missing_ok=True)
             except Exception:
@@ -678,86 +797,10 @@ def _has_fitz() -> bool:
         return False
     try:
         import fitz  # noqa: F401
+
         return True
     except Exception:
         return False
-
-
-def _place_pdf_on_canvas_pure(source: Path, target: Path, req: Requirements) -> None:
-    """Scale a single-page PDF's content stream onto an exact-size page.
-
-    This keeps text, fonts and vector paths intact and needs no third-party
-    PDF library.  It works for the PDFs matplotlib writes (plain objects,
-    Flate-compressed content streams).
-    """
-    import re
-    import zlib
-
-    data = source.read_bytes()
-    box = _pdf_media_box_bytes(data)
-    if not box or req.width_in is None or req.height_in is None:
-        raise ValueError("cannot read source MediaBox or target size")
-    llx, lly, urx, ury = box
-    bw, bh = urx - llx, ury - lly
-    tw, th = float(req.width_in) * 72.0, float(req.height_in) * 72.0
-    pad = 4.3
-    scale = min(1.0, (tw - 2 * pad) / bw, (th - 2 * pad) / bh)
-    tx = (tw - bw * scale) / 2 - llx * scale
-    ty = (th - bh * scale) / 2 - lly * scale
-    matrix = f"q\n[{scale:.8f} 0 0 {scale:.8f} {tx:.8f} {ty:.8f}] cm\n".encode("latin-1")
-    tail = b"\nQ\n"
-
-    content_ref = re.search(rb"/Contents\s+(\d+)\s+0\s+R", data)
-    if not content_ref:
-        raise ValueError("no single /Contents reference found")
-    obj_num = content_ref.group(1)
-    obj_pattern = re.compile(rb"(?m)^" + obj_num + rb"\s+0\s+obj\b")
-    match = obj_pattern.search(data)
-    if not match:
-        raise ValueError("content object not found")
-    end = data.find(b"endobj", match.end())
-    if end < 0:
-        raise ValueError("content object has no endobj")
-    obj = data[match.start():end]
-    stream_match = re.search(rb"stream\r?\n", obj)
-    endstream = obj.find(b"endstream", stream_match.end() if stream_match else 0)
-    if not stream_match or endstream < 0:
-        raise ValueError("content stream not found")
-    header = obj[:stream_match.start()]
-    stream = obj[stream_match.end():endstream].rstrip(b"\r\n")
-    compressed = b"FlateDecode" in header
-    if compressed:
-        try:
-            stream = zlib.decompress(stream)
-        except Exception as exc:
-            raise ValueError(f"cannot decompress content stream: {exc}") from exc
-    stream = matrix + stream + tail
-    if compressed:
-        stream = zlib.compress(stream, 9)
-    new_length = str(len(stream)).encode("ascii")
-    if re.search(rb"/Length\s+\d+\s+\d+\s+R", header):
-        header = re.sub(rb"/Length\s+\d+\s+\d+\s+R", b"/Length " + new_length, header, count=1)
-    elif re.search(rb"/Length\s+\d+", header):
-        header = re.sub(rb"/Length\s+\d+", b"/Length " + new_length, header, count=1)
-    else:
-        header = header.rstrip() + b" /Length " + new_length + b"\n"
-    new_obj = header + b"stream\n" + stream + b"\nendstream\n"
-    data = data[:match.start()] + new_obj + data[end:]
-    new_box = f"[0 0 {tw:.4f} {th:.4f}]".encode("ascii")
-    data = re.sub(rb"/MediaBox\s*\[[^\]]*\]", b"/MediaBox " + new_box, data, count=1)
-    target.write_bytes(data)
-
-
-def _pdf_media_box_bytes(data: bytes) -> tuple[float, float, float, float] | None:
-    import re
-
-    match = re.search(
-        rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]",
-        data,
-    )
-    if not match:
-        return None
-    return tuple(float(x) for x in match.groups())  # type: ignore[return-value]
 
 
 def _place_pdf_on_canvas(source: Path, target: Path, req: Requirements) -> None:
@@ -799,14 +842,14 @@ def _save_eps(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
         fig.savefig(
             tmp,
             format="eps",
-            dpi=float(req.dpi or 300),
+            dpi=max(float(req.dpi or 300), float(req.min_raster_dpi or 0)),
             facecolor="none" if req.transparent else "white",
             edgecolor="none",
             transparent=bool(req.transparent),
-            bbox_inches="tight",
+            bbox_inches="tight" if not fit.get("fits") else None,
             pad_inches=0.0,
             metadata={
-                "Title": req.case_id or path.stem,
+                "Title": str(req.case_id or path.stem),
                 "Creator": "export_artwork.py",
             },
         )
@@ -815,7 +858,7 @@ def _save_eps(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
             data = _convert_eps_color(data, req.color_mode)
             notes.append(f"converted EPS color operators to {req.color_mode}")
         try:
-            data = _place_eps_on_canvas(data, req)
+            data = _place_eps_on_canvas(data, req, pad=0 if fit.get("fits") else 4.3)
             notes.append("EPS wrapped to exact-size page")
         except Exception as exc:
             notes.append(f"EPS canvas placement failed: {exc}")
@@ -831,8 +874,7 @@ def _save_eps(fig: Figure, path: Path, req: Requirements, fit: dict[str, Any]) -
 def _convert_eps_color(data: bytes, mode: str) -> bytes:
     """Rewrite RGB/gray painting operators in an EPS to CMYK or gray.
 
-    This keeps vector text and lines as vectors.  Embedded raster images are
-    left alone, so the preflight report can still tell the truth about them.
+    Vector operators and Matplotlib RGB image samples are converted separately.
     """
     import re
 
@@ -854,8 +896,16 @@ def _convert_eps_color(data: bytes, mode: str) -> bytes:
 
     if mode == "cmyk":
         text = re.sub(r"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+setrgbcolor", rgb_to_cmyk, text)
-        text = re.sub(r"([\d.]+)\s+setgray", lambda m: f"0 0 0 {1.0 - float(m.group(1)):.6f} setcmykcolor", text)
-        text = re.sub(r"%%DocumentProcessColors:.*", "%%DocumentProcessColors: Cyan Magenta Yellow Black", text)
+        text = re.sub(
+            r"([\d.]+)\s+setgray",
+            lambda m: f"0 0 0 {1.0 - float(m.group(1)):.6f} setcmykcolor",
+            text,
+        )
+        text = re.sub(
+            r"%%DocumentProcessColors:.*",
+            "%%DocumentProcessColors: Cyan Magenta Yellow Black",
+            text,
+        )
     elif mode == "gray":
         text = re.sub(r"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+setrgbcolor", rgb_to_gray, text)
         text = re.sub(r"%%DocumentProcessColors:.*", "%%DocumentProcessColors: Black", text)
@@ -866,10 +916,12 @@ def _convert_eps_color(data: bytes, mode: str) -> bytes:
             text,
         )
         text = re.sub(r"%%DocumentProcessColors:.*", "", text)
-    return text.encode("latin-1", errors="replace")
+    from .eps_images import convert
+
+    return convert(text, mode).encode("latin-1")
 
 
-def _place_eps_on_canvas(data: bytes, req: Requirements) -> bytes:
+def _place_eps_on_canvas(data: bytes, req: Requirements, pad: float) -> bytes:
     text = data.decode("latin-1")
     import re
 
@@ -881,13 +933,20 @@ def _place_eps_on_canvas(data: bytes, req: Requirements) -> bytes:
     llx, lly, urx, ury = (float(x) for x in match.groups())
     cw, ch = urx - llx, ury - lly
     tw, th = (float(req.width_in) * 72.0, float(req.height_in) * 72.0)
-    pad = 4.3  # about 0.06 inch, so text never lands on the page edge
+    pad = min(pad, tw / 8, th / 8)
     scale = min(1.0, (tw - 2 * pad) / cw, (th - 2 * pad) / ch)
     tx = (tw - cw * scale) / 2 - llx * scale
     ty = (th - ch * scale) / 2 - lly * scale
 
-    text = re.sub(r"%%BoundingBox:.*", f"%%BoundingBox: 0 0 {int(math.ceil(tw))} {int(math.ceil(th))}", text, count=1)
-    text = re.sub(r"%%HiResBoundingBox:.*", f"%%HiResBoundingBox: 0 0 {tw:.4f} {th:.4f}", text, count=1)
+    text = re.sub(
+        r"%%BoundingBox:.*",
+        f"%%BoundingBox: 0 0 {int(math.ceil(tw))} {int(math.ceil(th))}",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r"%%HiResBoundingBox:.*", f"%%HiResBoundingBox: 0 0 {tw:.4f} {th:.4f}", text, count=1
+    )
     page_match = re.search(r"^%%Page:.*$", text, flags=re.MULTILINE)
     if page_match:
         insert_at = page_match.end()
@@ -900,6 +959,17 @@ def _place_eps_on_canvas(data: bytes, req: Requirements) -> bytes:
                 break
         if insert_at is None:
             insert_at = 0
+    if scale < 1 and req.min_line_width_pt:
+        tail = re.sub(
+            r"([\d.]+)\s+setlinewidth",
+            lambda m: (
+                f"{max(float(m[1]),req.min_line_width_pt/scale):.6f} setlinewidth"
+                if float(m[1]) > 0
+                else m[0]
+            ),
+            text[insert_at:],
+        )
+        text = text[:insert_at] + tail
     prefix = f"\ngsave\n[{scale:.8f} 0 0 {scale:.8f} {tx:.8f} {ty:.8f}] concat\n"
     text = text[:insert_at] + prefix + text[insert_at:]
     show = text.rfind("showpage")
@@ -914,8 +984,28 @@ def save_figure(fig: Figure, path: Path, req: Requirements, prep: dict[str, Any]
     fit = prep.get("layout_fit", {})
     if fmt == "tiff":
         return _save_tiff(fig, path, req)
-    if fmt == "pdf":
-        return _save_pdf(fig, path, req, fit)
-    if fmt == "eps":
-        return _save_eps(fig, path, req, fit)
+    if fmt in {"eps", "pdf"}:
+
+        def save(fig, path, req, fit):
+            if fmt == "eps":
+                return _save_eps(fig, path, req, fit)
+            from .pdf_device import device_colors
+
+            with device_colors(req.color_mode):
+                return _save_pdf(fig, path, req, fit)
+
+        if req.font_mode == "outline":
+            # RendererBase uses TextToPath, respecting the backend coordinate system.
+            from matplotlib.backend_bases import RendererBase
+            from matplotlib.backends.backend_pdf import RendererPdf
+            from matplotlib.backends.backend_ps import RendererPS
+            from unittest.mock import patch
+
+            with patch.object(
+                RendererPdf if fmt == "pdf" else RendererPS, "draw_text", RendererBase.draw_text
+            ):
+                notes = save(fig, path, req, fit)
+            prep["outlines_requested"] = True
+            return notes + ["text drawn as vector paths via Matplotlib RendererBase"]
+        return save(fig, path, req, fit)
     raise ValueError(f"unsupported export format: {fmt}")

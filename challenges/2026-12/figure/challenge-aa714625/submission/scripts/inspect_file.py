@@ -88,10 +88,11 @@ def _pdf_streams(data: bytes) -> list[bytes]:
             break
         chunk = data[start:end]
         # Trim the EOL that precedes endstream.
-        chunk = chunk.rstrip(b"\r\n")
+        # A deflate checksum can itself end in a CR or LF. zlib accepts the
+        # trailing PDF delimiter. Never rstrip arbitrary binary stream bytes.
         # Look backwards for the object dictionary to see the filter.
         header_start = max(0, match.start() - 2000)
-        header = data[header_start:match.start()]
+        header = data[header_start : match.start()]
         if b"FlateDecode" in header:
             try:
                 chunk = zlib.decompress(chunk)
@@ -104,6 +105,8 @@ def _pdf_streams(data: bytes) -> list[bytes]:
                 chunk = base64.a85decode(chunk, adobe=True)
             except Exception:
                 pass
+        if b"FlateDecode" not in header:
+            chunk = chunk.removesuffix(b"\n").removesuffix(b"\r")
         streams.append(chunk)
         pos = end + 9
     return streams
@@ -120,26 +123,41 @@ def _pdf_media_box(data: bytes) -> tuple[float, float, float, float] | None:
 
 
 def _pdf_fonts(data: bytes) -> dict[str, Any]:
-    # Merge Type0 and its CIDFont descendant into one logical font keyed by
-    # BaseFont.  A descendant object carries the FontFile stream, so looking
-    # only at the Type0 dictionary produced false "not embedded" results.
-    fonts: list[dict[str, Any]] = []
-    for match in re.finditer(rb"/Type\s*/Font\b", data):
-        window = data[match.start(): match.start() + 4000]
-        subtype_match = re.search(rb"/Subtype\s*/([A-Za-z0-9]+)", window)
-        subtype = subtype_match.group(1).decode("latin-1") if subtype_match else "unknown"
-        base_match = re.search(rb"/BaseFont\s*/([^\s/<>\[\]()]+)", window)
-        base = base_match.group(1).decode("latin-1") if base_match else ""
-        base = re.sub(r"^[A-Z]{6}\+", "", base)
-        embedded = bool(re.search(rb"/FontFile[23]?\b|/CharProcs\b", window))
-        if subtype == "Type3":
-            embedded = True
-        fonts.append({"subtype": subtype, "base_font": base, "embedded": embedded})
+    # PDF output from Matplotlib stores descriptors separately and CID fonts
+    # as children of composite Type0 fonts. Follow links inside each object.
+    objects = {
+        m[1]: m[2].split(b"stream", 1)[0]
+        for m in re.finditer(rb"(?m)^(\d+)\s+\d+\s+obj\b(.*?)endobj", data, re.S)
+    }
+
+    def embedded(obj, seen):
+        if re.search(rb"/FontFile[23]?\b|/CharProcs\b", obj):
+            return True
+        refs = re.findall(rb"/(?:FontDescriptor|DescendantFonts)\s*\[?\s*(\d+)\s+\d+\s+R", obj)
+        return any(embedded(objects[n], seen | {n}) for n in refs if n in objects and n not in seen)
+
+    fonts = []
+    for number, obj in objects.items():
+        if not re.search(rb"/Type\s*/Font\b", obj):
+            continue
+        st = re.search(rb"/Subtype\s*/([A-Za-z0-9]+)", obj)
+        base = re.search(rb"/BaseFont\s*/([^\s/<>\[\]()]+)", obj)
+        fonts.append(
+            {
+                "subtype": st[1].decode() if st else "unknown",
+                "base_font": re.sub(r"^[A-Z]{6}\+", "", base[1].decode("latin-1")) if base else "",
+                "embedded": embedded(obj, {number}),
+            }
+        )
     merged: dict[str, dict[str, Any]] = {}
     for font in fonts:
         base = font["base_font"] or f"<{font['subtype']}>"
         if base not in merged:
-            merged[base] = {"subtype": font["subtype"], "base_font": font["base_font"], "embedded": font["embedded"]}
+            merged[base] = {
+                "subtype": font["subtype"],
+                "base_font": font["base_font"],
+                "embedded": font["embedded"],
+            }
         else:
             merged[base]["embedded"] = merged[base]["embedded"] or font["embedded"]
     values = list(merged.values())
@@ -163,7 +181,7 @@ def _pdf_color_mode(data: bytes) -> str | None:
     # spaces and writes only the ``rg``/``g`` operators.  Count those too.
     stream_rgb = stream_gray = stream_cmyk = 0
     for stream in _pdf_streams(data):
-        if b"BT" not in stream and b" re" not in stream and b" m " not in stream:
+        if not re.search(rb"(?:^|\s)(?:BT|re|m|rg|k|K|RG|G|g)\s", stream):
             continue
         stream_rgb += len(re.findall(rb"(?<![\w.])(?:rg|RG)(?:\s|$)", stream))
         stream_gray += len(re.findall(rb"(?<![\w.])(?:g|G)(?:\s|$)", stream))
@@ -207,9 +225,9 @@ def _pdf_transparency(data: bytes) -> bool:
 def _pdf_line_widths(data: bytes) -> list[float]:
     widths: list[float] = []
     for stream in _pdf_streams(data):
-        if not any(token in stream for token in (b" q", b"\nq", b" re", b" cm", b" m ", b" l ")):
+        if b" w" not in stream:
             continue
-        for match in re.finditer(rb"(?<![\w.])(\d+(?:\.\d+)?)\s+w(?:\s|$)", stream):
+        for match in re.finditer(rb"(?<![\w.])(\d*\.?\d+)\s+w(?:\s|$)", stream):
             try:
                 value = float(match.group(1))
                 if 0.0 < value < 1000.0:
@@ -222,12 +240,37 @@ def _pdf_line_widths(data: bytes) -> list[float]:
 def _pdf_image_info(data: bytes) -> list[dict[str, Any]]:
     images: list[dict[str, Any]] = []
     for match in re.finditer(rb"/Subtype\s*/Image\b", data):
-        window = data[max(0, match.start() - 800): match.start() + 1200]
+        window = data[max(0, match.start() - 800) : match.start() + 1200]
         width = re.search(rb"/Width\s+(\d+)", window)
         height = re.search(rb"/Height\s+(\d+)", window)
         if width and height:
             images.append({"width_px": int(width.group(1)), "height_px": int(height.group(1))})
-    return images
+    # In native Matplotlib PDFs image XObjects are placed by a local cm/Do pair.
+    assigned = {}
+    for key, n in re.findall(rb"/(I\d+)\s+(\d+)\s+0\s+R", data):
+        obj = re.search(rb"(?m)^" + n + rb"\s+0\s+obj\b(.*?)stream", data, re.S)
+        if not obj:
+            continue
+        w = re.search(rb"/Width\s+(\d+)", obj[1])
+        h = re.search(rb"/Height\s+(\d+)", obj[1])
+        if w and h:
+            assigned[key] = int(w[1]), int(h[1])
+    placed = []
+    for stream in _pdf_streams(data):
+        for m in re.finditer(rb"((?:[-.\d]+\s+){6})cm\s+/(I\d+)\s+Do\b", stream):
+            if m[2] not in assigned:
+                continue
+            w, h = assigned[m[2]]
+            a, b, c, d, _, _ = map(float, m[1].split())
+            if math.hypot(a, b) * math.hypot(c, d):
+                placed.append(
+                    dict(
+                        width_px=w,
+                        height_px=h,
+                        effective_dpi=min(w * 72 / math.hypot(a, b), h * 72 / math.hypot(c, d)),
+                    )
+                )
+    return placed if placed and len(placed) >= len(assigned) else images
 
 
 def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
@@ -257,13 +300,15 @@ def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
                 embedded = bool(extracted and extracted[3])
             except Exception:
                 embedded = None
-            fonts.append({
-                "xref": font[0],
-                "ext": font[1],
-                "type": font[2],
-                "base_font": font[3],
-                "embedded": embedded,
-            })
+            fonts.append(
+                {
+                    "xref": font[0],
+                    "ext": font[1],
+                    "type": font[2],
+                    "base_font": font[3],
+                    "embedded": embedded,
+                }
+            )
         result["fonts"] = fonts
         result["embedded_font_count"] = sum(1 for f in fonts if f.get("embedded"))
         result["font_count"] = len(fonts)
@@ -274,30 +319,50 @@ def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
             bbox = fitz.Rect(info["bbox"])
             width_px, height_px = info.get("width"), info.get("height")
             dpi_x = dpi_y = None
-            if width_px and bbox.width > 0:
-                dpi_x = width_px / (bbox.width / 72.0)
-            if height_px and bbox.height > 0:
-                dpi_y = height_px / (bbox.height / 72.0)
-            images.append({
-                "width_px": width_px,
-                "height_px": height_px,
-                "bbox": [bbox.x0, bbox.y0, bbox.x1, bbox.y1],
-                "effective_dpi": min(x for x in (dpi_x, dpi_y) if x) if (dpi_x or dpi_y) else None,
-            })
+            tr = info.get("transform")
+            dims = (math.hypot(*tr[:2]), math.hypot(*tr[2:4])) if tr else (bbox.width, bbox.height)
+            if width_px and dims[0] > 0:
+                dpi_x = width_px / (dims[0] / 72.0)
+            if height_px and dims[1] > 0:
+                dpi_y = height_px / (dims[1] / 72.0)
+            images.append(
+                {
+                    "width_px": width_px,
+                    "height_px": height_px,
+                    "bbox": [bbox.x0, bbox.y0, bbox.x1, bbox.y1],
+                    "colorspace": info.get("cs-name"),
+                    "effective_dpi": (
+                        min(x for x in (dpi_x, dpi_y) if x) if (dpi_x or dpi_y) else None
+                    ),
+                }
+            )
         result["images"] = images
 
         # Text clipping: a text block's bbox outside the page is a hard signal.
         clipped = []
-        for block in page.get_text("dict").get("blocks", []):
+        for block in page.get_text("dict", clip=fitz.INFINITE_RECT(), flags=0).get("blocks", []):
             if block.get("type") != 0:
                 continue
             bbox = fitz.Rect(block.get("bbox"))
-            if bbox.x0 < -1 or bbox.y0 < -1 or bbox.x1 > rect.width + 1 or bbox.y1 > rect.height + 1:
+            if (
+                bbox.x0 < -1
+                or bbox.y0 < -1
+                or bbox.x1 > rect.width + 1
+                or bbox.y1 > rect.height + 1
+            ):
                 clipped.append([bbox.x0, bbox.y0, bbox.x1, bbox.y1])
         result["text_blocks_outside_page"] = clipped
         result["text_clipping"] = bool(clipped)
         try:
-            pix = page.get_pixmap(dpi=50)
+            pix = page.get_pixmap(dpi=90)
+            alpha_page = page.get_pixmap(dpi=54, alpha=True)
+            import numpy as np
+
+            alpha = np.frombuffer(alpha_page.samples, dtype=np.uint8).reshape(
+                alpha_page.height, alpha_page.width, 4
+            )[:, :, 3]
+            interior = alpha[1:-1, 1:-1] if min(alpha.shape) > 2 else alpha
+            result["transparent_background"] = bool(interior.min() < 250)
             samples = pix.samples
             if samples:
                 non_white = sum(1 for value in samples if value < 245)
@@ -312,6 +377,15 @@ def _pdf_pymupdf_metrics(path: Path) -> dict[str, Any] | None:
         try:
             drawings = page.get_drawings()
             result["drawing_count"] = len(drawings)
+            result["stroke_count"] = sum(d.get("type") in ("s", "fs") for d in drawings)
+            result["painted_vector_count"] = sum(
+                not (
+                    d.get("type") == "f"
+                    and d.get("fill") in ((1.0, 1.0, 1.0), (1.0,), (0.0, 0.0, 0.0, 0.0))
+                    and d["rect"].get_area() >= rect.get_area() * 0.98
+                )
+                for d in drawings
+            )
             for drawing in drawings:
                 width = drawing.get("width")
                 if width is not None and width > 0:
@@ -356,21 +430,26 @@ def _tiff_content_fraction(image: Any) -> float:
         return 1.0
 
 
-def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = None) -> dict[str, Any]:
+def inspect_tiff(
+    path: Path, req: Requirements, prep: dict[str, Any] | None = None
+) -> dict[str, Any]:
     from PIL import Image
 
     metrics: dict[str, Any] = {"readable": False, "render_ok": False}
     try:
         image = Image.open(path)
         image.load()
-        metrics.update({
-            "readable": True,
-            "render_ok": True,
-            "width_px": image.width,
-            "height_px": image.height,
-            "mode": image.mode,
-            "frames": getattr(image, "n_frames", 1),
-        })
+        metrics.update(
+            {
+                "readable": True,
+                "render_ok": True,
+                "width_px": image.width,
+                "height_px": image.height,
+                "mode": image.mode,
+                "bits_per_sample": image.tag_v2.get(258, [1] if image.mode == "1" else None),
+                "frames": getattr(image, "n_frames", 1),
+            }
+        )
         dpi = image.info.get("dpi")
         if isinstance(dpi, (tuple, list)) and len(dpi) >= 2:
             dpi_x, dpi_y = float(dpi[0]), float(dpi[1])
@@ -387,7 +466,7 @@ def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = No
             # make the physical-size check pass by construction.
             metrics["width_in"] = metrics["declared_width_in"]
             metrics["height_in"] = metrics["declared_height_in"]
-        if req.width_in:
+        if req.width_in and req.height_in:
             metrics["effective_dpi_x"] = image.width / req.width_in
             metrics["effective_dpi_y"] = image.height / req.height_in
             metrics["effective_dpi"] = min(metrics["effective_dpi_x"], metrics["effective_dpi_y"])
@@ -397,7 +476,9 @@ def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = No
             metrics["effective_dpi"] = min(dpi_x, dpi_y)
         metrics["color_mode"] = _mode_to_color(image.mode)
         metrics["has_alpha"] = image.mode in ("RGBA", "LA") or "transparency" in image.info
-        metrics["transparent"] = bool("transparency" in image.info and image.mode not in ("RGBA", "LA"))
+        metrics["transparent"] = bool(
+            "transparency" in image.info and image.mode not in ("RGBA", "LA")
+        )
         if metrics["has_alpha"]:
             try:
                 alpha = image.convert("RGBA").getchannel("A")
@@ -426,10 +507,16 @@ def inspect_tiff(path: Path, req: Requirements, prep: dict[str, Any] | None = No
         metrics["raster_image_count"] = 1
         metrics["min_raster_dpi"] = metrics.get("effective_dpi")
         if prep:
-            metrics["min_line_width_pt"] = prep.get("min_line_width_pt_applied")
-            metrics["line_width_source"] = "applied before rasterization"
-            metrics["vector_element_count"] = 0 if metrics.get("is_blank") else prep.get("vector_element_count", 0)
-            metrics["missing_glyphs"] = [w for w in prep.get("warnings", []) if "glyph" in w.lower()]
+            from .strokes import estimate
+
+            sample = estimate(image, prep.get("stroke_coordinates"), dpi_x)
+            metrics["stroke_sample"] = sample
+            metrics["min_line_width_pt"] = sample.get("sample_p10_pt")
+            metrics["line_width_source"] = sample.get("method", "no reliable stroke profile")
+            metrics["vector_element_count"] = sample.get("sample_count", 0)
+            metrics["missing_glyphs"] = [
+                w for w in prep.get("warnings", []) if "glyph" in w.lower()
+            ]
             layout = prep.get("layout_fit") or {}
             if layout.get("fits") is not None:
                 if layout.get("fits"):
@@ -476,7 +563,9 @@ def _tiff_edge_content(image: Any) -> bool:
         return False
 
 
-def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = None) -> dict[str, Any]:
+def inspect_pdf(
+    path: Path, req: Requirements, prep: dict[str, Any] | None = None
+) -> dict[str, Any]:
     data = path.read_bytes()
     metrics: dict[str, Any] = {"readable": data.startswith(b"%PDF-"), "render_ok": False}
     box = _pdf_media_box(data)
@@ -487,16 +576,20 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
         metrics["width_in"] = (urx - llx) / 72.0
         metrics["height_in"] = (ury - lly) / 72.0
     fonts = _pdf_fonts(data)
-    metrics.update({
-        "font_count": fonts["count"],
-        "embedded_font_count": fonts["embedded_count"],
-        "fonts_embedded": fonts["all_embedded"],
-        "fonts": fonts["fonts"],
-    })
+    metrics.update(
+        {
+            "font_count": fonts["count"],
+            "embedded_font_count": fonts["embedded_count"],
+            "fonts_embedded": fonts["all_embedded"],
+            "fonts": fonts["fonts"],
+        }
+    )
     metrics["color_mode"] = _pdf_color_mode(data)
     metrics["filters"] = _read_pdf_filters(data)
-    metrics["compression"] = "flate" if "FlateDecode" in metrics["filters"] else (
-        "none" if not metrics["filters"] else metrics["filters"][0].lower()
+    metrics["compression"] = (
+        "flate"
+        if "FlateDecode" in metrics["filters"]
+        else ("none" if not metrics["filters"] else metrics["filters"][0].lower())
     )
     metrics["transparent"] = _pdf_transparency(data)
     metrics["has_alpha"] = metrics["transparent"]
@@ -509,7 +602,9 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     metrics["raster_image_count"] = len(images)
     metrics["images"] = images
     if images:
-        metrics["min_raster_dpi"] = None  # placement unknown without PyMuPDF
+        metrics["min_raster_dpi"] = min(
+            (im["effective_dpi"] for im in images if "effective_dpi" in im), default=None
+        )
     # Without a PDF renderer, look for vector painting/text operators in the
     # content streams.  A file that only draws image XObjects is a raster page.
     vector_ops = 0
@@ -526,17 +621,24 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
         and b"%%EOF" in data
         and (b"startxref" in data or b"/Type /Catalog" in data or b"/Type/Catalog" in data)
     )
-    metrics["render_ok"] = structural_ok
-    metrics["render_ok_source"] = "PDF structure (header, xref/catalog, EOF); no rasterizer available"
+    metrics["structure_ok"] = structural_ok
+    metrics["readable"] = structural_ok
+    metrics["render_ok"] = None
+    metrics["render_ok_source"] = (
+        "PDF structure (header, xref/catalog, EOF); no rasterizer available"
+    )
     metrics["is_blank"] = vector_ops == 0 and int(metrics.get("raster_image_count") or 0) == 0
     metrics["content_fraction"] = None
 
     if prep:
         metrics["missing_glyphs"] = [w for w in prep.get("warnings", []) if "glyph" in w.lower()]
+        if not prep.get("source_has_visible_vectors") and images:
+            metrics["vector"] = False
+            metrics["vector_element_count"] = 0
 
     mu = _pdf_pymupdf_metrics(path)
     if mu:
-        metrics["render_ok"] = True
+        metrics["render_ok"] = "content_fraction" in mu
         metrics["render_ok_source"] = "PyMuPDF opened and rasterized the page"
         metrics["pymupdf"] = mu
         if mu.get("transparent") is not None:
@@ -556,6 +658,7 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
         elif fonts.get("all_embedded") is not None:
             metrics["fonts_embedded"] = fonts["all_embedded"]
             metrics["embedded_font_count"] = fonts["embedded_count"]
+        metrics["raster_image_count"] = len(mu.get("images", []))
         if mu.get("images"):
             metrics["images"] = mu["images"]
             dpi_values = [img["effective_dpi"] for img in mu["images"] if img.get("effective_dpi")]
@@ -568,8 +671,21 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
             metrics["min_line_width_pt"] = min(mu["line_widths_pt"])
             metrics["line_width_source"] = "PyMuPDF vector drawings"
         if mu.get("drawing_count") is not None:
-            metrics["vector_element_count"] = mu.get("drawing_count") or 0
-            metrics["vector"] = bool(mu.get("drawing_count") or mu.get("text_chars"))
+            metrics["vector_element_count"] = mu.get("stroke_count", 0)
+            metrics["vector"] = bool(mu.get("painted_vector_count") or mu.get("text_chars"))
+            if (
+                prep
+                and prep.get("source_has_visible_vectors") is False
+                and mu.get("images")
+                and not mu.get("text_chars")
+                and not mu.get("stroke_count")
+            ):
+                metrics["vector"] = False
+            metrics["transparent_background"] = mu.get("transparent_background")
+            metrics["transparent"] = bool(
+                metrics.get("transparent") or mu.get("transparent_background")
+            )
+            metrics["has_alpha"] = metrics["transparent"]
             metrics["text_chars"] = mu.get("text_chars", 0)
         if mu.get("content_fraction") is not None:
             metrics["content_fraction"] = mu["content_fraction"]
@@ -577,6 +693,14 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
         if mu.get("content_fraction") is not None:
             metrics["content_fraction"] = mu["content_fraction"]
             metrics["is_blank"] = mu.get("is_blank")
+    elif structural_ok and not os.environ.get("EXPORT_DISABLE_PYMUPDF"):
+        try:
+            import fitz
+
+            metrics["render_ok"] = False
+            metrics["render_ok_source"] = "PyMuPDF failed to inspect PDF"
+        except ImportError:
+            pass
     if "text_clipping" not in metrics:
         if prep and (prep.get("layout_fit") or {}).get("fits") is not None:
             metrics["text_clipping"] = not bool((prep.get("layout_fit") or {}).get("fits"))
@@ -586,7 +710,9 @@ def inspect_pdf(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
     return metrics
 
 
-def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = None) -> dict[str, Any]:
+def inspect_eps(
+    path: Path, req: Requirements, prep: dict[str, Any] | None = None
+) -> dict[str, Any]:
     data = path.read_bytes()
     text = data.decode("latin-1", errors="replace")
     metrics: dict[str, Any] = {
@@ -632,12 +758,15 @@ def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
             color_mode = "gray"
     metrics["color_mode"] = color_mode
     metrics["image_color_hint"] = (
-        "colorimage" if re.search(r"\bcolorimage\b", text)
+        "colorimage"
+        if re.search(r"\bcolorimage\b", text)
         else ("image" if re.search(r"\bimage\b", text) else None)
     )
 
     # Fonts.
-    begin_fonts = len(re.findall(r"%%BeginFont:", text)) + len(re.findall(r"%%BeginResource:\s*font", text))
+    begin_fonts = len(re.findall(r"%%BeginFont:", text)) + len(
+        re.findall(r"%%BeginResource:\s*font", text)
+    )
     font_types = [int(x) for x in re.findall(r"/FontType\s+(\d+)", text)]
     findfont = len(re.findall(r"\bfindfont\b", text))
     has_text = bool(re.search(r"\b(?:show|TJ|Tj)\b", text))
@@ -652,12 +781,14 @@ def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
 
     metrics["transparent"] = bool(re.search(r"\bsetalpha\b|/SMask|/ca\s+0?\.[0-9]", text))
     metrics["has_alpha"] = metrics["transparent"]
-    metrics["compression"] = "flate" if "FlateDecode" in text else (
-        "ascii85" if "ASCII85Decode" in text else "none"
+    metrics["compression"] = (
+        "flate" if "FlateDecode" in text else ("ascii85" if "ASCII85Decode" in text else "none")
     )
     metrics["filters"] = [metrics["compression"]] if metrics["compression"] != "none" else []
 
-    vector_ops = len(re.findall(r"\b(?:moveto|lineto|curveto|closepath|fill|stroke|show|glyphshow)\b", text))
+    vector_ops = len(
+        re.findall(r"\b(?:moveto|lineto|curveto|closepath|fill|stroke|show|glyphshow)\b", text)
+    )
     metrics["vector_ops"] = vector_ops
     metrics["vector"] = vector_ops > 0
     metrics["vector_element_count"] = len(re.findall(r"\b(?:stroke|fill|show|glyphshow)\b", text))
@@ -674,7 +805,32 @@ def inspect_eps(path: Path, req: Requirements, prep: dict[str, Any] | None = Non
         metrics["line_widths_pt"] = sorted(set(round(w, 4) for w in widths))
         metrics["min_line_width_pt"] = min(widths)
         metrics["line_width_source"] = "EPS setlinewidth operator"
-    metrics["min_raster_dpi"] = None
+    from .eps_images import read_images, render
+
+    body = text.split("%%EndProlog")[-1]
+    images, scale = read_images(body)
+    metrics["images"] = images
+    metrics["raster_image_count"] = max(len(images), len(re.findall(r"\b(?:color)?image\b", body)))
+    metrics["min_raster_dpi"] = min((im["effective_dpi"] for im in images), default=None)
+    metrics["image_modes"] = sorted({im["color_mode"] for im in images})
+    metrics["placement_scale"] = scale
+    strokes = len(re.findall(r"(?m)^\s*stroke\s*$", body))
+    metrics["vector_element_count"] = strokes
+    metrics["vector"] = bool(
+        strokes
+        or re.search(r"\b(?:show|glyphshow)\b", body)
+        or len(re.findall(r"(?m)^\s*fill\s*$", body)) > 1
+    )
+    metrics["line_widths_pt"] = sorted(set(round(v * scale, 5) for v in widths if v > 0))
+    metrics["min_line_width_pt"] = min(metrics["line_widths_pt"], default=None)
+    metrics["line_width_source"] = "positive EPS setlinewidth operators times placement scale"
+    metrics["structure_ok"] = metrics["render_ok"] and "%%BoundingBox:" in text
+    metrics["readable"] = metrics["structure_ok"]
+    if prep and prep.get("source_has_visible_vectors") is False and images and not strokes:
+        metrics["vector"] = False
+    metrics.update(render(path))
+    if metrics.get("render_ok") is False:
+        metrics["readable"] = False
     if prep:
         metrics["missing_glyphs"] = [w for w in prep.get("warnings", []) if "glyph" in w.lower()]
         if (prep.get("layout_fit") or {}).get("fits") is not None:
@@ -703,10 +859,12 @@ def _detect_format(path: Path) -> str | None:
         return "png"
     if head.startswith(b"\xff\xd8\xff"):
         return "jpeg"
-    return path.suffix.lstrip(".").lower() or None
+    return None
 
 
-def inspect_file(path: Path, req: Requirements, prep: dict[str, Any] | None = None) -> dict[str, Any]:
+def inspect_file(
+    path: Path, req: Requirements, prep: dict[str, Any] | None = None
+) -> dict[str, Any]:
     fmt = (req.fmt or path.suffix.lstrip(".")).lower()
     try:
         if fmt == "tiff":
@@ -721,7 +879,19 @@ def inspect_file(path: Path, req: Requirements, prep: dict[str, Any] | None = No
         metrics = {"readable": False, "render_ok": False, "error": f"{type(exc).__name__}: {exc}"}
     metrics["format"] = _detect_format(path)
     metrics["requested_format"] = fmt
-    metrics["file"] = path.name
+    metrics["file"] = (prep or {}).get("relative_file") or path.name
+    if prep:
+        native = prep.get("source_images") or []
+        metrics["source_images"] = native
+        metrics["source_visible_vectors"] = prep.get("source_has_visible_vectors")
+        metrics["source_min_ppi"] = min(
+            (i["native_ppi_before_placement"] for i in native), default=None
+        )
+        metrics["source_font_available"] = prep.get("requested_font_available")
+        if native and metrics.get("min_raster_dpi"):
+            metrics["resampled_above_source"] = (
+                metrics["min_raster_dpi"] > metrics["source_min_ppi"] * 1.02
+            )
     metrics["file_path"] = str(path)
     if prep:
         clipped = int((prep.get("layout_fit") or {}).get("clipped_text_count") or 0)

@@ -36,7 +36,11 @@ def _norm_key(value: Any) -> str:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+    )
 
 
 def _walk_dicts(obj: Any, depth: int = 0, max_depth: int = 8) -> Iterable[tuple[str, Any]]:
@@ -45,7 +49,13 @@ def _walk_dicts(obj: Any, depth: int = 0, max_depth: int = 8) -> Iterable[tuple[
         return
     if isinstance(obj, dict):
         for key, value in obj.items():
-            if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"}:
+            if _norm_key(key) in {
+                "output_contract",
+                "outputcontract",
+                "output_schema",
+                "result_contract",
+                "result_schema",
+            }:
                 continue
             path = _norm_key(key)
             if isinstance(value, (dict, list)):
@@ -67,7 +77,13 @@ def _candidate_paths(obj: dict[str, Any]) -> dict[str, list[Any]]:
         found.setdefault(_norm_key(key), []).append(value)
 
     for key, value in obj.items():
-        if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"}:
+        if _norm_key(key) in {
+            "output_contract",
+            "outputcontract",
+            "output_schema",
+            "result_contract",
+            "result_schema",
+        }:
             continue
         if isinstance(value, dict):
             add(key, value)
@@ -104,7 +120,9 @@ def _pick(candidates: dict[str, list[Any]], aliases: Iterable[str], kind: str | 
     return None
 
 
-def _pick_any(candidates: dict[str, list[Any]], aliases: Iterable[str], kinds: Iterable[str]) -> Any:
+def _pick_any(
+    candidates: dict[str, list[Any]], aliases: Iterable[str], kinds: Iterable[str]
+) -> Any:
     for kind in kinds:
         value = _pick(candidates, aliases, kind)
         if value is not None:
@@ -115,9 +133,23 @@ def _pick_any(candidates: dict[str, list[Any]], aliases: Iterable[str], kinds: I
 def _unwrap_scalar(value: Any) -> Any:
     """Unwrap common dictionary forms such as ``{"type": "lzw"}``."""
     if isinstance(value, dict):
-        for key in ("value", "val", "type", "kind", "name", "method", "mode",
-                    "compression", "colorspace", "color_space", "space",
-                    "embedded", "required", "enabled", "allow"):
+        for key in (
+            "value",
+            "val",
+            "type",
+            "kind",
+            "name",
+            "method",
+            "mode",
+            "compression",
+            "colorspace",
+            "color_space",
+            "space",
+            "embedded",
+            "required",
+            "enabled",
+            "allow",
+        ):
             if key in value:
                 nested = value[key]
                 if isinstance(nested, (str, bool, int, float)):
@@ -134,7 +166,17 @@ def _unwrap_scalar(value: Any) -> Any:
 def _unwrap(value: Any) -> Any:
     """Pull a scalar out of common ``{value/type/kind/name: ...}`` forms."""
     if isinstance(value, dict):
-        for key in ("value", "val", "type", "kind", "name", "method", "mode", "compression", "format"):
+        for key in (
+            "value",
+            "val",
+            "type",
+            "kind",
+            "name",
+            "method",
+            "mode",
+            "compression",
+            "format",
+        ):
             candidate = value.get(key)
             if candidate is not None and not isinstance(candidate, (dict, list)):
                 return candidate
@@ -164,7 +206,15 @@ def _unit_aliases(unit: str | None) -> str | None:
         return "pt"
     if text in {"px", "pixel", "pixels"}:
         return "px"
-    if text in {"um", "micrometer", "micrometre", "micrometers", "micrometres", "micron", "microns"}:
+    if text in {
+        "um",
+        "micrometer",
+        "micrometre",
+        "micrometers",
+        "micrometres",
+        "micron",
+        "microns",
+    }:
         return "um"
     return None
 
@@ -202,7 +252,9 @@ def _quantity(value: Any) -> tuple[float, str | None] | None:
     return None
 
 
-def _pick_quantity(candidates: dict[str, list[Any]], aliases: Iterable[str]) -> tuple[float, str | None] | None:
+def _pick_quantity(
+    candidates: dict[str, list[Any]], aliases: Iterable[str]
+) -> tuple[float, str | None] | None:
     for alias in aliases:
         norm = _norm_key(alias)
         for value in candidates.get(norm, []):
@@ -324,7 +376,18 @@ def _norm_color(value: Any) -> str | None:
         return "rgb"
     if text in {"cmyk", "cmyk8", "process"}:
         return "cmyk"
-    if text in {"gray", "grey", "grayscale", "greyscale", "l", "la", "mono", "monochrome", "bilevel", "1"}:
+    if text in {
+        "gray",
+        "grey",
+        "grayscale",
+        "greyscale",
+        "l",
+        "la",
+        "mono",
+        "monochrome",
+        "bilevel",
+        "1",
+    }:
         return "gray"
     if "cmyk" in text:
         return "cmyk"
@@ -385,16 +448,32 @@ def _norm_compression(value: Any, fmt: str | None) -> str | None:
     return text
 
 
-def _norm_bool(value: Any, *, strings_true: Iterable[str] = (), strings_false: Iterable[str] = ()) -> bool | None:
+def _norm_bool(
+    value: Any, *, strings_true: Iterable[str] = (), strings_false: Iterable[str] = ()
+) -> bool | None:
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return bool(value)
     if isinstance(value, str):
         text = _norm_key(value)
-        if text in {_norm_key(x) for x in strings_true} | {"true", "yes", "required", "must", "on", "1"}:
+        if text in {_norm_key(x) for x in strings_true} | {
+            "true",
+            "yes",
+            "required",
+            "must",
+            "on",
+            "1",
+        }:
             return True
-        if text in {_norm_key(x) for x in strings_false} | {"false", "no", "none", "not_required", "off", "0"}:
+        if text in {_norm_key(x) for x in strings_false} | {
+            "false",
+            "no",
+            "none",
+            "not_required",
+            "off",
+            "0",
+        }:
             return False
     return None
 
@@ -402,7 +481,7 @@ def _norm_bool(value: Any, *, strings_true: Iterable[str] = (), strings_false: I
 @dataclass
 class Requirements:
     raw: dict[str, Any]
-    case_id: str | None
+    case_id: str | int | float | None
     file_name: str | None
     fmt: str | None
     width_in: float | None
@@ -426,7 +505,9 @@ class Requirements:
     def target_pixels(self) -> tuple[int, int] | None:
         if self.width_in is None or self.height_in is None or self.dpi is None:
             return None
-        return max(1, int(round(self.width_in * self.dpi))), max(1, int(round(self.height_in * self.dpi)))
+        return max(1, int(round(self.width_in * self.dpi))), max(
+            1, int(round(self.height_in * self.dpi))
+        )
 
 
 def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
@@ -434,16 +515,77 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
     raw = json.loads(text)
     if not isinstance(raw, dict):
         raise ValueError("requirement JSON must be an object")
+    # A companion case file can supply the harness contract, never drawing settings.
+    sidecar = Path(path).with_name("case.json")
+    if sidecar.is_file() and sidecar.resolve() != Path(path).resolve():
+        case = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+        if isinstance(case, dict):
+            for k in ("case_id", "output_contract", "result_schema"):
+                if k in case and k not in raw:
+                    raw[k] = case[k]
     candidates = _candidate_paths(raw)
+    for key, values in list(candidates.items()):
+        match = re.fullmatch(
+            r"(?:physical_|figure_|page_|target_)?(width|height|size|dimensions|figsize)_(in|inches|inch|mm|cm|px|pt)",
+            key,
+        )
+        if match:
+            axis, unit = match.groups()
+            unit = "in" if unit in ("inches", "inch") else unit
+            if axis in ("width", "height"):
+                if key != axis + "_" + unit:
+                    candidates.setdefault(axis + "_" + unit, []).extend(values)
+            else:
+                for value in values:
+                    candidates.setdefault("physical_size", []).append(
+                        {"value": value, "unit": unit}
+                    )
+    # Bind nested dimensions to their own units even inside an output object.
+    for key in (
+        "physical_size",
+        "figure_size",
+        "size",
+        "canvas_size",
+        "page_size",
+        "dimensions",
+        "figsize",
+    ):
+        for item in candidates.get(key, []):
+            if isinstance(item, dict) and (unit := item.get("unit") or item.get("units")):
+                for axis in ("width", "height"):
+                    if axis in item and axis not in raw and not isinstance(item[axis], dict):
+                        candidates.setdefault(axis, []).insert(
+                            0, {"value": item[axis], "unit": unit}
+                        )
     notes: list[str] = []
 
-    file_name = _pick(candidates, [
-        "file_name", "filename", "output_file", "output_filename", "output_name",
-        "target_file", "artifact_name", "name", "file",
-    ], "string")
-    fmt_raw = _unwrap_scalar(_pick_any(candidates, [
-        "format", "file_format", "export_format", "output_format",
-    ], ["string", "dict"]))
+    file_name = _pick(
+        candidates,
+        [
+            "file_name",
+            "filename",
+            "output_file",
+            "output_filename",
+            "output_name",
+            "target_file",
+            "artifact_name",
+            "name",
+            "file",
+        ],
+        "string",
+    )
+    fmt_raw = _unwrap_scalar(
+        _pick_any(
+            candidates,
+            [
+                "format",
+                "file_format",
+                "export_format",
+                "output_format",
+            ],
+            ["string", "dict"],
+        )
+    )
     fmt = _norm_format(fmt_raw)
     if fmt not in {"tiff", "pdf", "eps", "png", "jpg", "jpeg", "svg"}:
         fmt = None
@@ -461,16 +603,39 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
         fmt = "tiff"
         notes.append("format missing; inferred tiff")
 
-    dpi_value = _pick(candidates, [
-        "dpi", "resolution_dpi", "resolution", "raster_dpi", "dpi_required",
-        "output_dpi", "min_dpi", "target_dpi", "ppi", "resolution_ppi",
-    ], "number")
+    dpi_value = _pick(
+        candidates,
+        [
+            "dpi",
+            "resolution_dpi",
+            "resolution",
+            "raster_dpi",
+            "dpi_required",
+            "output_dpi",
+            "min_dpi",
+            "target_dpi",
+            "ppi",
+            "resolution_ppi",
+        ],
+        "number",
+    )
     dpi = _to_float(dpi_value)
     if dpi is None:
-        dpi = _pick_number(candidates, [
-            "dpi", "resolution_dpi", "resolution", "raster_dpi", "dpi_required",
-            "output_dpi", "min_dpi", "target_dpi", "ppi", "resolution_ppi",
-        ])
+        dpi = _pick_number(
+            candidates,
+            [
+                "dpi",
+                "resolution_dpi",
+                "resolution",
+                "raster_dpi",
+                "dpi_required",
+                "output_dpi",
+                "min_dpi",
+                "target_dpi",
+                "ppi",
+                "resolution_ppi",
+            ],
+        )
 
     def _default_size_unit(document: dict[str, Any]) -> str | None:
         for key, value in document.items():
@@ -482,7 +647,16 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
                         if isinstance(value.get(sub), str):
                             return value[sub]
         for key, value in document.items():
-            if _norm_key(key) in {"physical_size", "figure_size", "size", "canvas_size", "page_size", "dimensions", "dimension"} and isinstance(value, dict):
+            if _norm_key(key) in {
+                "physical_size",
+                "figure_size",
+                "size",
+                "canvas_size",
+                "page_size",
+                "dimensions",
+                "dimension",
+                "figsize",
+            } and isinstance(value, dict):
                 for sub in ("unit", "units"):
                     if isinstance(value.get(sub), str):
                         return value[sub]
@@ -512,21 +686,54 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
         return number * scale
 
     width_aliases = [
-        "width_in", "width_inches", "width_inch", "width_mm", "width_cm", "width_pt",
-        "width_px", "width_um", "physical_width", "page_width", "figure_width",
-        "canvas_width", "width", "w",
+        "width_in",
+        "width_inches",
+        "width_inch",
+        "width_mm",
+        "width_cm",
+        "width_pt",
+        "width_px",
+        "width_um",
+        "physical_width",
+        "page_width",
+        "figure_width",
+        "canvas_width",
+        "width",
+        "w",
     ]
     height_aliases = [
-        "height_in", "height_inches", "height_inch", "height_mm", "height_cm", "height_pt",
-        "height_px", "height_um", "physical_height", "page_height", "figure_height",
-        "canvas_height", "height", "h",
+        "height_in",
+        "height_inches",
+        "height_inch",
+        "height_mm",
+        "height_cm",
+        "height_pt",
+        "height_px",
+        "height_um",
+        "physical_height",
+        "page_height",
+        "figure_height",
+        "canvas_height",
+        "height",
+        "h",
     ]
     width_quantity = _pick_quantity(candidates, width_aliases)
     height_quantity = _pick_quantity(candidates, height_aliases)
     width = _to_inches(width_quantity[0], width_quantity[1], "width") if width_quantity else None
-    height = _to_inches(height_quantity[0], height_quantity[1], "height") if height_quantity else None
+    height = (
+        _to_inches(height_quantity[0], height_quantity[1], "height") if height_quantity else None
+    )
     if width is None or height is None:
-        for key in ("physical_size", "figure_size", "size", "canvas_size", "page_size", "dimensions", "dimension"):
+        for key in (
+            "physical_size",
+            "figure_size",
+            "size",
+            "canvas_size",
+            "page_size",
+            "dimensions",
+            "dimension",
+            "figsize",
+        ):
             for value in candidates.get(_norm_key(key), []):
                 quantities = _size_quantities(value)
                 if not quantities:
@@ -558,21 +765,67 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
     if height is not None and height <= 0:
         height = None
 
-    color_mode = _norm_color(_unwrap_scalar(_pick_any(candidates, [
-        "color_mode", "colour_mode", "colorspace", "color_space", "colour_space",
-        "color", "colour", "mode", "color_model",
-    ], ["string", "dict"])))
-    compression = _norm_compression(_unwrap_scalar(_pick_any(candidates, [
-        "compression", "compress", "tiff_compression", "pdf_compression",
-        "compression_method", "compression_type",
-    ], ["string", "bool", "dict"])), fmt)
+    color_mode = _norm_color(
+        _unwrap_scalar(
+            _pick_any(
+                candidates,
+                [
+                    "color_mode",
+                    "colour_mode",
+                    "colorspace",
+                    "color_space",
+                    "colour_space",
+                    "color",
+                    "colour",
+                    "mode",
+                    "color_model",
+                ],
+                ["string", "dict"],
+            )
+        )
+    )
+    compression = _norm_compression(
+        _unwrap_scalar(
+            _pick_any(
+                candidates,
+                [
+                    "compression",
+                    "compress",
+                    "tiff_compression",
+                    "pdf_compression",
+                    "compression_method",
+                    "compression_type",
+                ],
+                ["string", "bool", "dict"],
+            )
+        ),
+        fmt,
+    )
 
-    font_mode_raw = _unwrap_scalar(_pick_any(candidates, [
-        "font_embedded", "fonts_embedded", "embed_fonts", "embed_font",
-        "font_embedding", "font_mode", "font_handling", "font_policy", "embed",
-        "embedded", "fonts",
-    ], ["bool", "string", "dict"]))
-    font_embedded = _norm_bool(font_mode_raw, strings_true={"embedded", "embed", "outline", "outlined", "path", "paths"})
+    font_mode_raw = _unwrap_scalar(
+        _pick_any(
+            candidates,
+            [
+                "font_embedded",
+                "fonts_embedded",
+                "embed_fonts",
+                "embed_font",
+                "font_embed",
+                "embed_all_fonts",
+                "font_embedding",
+                "font_mode",
+                "font_handling",
+                "font_policy",
+                "embed",
+                "embedded",
+                "fonts",
+            ],
+            ["bool", "string", "dict"],
+        )
+    )
+    font_embedded = _norm_bool(
+        font_mode_raw, strings_true={"embedded", "embed", "outline", "outlined", "path", "paths"}
+    )
     font_mode = None
     if isinstance(font_mode_raw, str):
         fm = _norm_key(font_mode_raw)
@@ -587,18 +840,60 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
     elif font_embedded is False:
         font_mode = "none"
 
-    font_family = _pick(candidates, [
-        "font_family", "font_name", "font", "typeface", "font_face", "family",
-        "typeface_name", "base_font",
-    ], "string")
+    if any(
+        _norm_key(str(v))
+        in {"outline", "outlines", "paths", "path", "outlined", "convert_to_paths"}
+        for k in ("font_mode", "font_handling", "font_policy", "font_embedding")
+        for v in candidates.get(k, [])
+    ):
+        font_mode = "outline"
+    font_family = _pick(
+        candidates,
+        [
+            "font_family",
+            "font_name",
+            "font",
+            "typeface",
+            "font_face",
+            "family",
+            "typeface_name",
+            "base_font",
+        ],
+        "string",
+    )
     if font_family and _norm_key(font_family) in {"true", "false", "yes", "no"}:
         font_family = None
 
-    transparent = _norm_bool(_pick_any(candidates, [
-        "transparent", "transparency", "background_transparent", "alpha",
-        "allow_transparency", "transparency_required", "has_transparency",
-        "required_transparency", "transparent_background", "alpha_channel",
-    ], ["bool", "string"]), strings_true={"transparent", "alpha", "yes"}, strings_false={"opaque"})
+    transparent = _norm_bool(
+        _pick_any(
+            candidates,
+            [
+                "transparent",
+                "transparency",
+                "background_transparent",
+                "alpha",
+                "transparency_policy",
+                "allow_transparency",
+                "transparency_required",
+                "has_transparency",
+                "required_transparency",
+                "transparent_background",
+                "alpha_channel",
+            ],
+            ["bool", "string"],
+        ),
+        strings_true={"transparent", "alpha", "yes"},
+        strings_false={
+            "opaque",
+            "flatten",
+            "flattened",
+            "remove",
+            "forbidden",
+            "disallow",
+            "no_alpha",
+            "flatten_to_white",
+        },
+    )
     if transparent is None:
         for key in ("transparency", "transparent", "alpha"):
             for value in candidates.get(_norm_key(key), []):
@@ -611,6 +906,17 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
                     break
             if transparent is not None:
                 break
+    if (
+        _norm_bool(
+            _pick_any(
+                candidates,
+                ["flatten_transparency", "no_transparency", "opaque_background"],
+                ["bool", "string"],
+            )
+        )
+        is True
+    ):
+        transparent = False
     background = _pick(candidates, ["background", "background_color", "bg", "facecolor"], "string")
     if background:
         bg = _norm_key(background)
@@ -620,29 +926,64 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
             if transparent is None:
                 transparent = False
 
-    min_lw_quantity = _pick_quantity(candidates, [
-        "min_line_width_pt", "min_linewidth_pt", "line_width_pt", "linewidth_pt",
-        "min_line_width", "min_linewidth", "linewidth", "line_width", "min_pt",
-    ])
+    min_lw_quantity = _pick_quantity(
+        candidates,
+        [
+            "min_line_width_pt",
+            "min_linewidth_pt",
+            "line_width_pt",
+            "linewidth_pt",
+            "min_line_width",
+            "min_linewidth",
+            "linewidth",
+            "line_width",
+            "min_pt",
+            "min_stroke_width_pt",
+            "minimum_line_width_pt",
+            "min_line_width_mm",
+        ],
+    )
     min_lw = None
     if min_lw_quantity:
         lw_value, lw_unit = min_lw_quantity
         lw_unit = _unit_aliases(lw_unit or "pt") or "pt"
         # Line widths are reported in points.
         min_lw = lw_value * {
-            "pt": 1.0, "in": 72.0, "cm": 72.0 / 2.54,
-            "mm": 72.0 / 25.4, "um": 72.0 / 25400.0, "px": 72.0 / (dpi or 72.0),
+            "pt": 1.0,
+            "in": 72.0,
+            "cm": 72.0 / 2.54,
+            "mm": 72.0 / 25.4,
+            "um": 72.0 / 25400.0,
+            "px": 72.0 / (dpi or 72.0),
         }.get(lw_unit, 1.0)
 
     max_size = None
-    size_limit_raw = _pick_any(candidates, [
-        "max_file_size_mb", "file_size_limit_mb", "max_size_mb", "max_file_size",
-        "file_size_max_mb", "limit_mb", "max_mb", "file_size", "max_size",
-    ], ["number", "string", "dict"])
+    size_limit_raw = _pick_any(
+        candidates,
+        [
+            "max_file_size_mb",
+            "file_size_limit_mb",
+            "max_size_mb",
+            "max_file_size",
+            "file_size_max_mb",
+            "limit_mb",
+            "max_mb",
+            "file_size",
+            "max_size",
+        ],
+        ["number", "string", "dict"],
+    )
     if isinstance(size_limit_raw, dict):
-        for key, factor in (("gb", 1024.0), ("mb", 1.0), ("mib", 1.0),
-                            ("max_mb", 1.0), ("max_size_mb", 1.0), ("limit_mb", 1.0),
-                            ("kb", 1.0 / 1024.0), ("bytes", 1.0 / (1024.0 * 1024.0))):
+        for key, factor in (
+            ("gb", 1024.0),
+            ("mb", 1.0),
+            ("mib", 1.0),
+            ("max_mb", 1.0),
+            ("max_size_mb", 1.0),
+            ("limit_mb", 1.0),
+            ("kb", 1.0 / 1024.0),
+            ("bytes", 1.0 / (1024.0 * 1024.0)),
+        ):
             if key in size_limit_raw:
                 value = _to_float(size_limit_raw[key])
                 if value is not None:
@@ -652,48 +993,124 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
             value = _to_float(size_limit_raw.get("value", size_limit_raw.get("val")))
             if value is not None:
                 unit = _norm_key(size_limit_raw.get("unit", "mb"))
-                max_size = value * {"gb": 1024.0, "mb": 1.0, "kb": 1 / 1024.0,
-                                    "bytes": 1 / (1024.0 * 1024.0)}.get(unit, 1.0)
+                max_size = value * {
+                    "gb": 1024.0,
+                    "mb": 1.0,
+                    "kb": 1 / 1024.0,
+                    "bytes": 1 / (1024.0 * 1024.0),
+                }.get(unit, 1.0)
     else:
         max_size = _to_float(size_limit_raw)
+        if isinstance(size_limit_raw, str) and max_size is not None:
+            unit = re.sub("[^a-z]", "", size_limit_raw.lower())
+            max_size *= {
+                "b": 2**-20,
+                "bytes": 2**-20,
+                "kb": 2**-10,
+                "kib": 2**-10,
+                "gb": 1024,
+            }.get(unit, 1)
     if max_size is None:
-        max_kb = _to_float(_pick(candidates, [
-            "max_file_size_kb", "max_size_kb", "file_size_max_kb", "limit_kb",
-        ], "number"))
+        max_kb = _to_float(
+            _pick(
+                candidates,
+                [
+                    "max_file_size_kb",
+                    "max_size_kb",
+                    "file_size_max_kb",
+                    "limit_kb",
+                    "size_limit_kb",
+                    "file_size_limit_kb",
+                ],
+                "number",
+            )
+        )
         if max_kb is not None:
             max_size = max_kb / 1024.0
     if max_size is None:
-        max_bytes = _to_float(_pick(candidates, [
-            "max_file_size_bytes", "max_size_bytes", "file_size_max_bytes",
-        ], "number"))
+        max_bytes = _to_float(
+            _pick(
+                candidates,
+                [
+                    "max_file_size_bytes",
+                    "max_size_bytes",
+                    "file_size_max_bytes",
+                ],
+                "number",
+            )
+        )
         if max_bytes is not None:
             max_size = max_bytes / (1024.0 * 1024.0)
     if max_size is not None and max_size > 1024 * 1024:
         max_size = max_size / (1024.0 * 1024.0)
         notes.append("file-size limit looked like bytes; converted to MiB")
 
-    min_raster_dpi = _to_float(_pick(candidates, [
-        "min_raster_dpi", "min_image_dpi", "embedded_image_dpi", "image_dpi",
-        "raster_resolution", "min_embedded_dpi",
-    ], "number"))
+    min_raster_dpi = _to_float(
+        _pick(
+            candidates,
+            [
+                "min_raster_dpi",
+                "min_image_dpi",
+                "embedded_image_dpi",
+                "image_dpi",
+                "raster_resolution",
+                "min_embedded_dpi",
+                "min_embedded_image_dpi",
+                "min_effective_dpi",
+                "raster_dpi_min",
+            ],
+            "number",
+        )
+    )
     if min_raster_dpi is None:
-        min_raster_dpi = _pick_number(candidates, [
-            "min_raster_dpi", "min_image_dpi", "embedded_image_dpi", "image_dpi",
-            "raster_resolution", "min_embedded_dpi",
-        ])
-    keep_vector = _norm_bool(_pick_any(candidates, [
-        "vector", "keep_vector", "preserve_vector", "vector_graphics",
-        "vector_output", "is_vector",
-    ], ["bool", "string"]), strings_true={"vector", "true"}, strings_false={"raster"})
+        min_raster_dpi = _pick_number(
+            candidates,
+            [
+                "min_raster_dpi",
+                "min_image_dpi",
+                "embedded_image_dpi",
+                "image_dpi",
+                "raster_resolution",
+                "min_embedded_dpi",
+                "min_embedded_image_dpi",
+                "min_effective_dpi",
+                "raster_dpi_min",
+            ],
+        )
+    keep_vector = _norm_bool(
+        _pick_any(
+            candidates,
+            [
+                "vector",
+                "keep_vector",
+                "preserve_vector",
+                "vector_graphics",
+                "vector_output",
+                "is_vector",
+                "require_vector",
+                "vector_required",
+                "retain_vector",
+            ],
+            ["bool", "string"],
+        ),
+        strings_true={"vector", "true"},
+        strings_false={"raster"},
+    )
 
     case_id = _pick(candidates, ["case_id", "caseid", "case", "id"], "string")
     if case_id is None:
         # A numeric case id is still useful.
         raw_case = _pick(candidates, ["case_id", "caseid", "id"], "number")
-        case_id = str(raw_case) if raw_case is not None else None
+        case_id = raw_case
 
     contract = None
-    for key in ("output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"):
+    for key in (
+        "output_contract",
+        "outputcontract",
+        "output_schema",
+        "result_contract",
+        "result_schema",
+    ):
         for value in candidates.get(_norm_key(key), []):
             if isinstance(value, dict):
                 contract = value
@@ -701,20 +1118,30 @@ def parse_requirements(path: str | os.PathLike[str]) -> Requirements:
         if contract:
             break
     if contract is None:
+
         def _find_contract(node: Any, depth: int = 0) -> dict[str, Any] | None:
             if depth > 6 or not isinstance(node, dict):
                 return None
             for key, value in node.items():
-                if _norm_key(key) in {"output_contract", "outputcontract", "output_schema", "result_contract", "result_schema"} and isinstance(value, dict):
+                if _norm_key(key) in {
+                    "output_contract",
+                    "outputcontract",
+                    "output_schema",
+                    "result_contract",
+                    "result_schema",
+                } and isinstance(value, dict):
                     return value
                 nested = _find_contract(value, depth + 1)
                 if nested:
                     return nested
             return None
+
         contract = _find_contract(raw)
 
     if width is None or height is None:
-        notes.append("physical size missing; figure's own size will be used")
+        notes.append("unspecified dimensions derived from source figure aspect ratio")
+    if dpi is not None and dpi <= 0:
+        raise ValueError("dpi must be positive")
     if dpi is None and fmt == "tiff":
         dpi = 300.0
         notes.append("dpi missing for TIFF; defaulted to 300")

@@ -77,8 +77,14 @@ def _expand(schema: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def _context(req: Requirements, figure_name: str, preflight_name: str, result_name: str,
-             preflight: dict[str, Any], review: dict[str, Any] | None) -> dict[str, Any]:
+def _context(
+    req: Requirements,
+    figure_name: str,
+    preflight_name: str,
+    result_name: str,
+    preflight: dict[str, Any],
+    review: dict[str, Any] | None,
+) -> dict[str, Any]:
     metrics = preflight.get("metrics", {})
     width = metrics.get("width_in")
     height = metrics.get("height_in")
@@ -92,9 +98,9 @@ def _context(req: Requirements, figure_name: str, preflight_name: str, result_na
         "format": req.fmt,
         "width_in": width,
         "height_in": height,
-        "dpi": metrics.get("effective_dpi") or req.dpi,
-        "color_mode": metrics.get("color_mode") or req.color_mode,
-        "compression": metrics.get("compression") or req.compression,
+        "dpi": metrics.get("effective_dpi") or metrics.get("min_raster_dpi"),
+        "color_mode": metrics.get("color_mode"),
+        "compression": metrics.get("compression"),
         "file_size_mb": metrics.get("file_size_mb"),
         "file_size_bytes": metrics.get("file_size_bytes"),
         "preflight_size_bytes": preflight.get("_file_size_bytes"),
@@ -102,7 +108,7 @@ def _context(req: Requirements, figure_name: str, preflight_name: str, result_na
         "fonts_embedded": metrics.get("fonts_embedded"),
         "transparent": metrics.get("transparent"),
         "vector": metrics.get("vector"),
-        "min_line_width_pt": metrics.get("min_line_width_pt") or req.min_line_width_pt,
+        "min_line_width_pt": metrics.get("min_line_width_pt"),
         "checks": preflight.get("checks", []),
         "review": review or {},
         "notes": list(preflight.get("notes", [])),
@@ -111,10 +117,17 @@ def _context(req: Requirements, figure_name: str, preflight_name: str, result_na
 
 
 def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
-    if "const" in schema:
-        return schema["const"]
-
     key = _norm(name)
+    if "const" in schema and key not in {
+        "all_pass",
+        "status",
+        "case_id",
+        "passed",
+        "success",
+        "ok",
+        "valid",
+    }:
+        return schema["const"]
     if key in {"case_id", "caseid"}:
         return ctx["case_id"]
     if key in {"orientation", "layout", "page_orientation"}:
@@ -128,11 +141,42 @@ def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
         return ctx["status"]
     if key in {"all_pass", "passed", "ok", "success", "valid", "is_valid"}:
         return ctx["all_pass"]
-    if key in {"figure", "image", "artwork", "output", "file", "filename", "file_name",
-               "figure_path", "image_path", "output_path", "artifact", "png", "tif", "tiff",
-               "pdf", "eps"}:
+    if key in {
+        "figure",
+        "image",
+        "artwork",
+        "output",
+        "file",
+        "filename",
+        "file_name",
+        "figure_path",
+        "image_path",
+        "output_path",
+        "figure_file",
+        "artwork_file",
+        "artwork_path",
+        "output_file",
+        "exported_file",
+        "exported_figure",
+        "exported_path",
+        "artifact",
+        "png",
+        "tif",
+        "tiff",
+        "pdf",
+        "eps",
+    }:
         return ctx["figure"]
-    if key in {"preflight", "preflight_path", "report", "check_report", "checks_path"}:
+    if key in {
+        "preflight",
+        "preflight_path",
+        "preflight_file",
+        "preflight_json",
+        "report_path",
+        "report",
+        "check_report",
+        "checks_path",
+    }:
         return ctx["preflight"]
     if key in {"result", "result_file", "result_path"}:
         return ctx["result"]
@@ -171,33 +215,24 @@ def _fill_scalar(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
     if key in {"review"}:
         return ctx["review"]
 
+    if key in {"failed_checks", "failures", "issues"}:
+        return ctx["preflight_report"].get("failed_checks", [])
+    if key in {"summary", "description", "message"}:
+        return f"{ctx['format']} {ctx['figure']} | {ctx['status']} | see {ctx['preflight']}"
+    if key in {"artifacts", "outputs"}:
+        return _fill_object(key, schema, ctx)
+    if key in ctx["preflight_report"].get("metrics", {}):
+        return ctx["preflight_report"]["metrics"][key]
     if "default" in schema:
         return schema["default"]
-    if schema.get("enum"):
-        return schema["enum"][0]
-
-    kind = schema.get("type")
-    if isinstance(kind, list):
-        kind = next((item for item in kind if item != "null"), "null")
-    if kind == "string":
-        return "provided" if int(schema.get("minLength", 0)) > 0 else ""
-    if kind == "integer":
-        return 0
-    if kind == "number":
-        return 0
-    if kind == "boolean":
-        return ctx["all_pass"]
-    if kind == "array":
-        return []
-    if kind == "object":
-        return {}
-    if kind == "null":
-        return None
+    ctx.setdefault("unresolved", set()).add(name)
     return None
 
 
 def _fill_object(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
     key = _norm(name)
+    if key == "metrics" and not schema.get("properties"):
+        return ctx["preflight_report"]["metrics"]
     if key == "artifacts":
         properties = schema.get("properties", {}) if schema else {}
         required = schema.get("required", []) if schema else []
@@ -206,9 +241,25 @@ def _fill_object(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
             for prop_name in list(properties.keys()) + [r for r in required if r not in properties]:
                 prop_schema = properties.get(prop_name, {})
                 pkey = _norm(prop_name)
-                if any(word in pkey for word in ("note", "report", "preflight", "check", "log", "validation")):
+                if any(
+                    word in pkey
+                    for word in ("note", "report", "preflight", "check", "log", "validation")
+                ):
                     result[prop_name] = ctx["preflight"]
-                elif any(word in pkey for word in ("figure", "image", "art", "output", "file", "png", "tif", "pdf", "eps")):
+                elif any(
+                    word in pkey
+                    for word in (
+                        "figure",
+                        "image",
+                        "art",
+                        "output",
+                        "file",
+                        "png",
+                        "tif",
+                        "pdf",
+                        "eps",
+                    )
+                ):
                     result[prop_name] = ctx["figure"]
                 elif pkey in {"sha256", "hash"}:
                     result[prop_name] = ctx["sha256"]
@@ -233,21 +284,27 @@ def _fill_object(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
             return result
         return ctx["review"]
     if key in {"outputs", "artifacts_list"}:
-        return [{
-            "path": ctx["figure"],
-            "role": "figure",
-            "format": ctx["format"],
-            "byte_size": ctx["file_size_bytes"],
-        }, {
-            "path": ctx["preflight"],
-            "role": "preflight",
-            "format": "json",
-            "byte_size": ctx.get("preflight_size_bytes"),
-        }]
+        return [
+            {
+                "path": ctx["figure"],
+                "role": "figure",
+                "format": ctx["format"],
+                "byte_size": ctx["file_size_bytes"],
+            },
+            {
+                "path": ctx["preflight"],
+                "role": "preflight",
+                "format": "json",
+                "byte_size": ctx.get("preflight_size_bytes"),
+            },
+        ]
     if key in {"summary", "meta", "metadata"}:
         properties = schema.get("properties", {}) if schema else {}
         if properties:
-            return {prop: _fill_value(prop, prop_schema, ctx) for prop, prop_schema in properties.items()}
+            return {
+                prop: _fill_value(prop, prop_schema, ctx)
+                for prop, prop_schema in properties.items()
+            }
         return {
             "status": ctx["status"],
             "all_pass": ctx["all_pass"],
@@ -258,7 +315,9 @@ def _fill_object(name: str, schema: dict[str, Any], ctx: dict[str, Any]) -> Any:
         return ctx["preflight_report"]
     properties = schema.get("properties", {}) if schema else {}
     if properties:
-        return {prop: _fill_value(prop, prop_schema, ctx) for prop, prop_schema in properties.items()}
+        return {
+            prop: _fill_value(prop, prop_schema, ctx) for prop, prop_schema in properties.items()
+        }
     return {}
 
 
@@ -272,13 +331,39 @@ def _fill_value(name: str, schema: dict[str, Any] | None, ctx: dict[str, Any]) -
     if kind == "array" or (kind is None and "items" in schema):
         items = _expand(schema.get("items"))
         key = _norm(name)
-        if key in {"outputs", "artifacts_list"}:
-            return _fill_object(name, items, ctx)
+        if key in {"outputs", "artifacts_list", "artifacts", "files", "output_files"}:
+            rows = _fill_object("outputs", items, ctx)
+            if items.get("type") == "string" or key == "output_files":
+                return [row["path"] for row in rows]
+            if items.get("properties"):
+                return [
+                    {
+                        k: row.get(
+                            k,
+                            row.get(
+                                {
+                                    "file": "path",
+                                    "name": "path",
+                                    "type": "role",
+                                    "size_bytes": "byte_size",
+                                }.get(k)
+                            ),
+                        )
+                        for k in items["properties"]
+                    }
+                    for row in rows
+                ]
+            return rows
+        if key == "tags":
+            return [ctx["format"], "preflight"]
+        if key in {"failed_checks", "failures", "issues", "warnings", "limitations", "notes"}:
+            return _fill_scalar(name, schema, ctx)
         if key in {"checks", "measurements", "metrics", "items"}:
             return ctx["checks"]
         min_items = int(schema.get("minItems", 0) or 0)
-        count = max(min_items, 1 if items else 0)
-        return [_fill_value(name, items, ctx) for _ in range(count)]
+        if min_items:
+            ctx.setdefault("unresolved", set()).add(name)
+        return []
     if kind is None and "properties" in schema:
         return _fill_object(name, schema, ctx)
     return _fill_scalar(name, schema, ctx)
@@ -310,8 +395,12 @@ def _ensure_required(value: Any, schema: dict[str, Any], ctx: dict[str, Any]) ->
             prop_schema = _expand(properties.get(required_key, {}))
             if required_key not in value:
                 value[required_key] = _fill_value(required_key, prop_schema, ctx)
-            if isinstance(value[required_key], str) and value[required_key] == "" and int(prop_schema.get("minLength", 0)) > 0:
-                value[required_key] = "provided"
+            if (
+                isinstance(value[required_key], str)
+                and value[required_key] == ""
+                and int(prop_schema.get("minLength", 0)) > 0
+            ):
+                ctx.setdefault("unresolved", set()).add(required_key)
             _ensure_required(value[required_key], prop_schema, ctx)
         for prop_name, prop_schema in properties.items():
             if prop_name in value:
@@ -319,8 +408,8 @@ def _ensure_required(value: Any, schema: dict[str, Any], ctx: dict[str, Any]) ->
     elif isinstance(value, list):
         items = _expand(schema.get("items"))
         min_items = int(schema.get("minItems", 0) or 0)
-        while len(value) < min_items:
-            value.append(_fill_value("", items, ctx))
+        if len(value) < min_items:
+            ctx.setdefault("unresolved", set()).add("array minItems")
         for item in value:
             _ensure_required(item, items, ctx)
 
@@ -373,14 +462,18 @@ def _validate_schema(value: Any, schema: dict[str, Any], path: str = "$") -> lis
                     errors.append(f"{path}: additional property {key!r} is not allowed")
         for prop_name, prop_schema in properties.items():
             if prop_name in value:
-                errors.extend(_validate_schema(value[prop_name], prop_schema, f"{path}.{prop_name}"))
+                errors.extend(
+                    _validate_schema(value[prop_name], prop_schema, f"{path}.{prop_name}")
+                )
     if isinstance(value, list):
         if "minItems" in schema and len(value) < int(schema["minItems"]):
             errors.append(f"{path}: fewer than minItems {schema['minItems']}")
         if "maxItems" in schema and len(value) > int(schema["maxItems"]):
             errors.append(f"{path}: more than maxItems {schema['maxItems']}")
         if schema.get("uniqueItems"):
-            serialized = [json.dumps(to_jsonable(item), sort_keys=True, ensure_ascii=False) for item in value]
+            serialized = [
+                json.dumps(to_jsonable(item), sort_keys=True, ensure_ascii=False) for item in value
+            ]
             if len(serialized) != len(set(serialized)):
                 errors.append(f"{path}: items are not unique")
         items = _expand(schema.get("items"))
@@ -394,14 +487,21 @@ def _contract_schema(contract: dict[str, Any]) -> dict[str, Any] | None:
     schema = contract.get("json_schema") if isinstance(contract, dict) else None
     if isinstance(schema, dict):
         return schema
-    if isinstance(contract, dict) and any(key in contract for key in ("type", "properties", "$ref", "allOf", "anyOf", "oneOf")):
+    if isinstance(contract, dict) and any(
+        key in contract for key in ("type", "properties", "$ref", "allOf", "anyOf", "oneOf")
+    ):
         return contract
     return None
 
 
-def build_result(req: Requirements, figure_name: str, preflight_name: str,
-                 result_name: str, preflight: dict[str, Any],
-                 review: dict[str, Any] | None = None) -> dict[str, Any]:
+def build_result(
+    req: Requirements,
+    figure_name: str,
+    preflight_name: str,
+    result_name: str,
+    preflight: dict[str, Any],
+    review: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     global _ROOT_SCHEMA
     ctx = _context(req, figure_name, preflight_name, result_name, preflight, review)
     contract = req.output_contract or {}
@@ -431,10 +531,23 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
             result["case_id"] = req.case_id
         result.setdefault("status", ctx["status"])
         result.setdefault("artifacts", {"figure": figure_name, "preflight": preflight_name})
-        result.setdefault("outputs", [
-            {"path": figure_name, "role": "figure", "format": req.fmt, "byte_size": ctx.get("file_size_bytes")},
-            {"path": preflight_name, "role": "preflight", "format": "json", "byte_size": ctx.get("preflight_size_bytes")},
-        ])
+        result.setdefault(
+            "outputs",
+            [
+                {
+                    "path": figure_name,
+                    "role": "figure",
+                    "format": req.fmt,
+                    "byte_size": ctx.get("file_size_bytes"),
+                },
+                {
+                    "path": preflight_name,
+                    "role": "preflight",
+                    "format": "json",
+                    "byte_size": ctx.get("preflight_size_bytes"),
+                },
+            ],
+        )
         result.setdefault("all_pass", ctx["all_pass"])
         result.setdefault("preflight", preflight_name)
 
@@ -445,20 +558,30 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
             prop_schema = _expand((schema or {}).get("properties", {}).get(field_name, {}))
             if field_name not in result:
                 result[field_name] = _fill_value(field_name, prop_schema, ctx)
-            if isinstance(result.get(field_name), str) and result[field_name] == "" and int(prop_schema.get("minLength", 0)) > 0:
-                result[field_name] = "provided"
+            if (
+                isinstance(result.get(field_name), str)
+                and result[field_name] == ""
+                and int(prop_schema.get("minLength", 0)) > 0
+            ):
+                ctx.setdefault("unresolved", set()).add(field_name)
 
     contract_errors: list[str] = []
     if isinstance(schema, dict):
         expanded = _expand(schema)
-        required_names = list(dict.fromkeys(list(expanded.get("required", [])) + list(required_fields or [])))
+        required_names = list(
+            dict.fromkeys(list(expanded.get("required", [])) + list(required_fields or []))
+        )
         validation_schema = dict(expanded)
         validation_schema["required"] = required_names
         _ensure_required(result, validation_schema, ctx)
         for field_name in required_names:
             prop_schema = _expand((expanded.get("properties", {}) or {}).get(field_name, {}))
-            if isinstance(result.get(field_name), str) and result[field_name] == "" and int(prop_schema.get("minLength", 0)) > 0:
-                result[field_name] = "provided"
+            if (
+                isinstance(result.get(field_name), str)
+                and result[field_name] == ""
+                and int(prop_schema.get("minLength", 0)) > 0
+            ):
+                ctx.setdefault("unresolved", set()).add(field_name)
         if closed:
             allowed = set((expanded.get("properties") or {}).keys())
             result = {key: value for key, value in result.items() if key in allowed}
@@ -466,6 +589,10 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
         if contract_errors and result.get("status") == "success":
             result["status"] = "partial"
 
+    if ctx.get("unresolved"):
+        contract_errors.append("Unresolved fields: " + ", ".join(sorted(ctx["unresolved"])))
+        if result.get("status") == "success":
+            result["status"] = "partial"
     meta = {
         "challenge_id": "challenge-aa714625",
         "generator": "export_artwork.py",
@@ -477,11 +604,24 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
         "contract_validation_errors": contract_errors,
         "contract_echo": contract or None,
         "requirements_summary": {
-            key: getattr(req, key) for key in (
-                "case_id", "file_name", "fmt", "width_in", "height_in", "dpi",
-                "color_mode", "compression", "font_embedded", "font_mode",
-                "font_family", "transparent", "min_line_width_pt",
-                "max_file_size_mb", "min_raster_dpi", "keep_vector",
+            key: getattr(req, key)
+            for key in (
+                "case_id",
+                "file_name",
+                "fmt",
+                "width_in",
+                "height_in",
+                "dpi",
+                "color_mode",
+                "compression",
+                "font_embedded",
+                "font_mode",
+                "font_family",
+                "transparent",
+                "min_line_width_pt",
+                "max_file_size_mb",
+                "min_raster_dpi",
+                "keep_vector",
             )
         },
     }
@@ -492,4 +632,6 @@ def build_result(req: Requirements, figure_name: str, preflight_name: str,
 
 
 def write_result(result: dict[str, Any], path: Path) -> None:
-    path.write_text(json.dumps(to_jsonable(result), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(to_jsonable(result), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
