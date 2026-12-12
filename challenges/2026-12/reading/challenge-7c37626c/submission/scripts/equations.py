@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from audit import check
+from brief import brief
 from evidence import build_index, evidence_by_id, find_formulas, read_json, write_json
 from numbers_check import replay
 
@@ -14,6 +15,10 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    pack = commands.add_parser("brief",help="Index and retrieve requested equations with scoped evidence")
+    pack.add_argument("--case", type=Path, default=Path("/input/case.json"))
+    pack.add_argument("--work", type=Path, default=Path("/app/work/formulas"))
+    pack.add_argument("selectors",nargs="*")
     index = commands.add_parser("index", help="Inventory source files and index formulas and prose")
     index.add_argument("--case", type=Path, default=Path("/input/case.json"))
     index.add_argument("--work", type=Path, default=Path("/app/work/formulas"))
@@ -31,12 +36,15 @@ def main():
     audit.add_argument("--result", type=Path, default=Path("/app/output/result.json"))
     audit.add_argument("--work", type=Path)
     audit.add_argument("--ledger", type=Path)
+    audit.add_argument("--plan", type=Path)
+    audit.add_argument("--at",default="/calculation")
     args = parser.parse_args()
     try:
-        if args.command == "index":
+        if args.command in {"index","brief"}:
             if args.work.resolve() == args.case.resolve().parent:
                 parser.error("--work must be a separate directory from the input root")
-            result = build_index(args.case, args.work)
+            result = (brief(args.case,args.work,args.selectors) if args.command=="brief" else
+                      build_index(args.case, args.work))
         elif args.command == "show":
             result = find_formulas(args.work, args.selectors, args.tree)
             result["candidate_evidence"] = result["candidate_evidence"][:max(0, args.evidence_limit)]
@@ -45,16 +53,17 @@ def main():
             if args.out:
                 write_json(args.out, result)
         else:
-            if args.ledger and not args.work:
-                parser.error("--ledger needs --work from the index run")
+            if (args.ledger or args.plan) and not args.work:
+                parser.error("--plan and --ledger need --work from the index run")
             result = check(read_json(args.case), read_json(args.result),
-                           read_json(args.work / "index.json") if args.ledger else None,
-                           evidence_by_id(args.work) if args.ledger else None,
-                           read_json(args.ledger) if args.ledger else None)
+                           read_json(args.work / "index.json") if args.work else None,
+                           evidence_by_id(args.work) if args.work else None,
+                           read_json(args.ledger) if args.ledger else None,
+                           read_json(args.plan) if args.plan else None,args.at)
     except (OSError, ValueError, RecursionError) as error:
         print(json.dumps({"status": "input_error", "reason": str(error)}, ensure_ascii=False))
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+    print(json.dumps(result, ensure_ascii=False, indent=None if args.command=="brief" else 2, allow_nan=False))
     return 1 if result.get("status") == "check_failed" else 0
 
 

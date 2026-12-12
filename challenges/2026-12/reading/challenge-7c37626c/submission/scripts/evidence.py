@@ -10,11 +10,12 @@ from collections import Counter, defaultdict
 from itertools import zip_longest
 from pathlib import Path
 
-from mathml import MATH_NS, compact, local, transcribe
+from mathml import GREEK, MATH_NS, compact, local, transcribe
 
 FORMULA_TAGS = {"disp-formula", "inline-formula", "equation", "formula", "display-formula",
                 "formula-node", "display-equation", "inline-equation", "math-display"}
-PROSE_TAGS = {"p", "para", "paragraph", "caption", "tr", "td", "th", "statement", "abstract"}
+PROSE_TAGS = {"p", "para", "paragraph", "caption", "tr", "td", "th", "statement", "abstract",
+              "def-item", "def", "fn", "table-wrap-foot", "list-item"}
 SECTION_TAGS = {"sec", "section", "app", "boxed-text"}
 ORIGIN_KEYS = ("source-id", "source_id", "source-ref", "source_ref", "original-id", "original_id", "rid")
 VISUAL_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".svg", ".gif"}
@@ -158,6 +159,8 @@ def scan_xml(data, file):
                               "symbols": [], "issue": "overly deep MathML tree"}
                 node_ids.extend(value.lstrip("#") for name in ORIGIN_KEYS if (value := attr(representation, name)))
                 locator.update(math_xpath=by_node[representation][0], math_id=attr(representation, "id"))
+                locator["nested_ids"] = [attr(n,"id") for n in representation.iter()
+                                         if n is not representation and attr(n,"id")]
             key = file + "#" + owner_path
             if len(nodes) > 1:
                 key += f":math[{index}]"
@@ -167,7 +170,48 @@ def scan_xml(data, file):
                 "declared_origin_ids": list(dict.fromkeys(node_ids)), "publisher_tex_siblings": tex,
                 "graphic_references": graphics, **result,
             })
+    # Attach the actual inline objects to their containing prose, including unnamed nodes.
+    # Keep technical placeholders out of the original short quote.
+    by_path = {e["xpath"]: e for e in evidence}
+    for f in formulas:
+        if f["placement"] != "inline":
+            continue
+        path = f["source"]["xpath"]
+        while "/" in path:
+            path = path.rsplit("/", 1)[0]
+            if path in by_path:
+                by_path[path].setdefault("inline_math", []).append({
+                    "key": f["key"], "id": f["source"]["node_id"] or f["source"].get("math_id"),
+                    "latex": f["latex"], "status": f["transcription"]})
     return formulas, evidence
+
+
+def first_difference(a, b, path="math"):
+    """Name the first different subtree. The full trees remain available."""
+    if not a or not b:
+        return None
+    def strip(node):
+        node = {k:v for k,v in node.items() if k!="node_id"}
+        while (node["tag"] in {"math","mrow","mstyle","semantics"} and
+               set(node) == {"tag","children"} and len(node["children"]) == 1):
+            node = {k:v for k,v in node["children"][0].items() if k!="node_id"}
+        return node
+    a,b = strip(a),strip(b)
+    for field in ("tag","text","attrs","mixed_tail"):
+        if a.get(field) != b.get(field):
+            return {"at":path+"/"+field,"publisher":a.get(field),"derived":b.get(field)}
+    left, right = a.get("children",[]), b.get("children",[])
+    if len(left)!=len(right):
+        return {"at":path+"/child_count","publisher":len(left),"derived":len(right)}
+    names = {"mfrac":["numerator","denominator"],"msub":["base","subscript"],
+             "msup":["base","exponent"],"msubsup":["base","subscript","exponent"],
+             "munderover":["operator","lower","upper"],"mroot":["radicand","degree"]}.get(a["tag"],[])
+    for i,(x,y) in enumerate(zip(left,right)):
+        child = names[i] if i<len(names) else f"{a['tag']}[{i+1}]"
+        diff = first_difference(x,y,path+"/"+child)
+        if diff:
+            return diff
+    return None
 
 
 def crosswalk(formulas):
@@ -200,9 +244,11 @@ def crosswalk(formulas):
         matches = [k for k, peer in peers.items() if digest and peer["fingerprint"] == digest]
         # Contradictory explicit references cannot be resolved by coincidence.
         destinations = {f["source"]["file"] for f in peers.values()}
+        unresolved = [q for q in explicit if not any(q in {p["source"]["node_id"],p["source"].get("math_id")}
+                                                   for p in peers.values())]
         if not peers:
             status = "unlinked"
-        elif len(destinations) != 1 or len(matches) > 1:
+        elif unresolved or len(destinations) != 1 or len(matches) > 1:
             status = "ambiguous_origin"
         elif len(matches) == 1 and (len(peers) == 1 or len({p["source"]["xpath"] for p in peers.values()}) == 1):
             status = "same_structure"
@@ -214,6 +260,12 @@ def crosswalk(formulas):
             status = "unverified_representation"
         links.append({"derived_key": formula["key"], "candidate_keys": list(peers),
                       "verified_origin_key": matches[0] if status == "same_structure" else None, "status": status})
+        if unresolved:
+            links[-1]["unresolved_origin_ids"] = unresolved
+        if status == "different_structure":
+            diff = first_difference(next(iter(peers.values())).get("tree"),formula.get("tree"))
+            if diff:
+                links[-1]["first_difference"] = diff
     return links
 
 
@@ -226,14 +278,51 @@ def attach_context(formulas, sections):
         source = formula["source"]
         ids = {source.get("node_id"), source.get("math_id")} - {None}
         rows = by_file[source["file"]]
+        ids.update(source.get("nested_ids",[]))
         refs = [r["id"] for r in rows if ids.intersection(r.get("xrefs", []))]
+        # Restrict symbol retrieval to this paper. Matches identify candidates, never definitions.
+        targets = {symbol_key(s["symbol"]) for s in formula["symbols"]}
+        matches = [r for r in rows if any(x["latex"] and symbol_key(x["latex"]) in targets
+                   for x in r.get("inline_math", []))]
+        matches.sort(key=lambda r: (r["section"] != source["section"],
+                                   abs(r["document_order"] - source["document_order"])))
+        formula["inline_match_ids"] = [r["id"] for r in matches[:6]]
         if source["section"]:
             rows = [r for r in rows if r["section"] == source["section"]]
         ancestor_rows = [r["id"] for r in rows if source["xpath"].startswith(r["xpath"] + "/")]
         target = source["document_order"]
         ranked = sorted(rows, key=lambda r: abs(r["document_order"] - target))
         nearby = [r["id"] for r in ranked[:10]]
-        formula["candidate_evidence_ids"] = list(dict.fromkeys([*refs, *ancestor_rows, *nearby]))
+        formula["candidate_evidence_ids"] = list(dict.fromkeys([
+            *refs[:2], *ancestor_rows, *nearby[:2], *formula["inline_match_ids"], *nearby[2:], *refs[2:]]))
+        for symbol in formula["symbols"]:
+            key = symbol_key(symbol["symbol"])
+            token_ids = {o.get("node_id") for o in symbol["occurrences"]} - {None}
+            pattern = symbol_pattern(key)
+            hints = []
+            for row in [*matches,*ranked[:10]]:
+                inline = any(m["latex"] and symbol_key(m["latex"]) == key and m["key"] != formula["key"]
+                             for m in row.get("inline_math",[]))
+                if inline or pattern.search(re.sub(r"⟦formula:[^⟧]*⟧","",row["text"]).translate(SUBS)):
+                    hints.append(row["id"])
+            if token_ids:
+                hints = [r["id"] for r in by_file[source["file"]] if token_ids.intersection(r["xrefs"])] + hints
+            symbol["candidate_definition_evidence_ids"] = list(dict.fromkeys(hints))[:4]
+
+
+SUBS = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ", "0123456789aehijklmnoprstuvx")
+GREEK_LOOKUP = {v:k for k,v in GREEK.items() if len(v)>1}
+
+
+def symbol_pattern(key):
+    plain = re.sub(r"\\([a-zA-Z]+)",lambda m:GREEK_LOOKUP.get(m[1],m[0]),key).replace("{","").replace("}","")
+    return re.compile(r"(?<![\w])"+re.escape(plain).replace("_","_?")+r"(?![\w])")
+
+
+def symbol_key(latex):
+    # Typography-only similarity for lookup. Do not normalize identities or binding keys.
+    key = re.sub(r"\\(?:mathrm|text)\{([A-Za-z]+)\}", r"\1", latex)
+    return re.sub(r"\\([a-zA-Z]+)",lambda m:GREEK_LOOKUP.get(m[1],m[0]),key).replace(" ","")
 
 
 def lines_evidence(file, text, page=None):
@@ -389,13 +478,13 @@ def find_formulas(work, selectors, include_tree=False):
             "candidate_evidence": [evidence[eid] for eid in evidence_ids]}
 
 
-def quote_matches(reference, records):
+def quote_spans(reference, records):
     if not isinstance(reference, dict):
-        return False
+        return
     text = reference.get("quote")
     locator = reference.get("id")
     if not isinstance(text, str) or not compact(text) or not isinstance(locator, str) or locator not in records:
-        return False
+        return
     quote = compact(text)
     source = records[locator]["text"]
     for match in re.finditer(re.escape(quote), source):
@@ -408,5 +497,8 @@ def quote_matches(reference, records):
         right_cut = bool(re.search(r"[.\d]$", quote) and
                          re.match(r"(?:\d|\.\d|[eE][+\-−]?\d)", right))
         if not (left_cut or right_cut):
-            return True
-    return False
+            yield left, quote, right
+
+
+def quote_matches(reference, records):
+    return next(quote_spans(reference, records), None) is not None

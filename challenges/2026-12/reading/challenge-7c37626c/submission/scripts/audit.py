@@ -1,8 +1,11 @@
 """Check runtime field requirements and optionally read back evidence from the index."""
 import re
+from fractions import Fraction
+from pathlib import PurePosixPath
 
 from evidence import quote_matches
 from mathml import compact
+from numbers_check import parse_unit, replay
 
 LATEX_FIELDS = ("latex", "formula_latex", "expression_latex", "latex_transcription")
 
@@ -63,7 +66,8 @@ def contract_schema(contract):
     if isinstance(contract, list):
         properties, required = declared_fields(contract)
         return {"type": "object", "properties": properties, "required": required} if properties else None
-    if "properties" in contract or contract.get("type") == "object" or "$schema" in contract:
+    if "properties" in contract or "$schema" in contract or (
+            contract.get("type") == "object" and not {"fields","required_fields"}.intersection(contract)):
         return contract
     fields = contract.get("fields")
     required = contract.get("required_fields")
@@ -118,15 +122,26 @@ def schema_issues(value, schema, at="$"):
             errors.append(f"{at}: fewer than {minimum} items")
         if isinstance(schema.get("items"), dict):
             errors.extend(issue for i, item in enumerate(value) for issue in schema_issues(item, schema["items"], f"{at}[{i}]"))
+        if type(schema.get("maxItems")) is int and len(value) > schema["maxItems"]:
+            errors.append(f"{at}: too many items")
+    if isinstance(value,str) and type(schema.get("minLength")) is int and len(value)<schema["minLength"]:
+        errors.append(f"{at}: string too short")
+    if type(value) in (int,float):
+        if type(schema.get("minimum")) in (int,float) and value < schema["minimum"]:
+            errors.append(f"{at}: below minimum")
+        if type(schema.get("maximum")) in (int,float) and value > schema["maximum"]:
+            errors.append(f"{at}: above maximum")
     return errors
 
 
-def check(case, result, index=None, records=None, ledger=None):
+def check(case, result, index=None, records=None, ledger=None, plan=None, at="/calculation"):
     warnings = []
     if not isinstance(result, dict):
         return {"status": "check_failed", "errors": ["result.json must be a JSON object"], "warnings": warnings}
     errors = []
     case_id = case.get("case_id")
+    if index is not None and index.get("case_id") != case_id:
+        errors.append("index.case_id differs from case.json")
     if "case_id" not in result or (case_id is not None and result["case_id"] != case_id):
         errors.append("$.case_id: missing or different from the input")
     schema = contract_schema(case.get("output_contract"))
@@ -136,9 +151,39 @@ def check(case, result, index=None, records=None, ledger=None):
         warnings.append("No recognized machine-readable contract shape; compare fields to the original task manually.")
     if ledger is not None:
         errors.extend(check_ledger(ledger, index or {}, records or {}, result))
-    else:
+    elif index is None:
         warnings.append("For formula and quote readback, pass the indexed work directory and a ledger.")
     means = ["contract_shape"]
+    if records:
+        count = check_located_quotes(result,records,errors,warnings)
+        means.append(f"located_short_quotes={count}")
+    if index is not None and ledger is None:
+        checked = 0
+        for row in result_formula_rows(result):
+            node = row.get("formula_id",row.get("node_id",row.get("id")))
+            if not isinstance(node,str) or not node:
+                continue
+            found = [f for f in index["formulas"] if node in
+                     (f["source"]["node_id"], f["source"].get("math_id"),f["key"])]
+            if len(found)!=1 or not found[0]["latex"]:
+                warnings.append(f"Unresolved formula {node!r}; verify manually.")
+                continue
+            f = found[0]
+            if not identity_matches(row,f):
+                errors.append(f"Formula {node!r}: source ID, file or fingerprint changed")
+            if not latex_matches(row, f["latex"]):
+                warnings.append(f"Formula {node!r}: wording differs from transcription; inspect equivalence.")
+            else:
+                checked += 1
+        if checked:
+            means.append(f"exact_indexed_formula_matches={checked}")
+        warnings.append("Automatic ID lookup covers recognized fields only. Use ledger for strict formula and quote checks.")
+    if plan is not None:
+        if index is None or not isinstance(at,str) or not at.startswith("/"):
+            errors.append("Numeric audit requires work and a result pointer")
+        else:
+            errors.extend(check_calculation(json_pointer(result,at),replay(plan,index,records),at))
+            means.append("replayed_numeric_readback")
     if ledger is not None:
         means.append("indexed_formula_and_quote_readback")
         if isinstance(ledger, dict) and ledger.get("formulas"):
@@ -180,6 +225,130 @@ def latex_matches(value, latex):
     return isinstance(value, str) and compact(value) == compact(latex)
 
 
+def check_located_quotes(value,records,errors,warnings):
+    """Verify literal quotes where a unique element or line can be resolved."""
+    by_locator = {}
+    for row in records.values():
+        for key in {row.get("node_id"),row.get("locator")} - {None,""}:
+            by_locator.setdefault(key,[]).append(row)
+    count = 0
+    def visit(obj,path):
+        nonlocal count
+        if isinstance(obj,list):
+            for i,member in enumerate(obj):
+                visit(member,f"{path}/{i}")
+        if not isinstance(obj,dict):
+            return
+        for k,member in obj.items():
+            if isinstance(member,(dict,list)):
+                visit(member,f"{path}/{k}")
+        for field in ("quote","reported_quote"):
+            quote = obj.get(field)
+            if not isinstance(quote,str) or not quote.strip():
+                continue
+            raw = obj.get("locator") or obj.get("id") or obj.get("source")
+            if field=="reported_quote":
+                raw = obj.get("reported_source") or raw
+            if not isinstance(raw,str):
+                continue
+            source = obj.get("file") or obj.get("source","")
+            if "#" in raw:
+                source,raw = raw.split("#",1)
+            location = re.split(r"[;；|\s]",raw.strip(),maxsplit=1)[0]
+            node_id = re.search(r"""@(?:xml:)?id=['"]([^'"]+)['"]""",location)
+            if node_id:
+                location=node_id[1]
+            rows = by_locator.get(location,[])
+            if isinstance(source,str) and re.search(r"\.[A-Za-z0-9]+$",source):
+                rows=[r for r in rows if source in {r["file"],"/input/"+r["file"],"input/"+r["file"],PurePosixPath(r["file"]).name}]
+            if len(rows)!=1:
+                warnings.append(f"{path}/{field}: quote locator not uniquely resolved, verify against source")
+                continue
+            row = rows[0]
+            if "⟦formula:" in quote or not quote_matches({"id":row["id"],"quote":quote},records):
+                errors.append(f"{path}/{field}: not a continuous original excerpt at {row['id']}; see evidence.jsonl")
+            else:
+                count+=1
+    visit(value,"")
+    return count
+
+
+def check_calculation(row, proof, at):
+    if not isinstance(row, dict) or not {"value","unit"} <= row.keys():
+        return [f"{at}: select a calculation object with value and unit"]
+    if "exact" not in proof or proof["status"] not in {
+            "matched","computed","within_stated_tolerance","arithmetic_only","deviation"}:
+        return [f"{at}: no validated calculation ({proof['status']})"]
+    errors = []
+    def number(value):
+        if type(value) not in (int,float,str) or len(str(value))>100 or re.search(r"[eE][+-]?\d{4}",str(value)):
+            raise ValueError("invalid number")
+        return Fraction(str(value))
+    def si_pair(entry, where):
+        if not isinstance(entry,dict):
+            return
+        for name in ("exact_si","value_si_exact"):
+            if name in entry and "value" in entry and "unit" in entry:
+                if number(entry[name])!=number(entry["value"])*parse_unit(entry["unit"]).value:
+                    errors.append(f"{where}.{name}: incorrect SI conversion")
+    try:
+        if parse_unit(row["unit"]) != parse_unit(proof["unit"]):
+            errors.append(f"{at}.unit: incompatible dimension or scale")
+        if number(row["value"]) not in {number(proof["value"]),number(proof["exact"])}:
+            errors.append(f"{at}.value: differs from replay in result_unit")
+        for key in ("exact","exact_si","value_si_exact"):
+            if key in row and number(row[key]) != number(proof["exact" if key=="exact" else "value_si_exact"]):
+                errors.append(f"{at}.{key}: differs from exact replay")
+        for i, step in enumerate(row.get("intermediates") or []):
+            try:
+                si_pair(step,f"{at}.intermediates[{i}]")
+            except (ValueError,TypeError,ArithmeticError):
+                errors.append(f"{at}.intermediates[{i}]: use numeric exact_si in SI and a single unit")
+        if "reported" in proof:
+            if "reported_value" in row and number(row["reported_value"])!=number(proof["reported"]["value"]):
+                errors.append(f"{at}.reported_value: changed")
+            if "reported_unit" in row and parse_unit(row["reported_unit"])!=parse_unit(proof["reported"]["unit"]):
+                errors.append(f"{at}.reported_unit: changed")
+            if row.get("comparison") in ("matched","within_stated_tolerance","deviation") and row["comparison"]!=proof["comparison_verdict"]:
+                errors.append(f"{at}.comparison: disagrees with replay")
+        aggregate = proof.get("summation")
+        if aggregate and not aggregate["dimensions_si"]:
+            if "terms" in row and [number(t) for t in row["terms"]] != [number(t["value_si_exact"]) for t in aggregate["terms"]]:
+                errors.append(f"{at}.terms: altered summands in SI")
+            if "sum" in row and number(row["sum"]) != number(aggregate["sum_si_exact"]):
+                errors.append(f"{at}.sum: altered sum in SI")
+    except (ValueError,TypeError,ArithmeticError):
+        errors.append(f"{at}: check exact fractions and simple unit strings")
+    return errors
+
+
+def identity_matches(row, formula):
+    if not isinstance(row,dict):
+        return True
+    source = formula["source"]
+    ids = {value for value in (source["node_id"],source.get("math_id"),formula["key"]) if value}
+    for k in ("fingerprint","formula_fingerprint"):
+        if k in row and row[k] != formula["fingerprint"]:
+            return False
+    origin = row.get("source",{})
+    filename = origin.get("file") if isinstance(origin,dict) else origin
+    if isinstance(filename,str) and filename.lower().endswith((".xml",".nxml",".mml",".jats",".mathml",".xhtml")):
+        supplied = PurePosixPath(filename.replace("\\","/")).as_posix()
+        original = source["file"]
+        if "/" in supplied:
+            if supplied not in {original, "input/"+original, "/input/"+original}:
+                return False
+        elif PurePosixPath(original).name != supplied:
+            return False
+    for obj in (row,origin):
+        if isinstance(obj,dict) and any(k in obj and (not isinstance(obj[k],str) or obj[k] not in ids)
+                                        for k in ("formula_id","node_id","math_id","formula_key","key")):
+            return False
+    if "id" in row and "formula_id" not in row and (not isinstance(row["id"],str) or row["id"] not in ids):
+        return False
+    return True
+
+
 def formula_in_result(result, item, formula):
     source = formula["source"]
     ids = {v for v in (source.get("node_id"), source.get("math_id"), formula.get("key")) if v}
@@ -188,22 +357,29 @@ def formula_in_result(result, item, formula):
         if isinstance(value, dict) and any(key in value and value[key] != formula["fingerprint"]
                                            for key in ("fingerprint", "formula_fingerprint")):
             return False
-        return latex_matches(value, formula["latex"])
+        return identity_matches(value,formula) and latex_matches(value, formula["latex"])
 
     if "result_pointer" in item:
         selected = json_pointer(result, item["result_pointer"])
+        if isinstance(selected,str):
+            parent = json_pointer(result,item["result_pointer"].rsplit("/",1)[0])
+            if not identity_matches(parent,formula):
+                return False
         return matches(selected)
     rows = list(result_formula_rows(result))
     linked = [row for row in rows if any(isinstance(row.get(field), str) and row[field] in ids
                                         for field in ("formula_id", "node_id", "id", "key"))]
     if linked:
         return all(matches(row) for row in linked)
-    return len(rows) == 1 and matches(rows[0])
+    return len(rows) == 1 and matches(rows[0]) and not any(
+        name in rows[0] for name in ("id","formula_id","node_id","key"))
 
 
 def check_ledger(ledger, index, records, result=None):
     if not isinstance(ledger, dict):
         return ["ledger must be a JSON object"]
+    if not any(ledger.get(k) for k in ("formulas","claims")):
+        return ["ledger contains no formulas or claims"]
     errors = []
     by_key = {f["key"]: f for f in index.get("formulas", [])}
     for category in ("formulas", "claims"):
@@ -228,7 +404,7 @@ def check_ledger(ledger, index, records, result=None):
                     errors.append(f"{path}: stored LaTeX differs from indexed transcription")
                 if result is not None and not formula_in_result(result, item, formula):
                     errors.append(f"{path}: final result LaTeX does not match; check formula ID or result_pointer")
-                if any(link["derived_key"] == key and link["status"] in {"different_structure", "ambiguous_origin"}
+                if any(link["derived_key"] == key and link["status"] != "same_structure"
                        for link in index.get("crosswalk", [])):
                     errors.append(f"{path}: derived formula origin has an unresolved conflict")
                 continue
@@ -236,6 +412,10 @@ def check_ledger(ledger, index, records, result=None):
             refs = item.get("evidence")
             if basis == "reported" and not refs:
                 errors.append(f"{path}: reported claim needs an indexed quote")
+            if basis=="reported" and isinstance(refs,list) and any(
+                isinstance(ref,dict) and str(ref.get("id","")).split("#")[0] in {"task.md","case.json"}
+                for ref in refs):
+                errors.append(f"{path}: reported claim points to an instruction rather than a material")
             if refs is not None:
                 if not isinstance(refs, list) or any(not quote_matches(ref, records) for ref in refs):
                     errors.append(f"{path}: quote is absent from its exact evidence locator")

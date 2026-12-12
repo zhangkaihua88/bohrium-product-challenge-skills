@@ -4,6 +4,8 @@
 
 | 来源 | 许可证或使用条件 | 采用的做法 |
 | --- | --- | --- |
+| [Missweety 12 月同题实现](https://github.com/Missweety/bohrium-p4-skills/tree/4713f04dd23412601611acf8577c8addf48609b2/monthly_202612/challenge-7c37626c/submission) | SKILL.md 声明 MIT，仓库检索未返回全局许可 | 对照变量引文和空结果检查。这里按具体节点回读，并让公式对象和最终计算字段一起受检。 |
+| [JATS inline-formula](https://jats.nlm.nih.gov/publishing/tag-library/1.4/element/inline-formula.html) | NISO JATS 标签库使用条款 | 将内联式及其备选表示与所在段落关联，区分原文短引和数学转写。 |
 | [W3C Presentation MathML](https://www.w3.org/TR/MathML3/chapter3.html) | [W3C 文档许可](https://www.w3.org/copyright/document-license/) | 按节点顺序读取分式、脚标、根式与矩阵。将 semantics 的展示节点和附加注释分开。 |
 | [NISO JATS 的 disp-formula](https://jats.nlm.nih.gov/publishing/tag-library/1.4/element/disp-formula.html) | [标签库使用条款](https://jats.nlm.nih.gov/publishing/tag-library/1.4/) | 保留公式容器、标签、替代表达、出版商 ID 和文章中的交叉引用。 |
 | [transpect/mml2tex](https://github.com/transpect/mml2tex) | BSD-2-Clause | 参考按树节点分派的转换方法与展示型 MathML 的适用范围。 |

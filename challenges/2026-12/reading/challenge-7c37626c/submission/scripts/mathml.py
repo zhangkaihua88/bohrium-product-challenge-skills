@@ -11,7 +11,7 @@ TOKEN_TAGS = {"mi", "mn", "mo", "mtext", "ms"}
 SIGNIFICANT_ATTRS = {
     "accent", "accentunder", "bevelled", "close", "columnlines", "columnspan", "fence",
     "form", "linethickness", "mathvariant", "notation", "open", "rowlines", "rowspan",
-    "selection", "separator", "separators", "stretchy",
+    "selection", "separator", "separators", "stretchy", "displaystyle", "movablelimits", "scriptlevel",
 }
 GREEK_NAMES = (
     "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron "
@@ -71,6 +71,9 @@ def make_tree(element):
     # Annotations are alternate payloads, never additional displayed operands.
     kids = [make_tree(child) for child in element if local(child.tag) not in ANNOTATIONS]
     node = {"tag": tag}
+    token_id = next((v for k,v in element.attrib.items() if local(k)=="id"),None)
+    if token_id:
+        node["node_id"] = token_id
     if element.text and compact(element.text):
         node["text"] = compact(element.text)
     if kids:
@@ -85,6 +88,7 @@ def make_tree(element):
 
 def fingerprint(node):
     def normalized(current):
+        current = {k:v for k,v in current.items() if k!="node_id"}
         children = [normalized(c) for c in current.get("children", [])]
         tag = current["tag"]
         if tag in GROUPS | {"semantics"} and len(children) == 1 and set(current) <= {"tag", "children"}:
@@ -153,7 +157,7 @@ def fence(text):
 def accent(node, over, attrs):
     base, mark = arity(node, 2)
     accents = {
-        "¯": r"\overline", "‾": r"\overline", "̅": r"\overline", "_": r"\underline",
+        "¯": r"\overline", "‾": r"\overline", "̅": r"\overline",
         "→": r"\vec", "⃗": r"\vec", "^": r"\hat", "ˆ": r"\hat", "~": r"\tilde",
         "˜": r"\tilde", "˙": r"\dot", "¨": r"\ddot",
     }
@@ -162,6 +166,8 @@ def accent(node, over, attrs):
         return accents[symbol] + group(render(base))
     if not over and symbol == "_" and attrs.get("accentunder") != "false":
         return r"\underline" + group(render(base))
+    if symbol in {"_", "^", "~"}:
+        raise ConversionError(f"ambiguous literal script {symbol!r}; inspect placement and accent attribute")
     latex = render(base)
     if latex.strip() in {r"\sum", r"\prod", r"\int", r"\lim", r"\max", r"\min"}:
         return latex.rstrip() + r"\limits" + ("^" if over else "_") + group(render(mark))
@@ -193,6 +199,10 @@ def render(node):
     if tag == "semantics":
         return render(arity(node, 1)[0])
     if tag in TOKEN_TAGS:
+        if tag in {"mi","mn","mo"} and ("^" in text or children):
+            raise ConversionError(f"literal caret or nested markup in <{tag}> needs review")
+        if tag in {"mi","mo"} and not text:
+            raise ConversionError(f"empty <{tag}> token")
         latex = glyphs(text)
         if tag in {"mtext", "ms"}:
             return r"\text" + group(roman_text(text) if tag == "mtext" else '"' + roman_text(text) + '"')
@@ -215,6 +225,8 @@ def render(node):
         return latex
     if tag == "mfrac":
         numer, denom = arity(node, 2)
+        if not render(numer).strip() or not render(denom).strip():
+            raise ConversionError("fraction contains an empty operand")
         if attrs.get("bevelled") == "true":
             return "{" + group(render(numer)) + "/" + group(render(denom)) + "}"
         thickness = attrs.get("linethickness", "1")
@@ -223,6 +235,8 @@ def render(node):
     if tag in {"msub", "msup", "msubsup"}:
         args = arity(node, 3 if tag == "msubsup" else 2)
         base = script_base(args[0])
+        if base in {r"\sum",r"\prod",r"\int",r"\lim",r"\max",r"\min"}:
+            base += r"\nolimits"
         sub = "_" + group(render(args[1])) if tag != "msup" else ""
         sup = "^" + group(render(args[-1])) if tag != "msub" else ""
         return base + sub + sup
@@ -284,7 +298,10 @@ def symbol_occurrences(node):
         if not latex and not text:
             return
         name = latex or text
-        occurrences.setdefault(name, []).append({"path": path, "role": role, "source_text": text or None})
+        entry = {"path": path, "role": role, "source_text": text or None}
+        if current.get("node_id"):
+            entry["node_id"] = current["node_id"]
+        occurrences.setdefault(name, []).append(entry)
 
     def walk(current, path="1", role="identifier"):
         kids = current.get("children", [])
@@ -292,8 +309,8 @@ def symbol_occurrences(node):
         if (tag == "mi" and current.get("text")) or upright_run(current):
             record(current, path, role)
             return
-        if tag in {"msub", "msubsup"} and len(kids) in {2, 3} and (kids[0]["tag"] == "mi" or upright_run(kids[0])):
-            record({"tag": "msub", "children": kids[:2]}, path, "indexed_symbol")
+        if tag in {"msub", "msubsup"} and len(kids) in {2, 3} and (kids[0]["tag"] in {"mi","mtext","mover","munder"} or upright_run(kids[0])):
+            record({**current, "tag": "msub", "children": kids[:2]}, path, "indexed_symbol")
             walk(kids[1], path + ".2", "index")
             if len(kids) == 3:
                 walk(kids[2], path + ".3", "exponent")
@@ -336,6 +353,10 @@ def transcription_notes(node):
         notes.append("A Greek letter with no distinct standard TeX macro is kept as its Unicode glyph.")
     if "\u2062" in text:
         notes.append("The source's invisible times is rendered as an explicit multiplication dot.")
+    if attrs.keys() & {"displaystyle", "movablelimits", "scriptlevel"}:
+        notes.append("Inspect layout attributes in the original tree; LaTeX records script attachment, not font size.")
+    if tag == "mroot" and len(node.get("children", [])) == 2 and not node["children"][1].get("text") and not node["children"][1].get("children"):
+        notes.append("Empty root index in source; inspect the original before assuming a degree.")
     for child in node.get("children", []):
         notes.extend(transcription_notes(child))
     return list(dict.fromkeys(notes))

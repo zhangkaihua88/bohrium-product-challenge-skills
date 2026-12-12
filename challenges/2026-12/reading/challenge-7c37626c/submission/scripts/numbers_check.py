@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
-from evidence import quote_matches
+from evidence import quote_matches, quote_spans
 from mathml import GROUPS, apply_inherited_variants, render, upright_run
 
 NUMBER = re.compile(r"[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d{1,2})?")
-OBSERVED_NUMBER = re.compile(r"(?<![\w.^+\-−])[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d{1,2})?(?![\d.])")
+OBSERVED_NUMBER = re.compile(r"(?<![\w.^+\-−])[+\-−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+\-]?\d{1,2})?(?!\d|\.\d|[eE][+\-−]?\d)")
 SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
 STRUCTURAL_OPERATORS = {"+": "+", "-": "-", "−": "-", "·": "*", "⋅": "*", "×": "*",
                         "⁢": "*", "*": "*", "/": "/", "÷": "/", "(": "(", ")": ")"}
@@ -194,7 +194,55 @@ def compile_math(node):
     need("needs_review", f"<{tag}> is outside the scalar source-replay grammar")
 
 
+def finite_sum(nodes, at):
+    """Restrict to a single delimited summand, optionally multiplied by a fraction."""
+    prefix, operator_node, rest = nodes[:at], nodes[at], nodes[at+1:]
+    if prefix and prefix[-1].get("text") in {"·", "⋅", "×", "⁢", "*"}:
+        prefix = prefix[:-1]
+        if not prefix:
+            need("needs_review", "missing coefficient before sum")
+    if prefix and (len(prefix) != 1 or prefix[0]["tag"] != "mfrac"):
+        need("needs_review", "sum requires an unambiguous isolated factor")
+    if len(rest) != 1 or rest[0]["tag"] not in {"mrow","mfrac","msup","msub","msubsup","mfenced","msqrt"}:
+        need("needs_review", "sum requires a single grouped summand")
+    _, lower, upper = operator_node["children"]
+    lo = lower.get("children", [])
+    if (lower["tag"] != "mrow" or len(lo) != 3 or lo[0]["tag"] != "mi" or
+            lo[1]["tag"] != "mo" or lo[1].get("text") != "=" or lo[2]["tag"] != "mn"
+            or lo[2].get("text") != "1"):
+        need("needs_review", "source sum must start at index = 1")
+    index = render(lo[0]).strip()
+    stop = compile_math(upper)
+    if not ({"number","symbol"} & stop.keys()) or stop == compile_math(lo[0]):
+        need("needs_review", "sum upper bound must be an independent scalar")
+    series = []
+    def inspect(node):
+        kids = node.get("children", [])
+        if node["tag"] in {"msub", "msubsup"} and len(kids) >= 2:
+            if kids[1]["tag"] == "mi" and render(kids[1]).strip() == index:
+                if kids[0]["tag"] != "mi" and not upright_run(kids[0]):
+                    need("needs_review", "unsupported base of indexed quantity")
+                series.append(render({"tag":"msub","children":kids[:2]}).strip())
+                kids = kids[2:]
+        if node["tag"] == "mi" and render(node).strip() == index:
+            need("needs_review", "index outside a simple subscript")
+        for child in kids:
+            inspect(child)
+    inspect(rest[0])
+    if not series:
+        need("needs_review", "no indexed quantities for this sum")
+    body = compile_math(rest[0])
+    op = {"op":"finite_sum","index":index,"first":1,"last":stop,
+          "series":list(dict.fromkeys(series)),"body":body}
+    return {"op":"*", "args":[compile_math(prefix[0]), op]} if prefix else op
+
+
 def compile_row(nodes):
+    nodes = [n for n in nodes if n["tag"] != "mspace"]
+    for i, n in enumerate(nodes):
+        if (n["tag"] in {"munderover","msubsup"} and len(n.get("children",[])) == 3
+                and n["children"][0]["tag"] == "mo" and n["children"][0].get("text") == "∑"):
+            return finite_sum(nodes, i)
     tokens = []
     for node in nodes:
         if node["tag"] == "mspace":
@@ -277,12 +325,27 @@ def unit_pattern(unit):
     return r"\s*".join(re.escape(p) for p in pieces) + r"(?![\w*/^%])"
 
 
+def unit_starts(tail):
+    """Recognize a measurement suffix without treating ordinary prose as a unit."""
+    tail = tail.lstrip()
+    if re.match(r"%|‰|°|℃|℉|(?:percent|ppm|ppb)\b", tail, re.I):
+        return True
+    word = re.match(r"[A-Za-z]+", tail)
+    if not word:
+        return False
+    try:
+        named_unit(word[0])
+    except CheckError:
+        return False
+    return word[0] not in {"dimensionless", "count"}
+
+
 def verify_quantity(name, binding, quote, value, records):
     label = binding.get("source_label")
     if label is not None and (not isinstance(label, str) or not label.strip()):
         need("needs_review", f"{name}: source_label must be a literal source string")
-    numbers = list(OBSERVED_NUMBER.finditer(unit_surface(quote)))
-    normalized_quote = unit_surface(quote)
+    normalized_quote = unit_surface(" ".join(quote.split()))
+    numbers = list(OBSERVED_NUMBER.finditer(normalized_quote))
     if len(numbers) > 1 and not label:
         need("insufficient_evidence", f"{name}: isolate the numeric observation or identify its source_label")
     hits = [m for m in numbers if len(m[0]) <= 45 and fraction(m[0]) == value]
@@ -296,17 +359,31 @@ def verify_quantity(name, binding, quote, value, records):
     if not hits:
         need("insufficient_evidence", f"{name}: literal {binding['value']!r} is absent from the cited quantity")
     raw_unit = binding["unit"].strip()
+    tails = [unit_surface(right) for _, _, right in quote_spans(binding["evidence"], records)]
+    if re.search(r"[a-zA-Z]$", normalized_quote) and any(
+            re.match("[a-zA-Z]",right) for _,_,right in quote_spans(binding["evidence"],records)):
+        need("insufficient_evidence",f"{name}: quote ends inside a unit or word")
+    # A short quote can end at '95' in '95 %', or '5 m' in '5 m/s'.
+    # Reattach every matching continuation. Ambiguous short quotes need a longer span.
+    suffixes = [(normalized_quote[m.end():].lstrip(), right) for m in hits for right in tails]
     if raw_unit in {"1", "dimensionless", "count"}:
-        if all(re.match(r"\s*(?:%|percent\b|ppm\b)", normalized_quote[m.end():]) for m in hits):
-            need("unit_mismatch", f"{name}: reported value uses a scaled ratio unit")
+        if any(unit_starts(s or right) for s, right in suffixes):
+            need("unit_mismatch", f"{name}: the full source gives a physical unit or scaled ratio")
         return
     pattern = unit_pattern(raw_unit)
-    if any(re.match(pattern, normalized_quote[m.end():].lstrip()) for m in hits):
+    complete = []
+    for suffix, right in suffixes:
+        found = re.match(pattern, suffix)
+        if not found:
+            continue
+        tail = suffix[found.end():].lstrip() or right
+        complete.append(not re.match(r"[/^*·⋅%]", tail) and not unit_starts(tail))
+    if complete and all(complete):
         return
     unit_ref = binding.get("unit_evidence")
     # A header can provide a unit for a bare numeric cell. An adjacent unit
     # next to a value takes precedence over a separate header citation.
-    bare_numeric = any(not normalized_quote[m.end():].strip() for m in hits)
+    bare_numeric = all(not s and not unit_starts(right) for s, right in suffixes)
     if bare_numeric and quote_matches(unit_ref, records) and re.search(
         r"(?<!\w)" + pattern, unit_surface(unit_ref["quote"])
     ):
@@ -334,6 +411,25 @@ def read_binding(name, binding, records, only_reported=False):
     return Qty(value * unit.value, unit.dims)
 
 
+def expand_binding(binding, records):
+    """Compact plan syntax. A verbatim quote may identify a unique row in the given scope."""
+    if not isinstance(binding,list):
+        return binding
+    if len(binding) != 4:
+        need("needs_review","expected [value, unit, exact row ID or task, quote]")
+    value, unit, locator, quote = binding
+    if locator == "task":
+        found = [r for r in records if r.startswith("task.md#") and
+                 quote_matches({"id":r,"quote":quote},records)]
+        if len(found)!=1:
+            need("insufficient_evidence","task quote is absent or repeated; provide the exact evidence ID")
+        locator = found[0]
+    if not isinstance(locator,str):
+        need("needs_review","expected a material row ID")
+    return {"basis":"case_assumption" if locator.split("#")[0] in {"task.md","case.json"} else "reported",
+            "value":value,"unit":unit,"evidence":{"id":locator,"quote":quote}}
+
+
 def replay(plan, index, records):
     if not isinstance(plan, dict):
         return {"status": "needs_review", "reason": "numeric plan must be an object"}
@@ -343,7 +439,7 @@ def replay(plan, index, records):
     try:
         if formula is None or not formula.get("latex"):
             need("insufficient_evidence", "a supported, located formula representation is required for source replay")
-        conflicting = {"different_structure", "ambiguous_origin"}
+        conflicting = {"different_structure", "ambiguous_origin","unlinked","unverified_representation"}
         if any(link["derived_key"] == key and link["status"] in conflicting for link in index["crosswalk"]):
             need("needs_review", "use the located publisher node or resolve the derived formula conflict before replay")
         output["fingerprint"] = formula["fingerprint"]
@@ -363,18 +459,54 @@ def replay(plan, index, records):
         inputs = plan.get("inputs")
         if not isinstance(inputs, dict):
             need("insufficient_evidence", "inputs must be an object keyed by exact compiled symbol")
+        inputs = {name:expand_binding(b,records) for name,b in inputs.items()}
+        if "reported" in plan:
+            plan = {**plan,"reported":expand_binding(plan["reported"],records)}
         bound = {}
 
-        def evaluate(node):
+        def evaluate(node, local=None):
             if "number" in node:
                 return Qty(fraction(node["number"]))
             if "symbol" in node:
                 name = node["symbol"]
+                if local is not None and name in local:
+                    return local[name]
                 if name not in bound:
                     bound[name] = read_binding(name, inputs.get(name), records)
                 return bound[name]
-            args = [evaluate(child) for child in node["args"]]
             op = node["op"]
+            if op == "finite_sum":
+                if local is not None:
+                    need("needs_review", "nested sums need a separate scope check")
+                last = evaluate(node["last"])
+                if last.dims or last.value.denominator != 1 or not (1 <= last.value <= 500):
+                    need("needs_review", "sum needs an integer upper bound between 1 and 500")
+                keys = [str(i) for i in range(1, int(last.value)+1)]
+                for name in node["series"]:
+                    seq = inputs.get(name)
+                    if not isinstance(seq,dict) or set(seq) != set(keys):
+                        need("insufficient_evidence", f"{name}: expected exactly indices 1..{len(keys)}")
+                    inputs[name] = {k:expand_binding(seq[k],records) for k in keys}
+                total, terms = None, []
+                for key in keys:
+                    entries = {}
+                    for name in node["series"]:
+                        item = inputs[name][key]
+                        entries[name] = read_binding(f"{name}[{key}]",item,records)
+                        # Guard explicit labels such as x_2=... being assigned to series x_1.
+                        label = re.fullmatch(r"([A-Za-z]+)_\{[A-Za-z]\}",name)
+                        quoted = item["evidence"]["quote"]
+                        given = re.search(r"(?<!\w)([A-Za-z]+)_\{?(\d+)\}?\s*=",quoted)
+                        if label and given and (given[1]!=label[1] or given[2]!=key):
+                            need("insufficient_evidence",f"{name}[{key}]: quoted series or index differs")
+                        bound[name] = inputs[name]
+                    term = evaluate(node["body"], entries)
+                    total = term if total is None else total.apply("+",term)
+                    terms.append({"index":int(key),"value_si_exact":str(term.value)})
+                output["summation"] = {"index":node["index"],"terms":terms,
+                                       "sum_si_exact":str(total.value),"dimensions_si":dict(total.dims)}
+                return total
+            args = [evaluate(child, local) for child in node["args"]]
             if op == "sqrt":
                 result = args[0].sqrt()
             elif op == "neg":
@@ -399,7 +531,13 @@ def replay(plan, index, records):
         if (tolerance or relative) and ("reported" in plan) and (not quote_matches(plan.get("tolerance_evidence"), records)
                 or not isinstance(plan.get("tolerance_basis"), str) or not plan["tolerance_basis"].strip()):
             need("insufficient_evidence", "nonzero tolerance needs a basis and an indexed precision or tolerance quote")
+        used = [inputs[k] for k in bound]
+        assumptions = any(b.get("basis") == "case_assumption" for item in used
+                          for b in ([item] if "basis" in item else item.values()))
         output.update(value=decimal_string(value), exact=str(value), unit=plan["result_unit"],
+                      value_si_exact=str(result.value), dimensions_si=dict(result.dims),
+                      input_basis="conditional_on_case_assumptions" if assumptions else
+                                  "reported_values" if bound else "source_constants",
                       inputs={name: inputs[name] for name in bound})
         if "reported" not in plan:
             output["status"] = "arithmetic_only" if mode == "manual" else "computed"
@@ -411,10 +549,12 @@ def replay(plan, index, records):
         limit = max(tolerance, relative * abs(reported.value / unit.value))
         status = "matched" if not difference else "within_stated_tolerance" if difference <= limit else "deviation"
         output.update(status="arithmetic_only" if mode == "manual" else status, comparison_verdict=status,
+                      difference_unit=plan["result_unit"], reported_si_exact=str(reported.value),
+                      relative_difference=(decimal_string(abs((result.value-reported.value)/reported.value))
+                                           if reported.value else None),
                       reported=plan["reported"], absolute_difference=decimal_string(difference),
                       comparison_limit=decimal_string(limit),
-                      comparison_scope="conditional_on_case_assumptions" if any(
-                          b["basis"] == "case_assumption" for b in output["inputs"].values()) else "reported_values")
+                      comparison_scope=output["input_basis"])
         if tolerance or relative:
             output.update(tolerance_basis=plan["tolerance_basis"], tolerance_evidence=plan["tolerance_evidence"])
     except (CheckError, ArithmeticError, RecursionError, KeyError, ValueError, TypeError) as error:
