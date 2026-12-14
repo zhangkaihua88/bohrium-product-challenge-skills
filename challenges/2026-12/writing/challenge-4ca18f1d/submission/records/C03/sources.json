@@ -1,0 +1,397 @@
+{
+  "sources": [
+    {
+      "source_id": "PAC",
+      "work_id": "doi:10.1515/pac-2014-1117",
+      "citation": "Thommes et al. Physisorption of gases, with special reference to the evaluation of surface area and pore size distribution. Pure Appl. Chem. 87 (2015) 1051–1069.",
+      "doi": "10.1515/pac-2014-1117",
+      "url": "https://www.3pinstruments.com/wp-content/uploads/2017/04/2015-IUPAC-Technical-Report.pdf",
+      "language": "en",
+      "reading_scope": "只摘 §2 的孔宽分类两行。分界来自吸附行为，原文保留近似语气。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "PAC-1",
+          "quote": "pores of widths between 2 nm and 50 nm are called mesopores",
+          "locator": "p. 1054, §2 (ii), PDF p.4"
+        },
+        {
+          "excerpt_id": "PAC-2",
+          "quote": "pores with widths not exceeding about 2 nm are called micropores",
+          "locator": "p. 1054, §2 (iii), PDF p.4"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "464d223a5606a8c03f4eb152485b53c5d0f4de2feae6187d418c9858813c6631"
+      }
+    },
+    {
+      "source_id": "SH",
+      "work_id": "doi:10.12108/yxyqc.20220504",
+      "citation": "张凤奇等. 鄂尔多斯盆地西部奥陶系乌拉力克组页岩微观孔隙结构特征. 岩性油气藏 34(5), 2022, 50–62.",
+      "doi": "10.12108/yxyqc.20220504",
+      "url": "https://html.rhhz.net/YXYQC/html/1662430552486-1326850764.htm",
+      "language": "zh-en",
+      "reading_scope": "双语摘要、关键词和 §3.2–3.3 局部。摘要数字是样品范围，不作分类阈值。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "SH-1",
+          "quote": "0~4 nm的微孔、介孔",
+          "locator": "中文摘要，Ⅱ类",
+          "parallel_group": "type-II"
+        },
+        {
+          "excerpt_id": "SH-2",
+          "quote": "0-4 nm micropores and mesopores",
+          "locator": "Abstract, Type Ⅱ",
+          "parallel_group": "type-II"
+        },
+        {
+          "excerpt_id": "SH-3",
+          "quote": "微孔（< 2 nm），介孔（2~ 50 nm）",
+          "locator": "§3.3 首段，孔径分级"
+        },
+        {
+          "excerpt_id": "SH-4",
+          "quote": "吸附回滞环",
+          "locator": "关键词，第3项",
+          "parallel_group": "kw3"
+        },
+        {
+          "excerpt_id": "SH-5",
+          "quote": "adsorption hysteresis loop",
+          "locator": "Key words, 3",
+          "parallel_group": "kw3"
+        },
+        {
+          "excerpt_id": "SH-6",
+          "quote": "会出现分离，形成回滞环",
+          "locator": "§3.2 首句，吸附与脱附曲线"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "7a847a617a1f768a360e0e7b790997d957e64bf3565dc78fdac19ac7b3147eb3"
+      }
+    },
+    {
+      "source_id": "CF",
+      "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+      "citation": "辛兆鹏等. 液相泡沫复合微波活化技术制备分级多孔泡沫碳及电化学性能. 材料工程 46(11), 2018, 63–70.",
+      "doi": "10.11868/j.issn.1001-4381.2017.001400",
+      "url": "https://html.rhhz.net/CLGC/html/20181108.htm",
+      "language": "zh-en",
+      "reading_scope": "仅核表1双语表题、列单位及图3(a)双语图题。表中最后一列为平均值，不能外推为总量。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "CF-1",
+          "quote": "比表面积，平均孔径和平均孔容",
+          "locator": "表1 中文表题",
+          "parallel_group": "table1"
+        },
+        {
+          "excerpt_id": "CF-2",
+          "quote": "Specific surface area, average pore size, average pore volume",
+          "locator": "Table 1, caption",
+          "parallel_group": "table1"
+        },
+        {
+          "excerpt_id": "CF-3",
+          "quote": "孔径分布曲线",
+          "locator": "图3(a) 中文图题",
+          "parallel_group": "fig3a"
+        },
+        {
+          "excerpt_id": "CF-4",
+          "quote": "pore size distribution curve",
+          "locator": "Fig. 3(a), caption",
+          "parallel_group": "fig3a"
+        },
+        {
+          "excerpt_id": "CF-5",
+          "quote": "Average pore volume/(cm 3 ·g -1 )",
+          "locator": "Table 1, last column, HTML text nodes"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "b9722df0bfe23fdf8675c0f00feb2fc3531f21c51eaf32a75fe002358ba380f7"
+      }
+    },
+    {
+      "source_id": "WOOD",
+      "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+      "citation": "苌姗姗等. 氮气吸附法表征杨木应拉木的孔隙结构. 林业科学 47(10), 2011, 134–140.",
+      "doi": "",
+      "url": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+      "language": "zh-en",
+      "reading_scope": "双语摘要与 §1.2.3 的若干语句。仅限这项氮吸附测量。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "WOOD-1",
+          "quote": "孔径在4~7 nm的孔体积",
+          "locator": "摘要，4–7 nm 分段统计",
+          "parallel_group": "wood-4-7"
+        },
+        {
+          "excerpt_id": "WOOD-2",
+          "quote": "pore volume with diameter ranging from 4-7 nm",
+          "locator": "Abstract, 4–7 nm interval",
+          "parallel_group": "wood-4-7"
+        },
+        {
+          "excerpt_id": "WOOD-3",
+          "quote": "试验温度为77.4 K",
+          "locator": "§1.2.3 氮气吸附-脱附测量，实验条件"
+        },
+        {
+          "excerpt_id": "WOOD-4",
+          "quote": "不同吸附氮气压力下平衡吸附量",
+          "locator": "§1.2.3 数据处理段首"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "dc63e7064eed361adb0663315b7ddb9845383e024e4d9005bf89e1de8fa67823"
+      }
+    },
+    {
+      "source_id": "SW",
+      "work_id": "doi:10.7498/aps.71.20220765",
+      "citation": "赵明慧等. 超临界氮气在单壁碳纳米管内吸附行为的GCMC模拟研究. 物理学报 71, 220201 (2022).",
+      "doi": "10.7498/aps.71.20220765",
+      "url": "https://wulixb.iphy.ac.cn/article/doi/10.7498/aps.71.20220765",
+      "language": "zh-en",
+      "reading_scope": "仅读中英摘要相应句。没有用全文核查曲线数值，峰形不作一般定义。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "SW-1",
+          "quote": "氮气吸附等温线出现峰值",
+          "locator": "中文摘要，结果句",
+          "parallel_group": "peak"
+        },
+        {
+          "excerpt_id": "SW-2",
+          "quote": "The nitrogen adsorption isotherm has a peak",
+          "locator": "Abstract, peak statement",
+          "parallel_group": "peak"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "01aa491118f20d9be12ddf8097f663ffa8ff84958955dd9aaeee866497efca0b"
+      }
+    },
+    {
+      "source_id": "CLASS",
+      "work_id": "doi:10.13225/j.cnki.jccs.z022.1889",
+      "citation": "程远平、胡彪. 基于煤中甲烷赋存和运移特性的新孔隙分类方法. 煤炭学报 2023.",
+      "doi": "10.13225/j.cnki.jccs.Z022.1889",
+      "url": "https://www.mtxb.com.cn/fileMTXB/journal/article/mtxb/html/2023/1/465717.html",
+      "language": "zh",
+      "reading_scope": "仅考察引言所述 IUPAC 口径。其他煤孔分类阈值不可混用。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "CLASS-1",
+          "quote": "微孔(<2 nm)、中孔(2～50 nm)",
+          "locator": "引言，1972年三级分类"
+        }
+      ],
+      "origin": {
+        "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+        "sha256": "b101433f2e1cd7b9bd6be01fdc451b4ad49930bf7a480d264593fdbc8b22b33c"
+      }
+    },
+    {
+      "source_id": "S05806",
+      "work_id": "doi:10.1351/goldbook.s05806",
+      "citation": "IUPAC Gold Book, 5th ed. (2025), specific surface area.",
+      "doi": "10.1351/goldbook.S05806",
+      "url": "https://goldbook.iupac.org/terms/view/S05806",
+      "language": "en",
+      "reading_scope": "只读本词条定义。表面化学，定义句末",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "S05806-1",
+          "quote": "the surface area divided by the mass of the relevant phase.",
+          "locator": "S05806, Definition, clause 1"
+        }
+      ],
+      "origin": {
+        "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+        "sha256": "0e9f1182021a300a5e41136bfee07cb6771e42ffb9d57deeb308308bac244081"
+      }
+    },
+    {
+      "source_id": "P04760",
+      "work_id": "doi:10.1351/goldbook.p04760",
+      "citation": "IUPAC Gold Book, 5th ed. (2025), pore size distribution.",
+      "doi": "10.1351/goldbook.P04760",
+      "url": "https://goldbook.iupac.org/terms/view/P04760",
+      "language": "en",
+      "reading_scope": "只读本词条定义。体积和面积两种权重",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "P04760-1",
+          "quote": "The distribution of pore volume with respect to pore size",
+          "locator": "P04760, Definition, clause 1"
+        },
+        {
+          "excerpt_id": "P04760-2",
+          "quote": "distribution of pore area with respect to pore size",
+          "locator": "P04760, Definition, clause 2"
+        }
+      ],
+      "origin": {
+        "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+        "sha256": "70e4e9b422bbb44b5eac92d2229648d4918eb27826fd50c885dc451c244498e6"
+      }
+    },
+    {
+      "source_id": "S05804",
+      "work_id": "doi:10.1351/goldbook.s05804",
+      "citation": "IUPAC Gold Book, 5th ed. (2025), specific pore volume.",
+      "doi": "10.1351/goldbook.S05804",
+      "url": "https://goldbook.iupac.org/terms/view/S05804",
+      "language": "en",
+      "reading_scope": "只读本词条定义。催化剂，以质量为基准",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "S05804-1",
+          "quote": "The total internal void volume per unit mass of adsorbent.",
+          "locator": "S05804, Definition, clause 1"
+        }
+      ],
+      "origin": {
+        "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+        "sha256": "1287eb06c8119916162056f044417f1feb7232f1f3aa1d4511862f42884827b5"
+      }
+    },
+    {
+      "source_id": "A00161",
+      "work_id": "doi:10.1351/goldbook.a00161",
+      "citation": "IUPAC Gold Book, 5th ed. (2025), adsorption hysteresis.",
+      "doi": "10.1351/goldbook.A00161",
+      "url": "https://goldbook.iupac.org/terms/view/A00161",
+      "language": "en",
+      "reading_scope": "只读本词条定义。现象定义，未给出唯一孔形",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "A00161-1",
+          "quote": "Adsorption hysteresis is said to occur when adsorption and desorption values deviate from one another.",
+          "locator": "A00161, Definition, clause 1"
+        }
+      ],
+      "origin": {
+        "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+        "sha256": "631de5fe6b3b3617228eae1df58d7c092623c7c6ef1e8e0a55ca51ffdf0126b5"
+      }
+    },
+    {
+      "source_id": "ISO",
+      "work_id": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+      "citation": "IUPAC. Manual of Symbols and Terminology for Physicochemical Quantities and Units. Adsorption at the solid/gas interface.",
+      "doi": "",
+      "url": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+      "language": "en",
+      "reading_scope": "仅摘单组分等温线定义中的三个连续短语，各片段分别保存。",
+      "access_status": "read",
+      "excerpts": [
+        {
+          "excerpt_id": "ISO-1",
+          "quote": "Adsorption isotherm, in the case of a single adsorptive",
+          "locator": "node21, Adsorption isotherm, subject"
+        },
+        {
+          "excerpt_id": "ISO-2",
+          "quote": "substance adsorbed by a given amount of solid to the equilibrium pressure",
+          "locator": "node21, Adsorption isotherm, equilibrium variable"
+        },
+        {
+          "excerpt_id": "ISO-3",
+          "quote": "at constant temperature",
+          "locator": "node21, Adsorption isotherm, temperature constraint"
+        }
+      ],
+      "origin": {
+        "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+        "sha256": "be0feb662447be5c95d25f9c3769ff8d5863b2c05419585958351a3d859e0b20"
+      }
+    },
+    {
+      "source_id": "ENTRY",
+      "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+      "citation": "辛兆鹏等，表1所属论文 DOI 入口",
+      "doi": "10.11868/j.issn.1001-4381.2017.001400",
+      "url": "https://doi.org/10.11868/j.issn.1001-4381.2017.001400",
+      "language": "zh-en",
+      "reading_scope": "仅登记 DOI，未另读此入口。",
+      "access_status": "unread",
+      "excerpts": [],
+      "origin": {}
+    },
+    {
+      "source_id": "LI",
+      "work_id": "doi:10.13225/j.cnki.jccs.2018.1374",
+      "citation": "李祥春等. 不同煤阶煤样孔隙结构表征及其对瓦斯解吸扩散的影响. 煤炭学报.",
+      "doi": "10.13225/j.cnki.jccs.2018.1374",
+      "url": "https://emtxb.com/cn/article/doi/10.13225/j.cnki.jccs.2018.1374",
+      "language": "zh-en",
+      "reading_scope": "准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。",
+      "access_status": "access_failed",
+      "excerpts": [],
+      "origin": {}
+    }
+  ],
+  "work_groups": {
+    "doi:10.1515/pac-2014-1117": [
+      "PAC"
+    ],
+    "doi:10.12108/yxyqc.20220504": [
+      "SH"
+    ],
+    "doi:10.11868/j.issn.1001-4381.2017.001400": [
+      "CF",
+      "ENTRY"
+    ],
+    "https://html.rhhz.net/linyekexue/html/20111021.htm": [
+      "WOOD"
+    ],
+    "doi:10.7498/aps.71.20220765": [
+      "SW"
+    ],
+    "doi:10.13225/j.cnki.jccs.z022.1889": [
+      "CLASS"
+    ],
+    "doi:10.1351/goldbook.s05806": [
+      "S05806"
+    ],
+    "doi:10.1351/goldbook.p04760": [
+      "P04760"
+    ],
+    "doi:10.1351/goldbook.s05804": [
+      "S05804"
+    ],
+    "doi:10.1351/goldbook.a00161": [
+      "A00161"
+    ],
+    "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html": [
+      "ISO"
+    ],
+    "doi:10.13225/j.cnki.jccs.2018.1374": [
+      "LI"
+    ]
+  },
+  "used_source_count": 11,
+  "cited_work_count": 11
+}

@@ -1,0 +1,149 @@
+{
+  "library_version": "1.0.0",
+  "terms": [
+    {
+      "term_id": "PL-3800c4f351a54f",
+      "zh": "微孔",
+      "en": "micropore",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。",
+      "usage_boundary": "比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。",
+      "aliases": [
+        "micropores"
+      ],
+      "evidence_ids": [
+        "E-d46a2691571807",
+        "E-a181784f52f268",
+        "E-947a8d516fffe2",
+        "E-e3be132cf255bf"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "concept": "micro",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-b12f13fb5cad4b",
+      "zh": "介孔",
+      "en": "mesopore",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。",
+      "usage_boundary": "2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。",
+      "aliases": [
+        "mesopores",
+        "中孔"
+      ],
+      "evidence_ids": [
+        "E-5a1702e9e06d6e",
+        "E-3bbc3398f0908a",
+        "E-0a7703311437b9",
+        "E-4cc0952f126c4f"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 3,
+      "concept": "meso",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-e00ff2afba2b7c",
+      "zh": "孔容",
+      "en": "pore volume",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。",
+      "usage_boundary": "写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。",
+      "aliases": [
+        "孔体积"
+      ],
+      "evidence_ids": [
+        "E-ffbcf2fd3f3f42",
+        "E-e5ab91a4e50433",
+        "E-b80f9bd17531ff",
+        "E-da301797af05f6",
+        "E-637e0b19f9b1cc",
+        "E-25520f2fd0f36d"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 3,
+      "concept": "volume",
+      "scope": "孔容与表面积"
+    },
+    {
+      "term_id": "PL-d0c0bf71420a5d",
+      "zh": "比表面积",
+      "en": "specific surface area",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "固体表面积与其质量之比，常用 m²/g 表示。",
+      "usage_boundary": "需交代测量或模型口径。BET 比表面积是指定方法的结果，不能把 BET 当作该物理量的通用同义词，也不能用总面积替代。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-8e3458abd44f75",
+        "E-d4086f5e113650",
+        "E-f4b3813c1259c9"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。双语表题第一项对应，定义中的分母是质量。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "concept": "area",
+      "scope": "孔容与表面积"
+    },
+    {
+      "term_id": "PL-5b5f951d54fe4d",
+      "zh": "孔径分布",
+      "en": "pore size distribution",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "按孔径描述孔体积或孔面积在不同尺寸区间的分布。",
+      "usage_boundary": "标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-61b769108634a7",
+        "E-e0e036f70be536",
+        "E-1aaf289909a519",
+        "E-bfa84d28a3bab2"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "concept": "distribution",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-58b0bb477d57e2",
+      "zh": "吸附等温线",
+      "en": "adsorption isotherm",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "固定温度下，对给定量的固体，单一气体的吸附量或相应超额量随平衡压力的关系。",
+      "usage_boundary": "注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-f9594be6c5c6b8",
+        "E-d4da67a8e76b06",
+        "E-3c0ab8e53fab56",
+        "E-c3ca04721ac5dd",
+        "E-59580068f78eff",
+        "E-efef311a1bb8ba",
+        "E-6962d8ec0d972a"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 3,
+      "concept": "isotherm",
+      "scope": "吸附表征曲线"
+    }
+  ],
+  "merged_ids": {}
+}

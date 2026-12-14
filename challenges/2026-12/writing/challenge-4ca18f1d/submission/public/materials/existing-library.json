@@ -1,0 +1,83 @@
+{
+  "library_version": "0.9.0",
+  "provenance": "自拟七行历史样例，附一条未决便笺。不是现有成果。",
+  "terms": [
+    {
+      "term_id": "L10",
+      "zh": "微孔",
+      "en": "micropore",
+      "definition": "半径不超过2 nm",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L10"
+      ]
+    },
+    {
+      "term_id": "L20",
+      "zh": "中孔",
+      "en": "mesopores",
+      "definition": "2–50 nm，未写明量的类型",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L20"
+      ]
+    },
+    {
+      "term_id": "L30",
+      "zh": "孔容",
+      "en": "porosity",
+      "definition": "孔空间体积，单位 cm³/g",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L30"
+      ]
+    },
+    {
+      "term_id": "L40",
+      "zh": "比表面积",
+      "en": "specific surface area",
+      "definition": "组内记忆，尚待核查",
+      "aliases": [],
+      "evidence_ids": []
+    },
+    {
+      "term_id": "L50",
+      "zh": "孔径分布",
+      "en": "pore size distribution",
+      "definition": "一条分布曲线",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L50"
+      ]
+    },
+    {
+      "term_id": "L51",
+      "zh": "孔径分布",
+      "en": "pore size distributions",
+      "definition": "孔径的分布",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L51"
+      ]
+    },
+    {
+      "term_id": "L60",
+      "zh": "吸附等温线",
+      "en": "adsorption isotherm",
+      "definition": "吸附曲线",
+      "aliases": [],
+      "evidence_ids": [
+        "old-L60"
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "term_id": "N9",
+      "zh": "工作孔容",
+      "en": "working pore volume",
+      "definition": "旧笔记，操作条件未知",
+      "evidence_ids": []
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "requests": [
+    {
+      "request_id": "Q1",
+      "action": "mapping",
+      "term_ids": [
+        "L30"
+      ],
+      "request": "核对孔容的英文与量纲并更正。"
+    },
+    {
+      "request_id": "Q2",
+      "action": "merge",
+      "term_ids": [
+        "L50",
+        "L51"
+      ],
+      "request": "合并重复词形，保留去向。"
+    },
+    {
+      "request_id": "Q3",
+      "action": "works",
+      "term_ids": [],
+      "request": "同一论文的不同入口不得重复计数。"
+    },
+    {
+      "request_id": "Q4",
+      "action": "boundary",
+      "term_ids": [
+        "L10",
+        "L20"
+      ],
+      "request": "核对孔宽边界，说明约 2 nm 时如何处理。"
+    },
+    {
+      "request_id": "Q5",
+      "action": "add",
+      "term_ids": [],
+      "request": "尝试新增吸附回滞环，区分现象与图形。"
+    },
+    {
+      "request_id": "Q6",
+      "action": "limits",
+      "term_ids": [],
+      "request": "说明未取得全文和仅阅读摘要的影响。"
+    }
+  ]
+}

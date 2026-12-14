@@ -1,0 +1,1657 @@
+{
+  "terms": {
+    "library_version": "0.10.0",
+    "terms": [
+      {
+        "term_id": "L10",
+        "zh": "微孔",
+        "en": "micropore",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。",
+        "usage_boundary": "比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。",
+        "aliases": [
+          "micropores"
+        ],
+        "evidence_ids": [
+          "E-33ee6ff69ae0eb",
+          "E-488474cff522cf",
+          "E-7d3fc073eb8440",
+          "E-100dbf647fd2c2"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 2,
+        "concept": "micro",
+        "scope": "孔尺度与孔径分布"
+      },
+      {
+        "term_id": "L20",
+        "zh": "介孔",
+        "en": "mesopore",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。",
+        "usage_boundary": "2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。",
+        "aliases": [
+          "mesopores",
+          "中孔"
+        ],
+        "evidence_ids": [
+          "E-e211a587b24ba7",
+          "E-e02c9b988da192",
+          "E-047b365ec245c7",
+          "E-4077a29c9c2445"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 3,
+        "concept": "meso",
+        "scope": "孔尺度与孔径分布"
+      },
+      {
+        "term_id": "L30",
+        "zh": "孔容",
+        "en": "pore volume",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。",
+        "usage_boundary": "写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。",
+        "aliases": [
+          "孔体积"
+        ],
+        "evidence_ids": [
+          "E-51c238ecdc7299",
+          "E-b9c8214313ebcb",
+          "E-29a91f8f26260d",
+          "E-ee23b93537e1ba",
+          "E-7b336815799668",
+          "E-73bea8c88110e4"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 3,
+        "concept": "volume",
+        "scope": "孔容与表面积"
+      },
+      {
+        "term_id": "L40",
+        "zh": "比表面积",
+        "en": "specific surface area",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "固体表面积与其质量之比，常用 m²/g 表示。",
+        "usage_boundary": "需交代测量或模型口径。BET 比表面积是指定方法的结果，不能把 BET 当作该物理量的通用同义词，也不能用总面积替代。",
+        "aliases": [],
+        "evidence_ids": [
+          "E-ce11a5d21abae4",
+          "E-d35273b3321bdc",
+          "E-f346daeb296118"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。双语表题第一项对应，定义中的分母是质量。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 2,
+        "concept": "area",
+        "scope": "孔容与表面积"
+      },
+      {
+        "term_id": "L50",
+        "zh": "孔径分布",
+        "en": "pore size distribution",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "按孔径描述孔体积或孔面积在不同尺寸区间的分布。",
+        "usage_boundary": "标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。",
+        "aliases": [
+          "pore size distributions"
+        ],
+        "evidence_ids": [
+          "E-2cf940f7b5678c",
+          "E-fca20c99ef7c9c",
+          "E-704aae723cf31b",
+          "E-83e392db30e7d5"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 2,
+        "concept": "distribution",
+        "scope": "孔尺度与孔径分布"
+      },
+      {
+        "term_id": "L60",
+        "zh": "吸附等温线",
+        "en": "adsorption isotherm",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "固定温度下，对给定量的固体，单一气体的吸附量或相应超额量随平衡压力的关系。",
+        "usage_boundary": "注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。",
+        "aliases": [],
+        "evidence_ids": [
+          "E-26a23944f71882",
+          "E-6669874c11d47b",
+          "E-e501f01f2de498",
+          "E-8590129c4dc557",
+          "E-3bd745481e0d46",
+          "E-8e414f4c5bde08",
+          "E-e717ff68a162e5"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 3,
+        "concept": "isotherm",
+        "scope": "吸附表征曲线"
+      },
+      {
+        "term_id": "PL-27bdca3a4e55b4",
+        "zh": "吸附回滞环",
+        "en": "adsorption hysteresis loop",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "同温吸附和脱附过程中，两支曲线在部分压力范围内不重合所形成的环状图形。",
+        "usage_boundary": "吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。",
+        "aliases": [
+          "回滞环"
+        ],
+        "evidence_ids": [
+          "E-7c26ab91ab80f5",
+          "E-1b1456c28b838e",
+          "E-21a8ff2b11f6fd",
+          "E-465364d88ef877"
+        ],
+        "status": "collected",
+        "status_reason": "双语同段可对齐，另核定义与适用条件。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。",
+        "review_status": "not_reviewed",
+        "origin": "new",
+        "evidence_work_count": 2,
+        "concept": "loop",
+        "scope": "吸附表征曲线"
+      }
+    ],
+    "merged_ids": {
+      "L51": "L50"
+    }
+  },
+  "pending": {
+    "library_version": "0.10.0",
+    "terms": [
+      {
+        "term_id": "N9",
+        "zh": "工作孔容",
+        "en": "working pore volume",
+        "subfield": "多孔材料的气体吸附与孔结构表征",
+        "definition": "旧笔记，操作条件未知",
+        "usage_boundary": "暂不用于写作",
+        "aliases": [],
+        "evidence_ids": [],
+        "status": "pending",
+        "status_reason": "没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。",
+        "review_status": "not_reviewed",
+        "origin": "legacy",
+        "evidence_work_count": 0
+      }
+    ]
+  },
+  "sources": {
+    "sources": [
+      {
+        "source_id": "PAC",
+        "work_id": "doi:10.1515/pac-2014-1117",
+        "citation": "Thommes et al. Physisorption of gases, with special reference to the evaluation of surface area and pore size distribution. Pure Appl. Chem. 87 (2015) 1051–1069.",
+        "doi": "10.1515/pac-2014-1117",
+        "url": "https://www.3pinstruments.com/wp-content/uploads/2017/04/2015-IUPAC-Technical-Report.pdf",
+        "language": "en",
+        "reading_scope": "只摘 §2 的孔宽分类两行。分界来自吸附行为，原文保留近似语气。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "PAC-1",
+            "quote": "pores of widths between 2 nm and 50 nm are called mesopores",
+            "locator": "p. 1054, §2 (ii), PDF p.4"
+          },
+          {
+            "excerpt_id": "PAC-2",
+            "quote": "pores with widths not exceeding about 2 nm are called micropores",
+            "locator": "p. 1054, §2 (iii), PDF p.4"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "464d223a5606a8c03f4eb152485b53c5d0f4de2feae6187d418c9858813c6631"
+        }
+      },
+      {
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "citation": "张凤奇等. 鄂尔多斯盆地西部奥陶系乌拉力克组页岩微观孔隙结构特征. 岩性油气藏 34(5), 2022, 50–62.",
+        "doi": "10.12108/yxyqc.20220504",
+        "url": "https://html.rhhz.net/YXYQC/html/1662430552486-1326850764.htm",
+        "language": "zh-en",
+        "reading_scope": "双语摘要、关键词和 §3.2–3.3 局部。摘要数字是样品范围，不作分类阈值。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "SH-1",
+            "quote": "0~4 nm的微孔、介孔",
+            "locator": "中文摘要，Ⅱ类",
+            "parallel_group": "type-II"
+          },
+          {
+            "excerpt_id": "SH-2",
+            "quote": "0-4 nm micropores and mesopores",
+            "locator": "Abstract, Type Ⅱ",
+            "parallel_group": "type-II"
+          },
+          {
+            "excerpt_id": "SH-3",
+            "quote": "微孔（< 2 nm），介孔（2~ 50 nm）",
+            "locator": "§3.3 首段，孔径分级"
+          },
+          {
+            "excerpt_id": "SH-4",
+            "quote": "吸附回滞环",
+            "locator": "关键词，第3项",
+            "parallel_group": "kw3"
+          },
+          {
+            "excerpt_id": "SH-5",
+            "quote": "adsorption hysteresis loop",
+            "locator": "Key words, 3",
+            "parallel_group": "kw3"
+          },
+          {
+            "excerpt_id": "SH-6",
+            "quote": "会出现分离，形成回滞环",
+            "locator": "§3.2 首句，吸附与脱附曲线"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "7a847a617a1f768a360e0e7b790997d957e64bf3565dc78fdac19ac7b3147eb3"
+        }
+      },
+      {
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "citation": "辛兆鹏等. 液相泡沫复合微波活化技术制备分级多孔泡沫碳及电化学性能. 材料工程 46(11), 2018, 63–70.",
+        "doi": "10.11868/j.issn.1001-4381.2017.001400",
+        "url": "https://html.rhhz.net/CLGC/html/20181108.htm",
+        "language": "zh-en",
+        "reading_scope": "仅核表1双语表题、列单位及图3(a)双语图题。表中最后一列为平均值，不能外推为总量。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "CF-1",
+            "quote": "比表面积，平均孔径和平均孔容",
+            "locator": "表1 中文表题",
+            "parallel_group": "table1"
+          },
+          {
+            "excerpt_id": "CF-2",
+            "quote": "Specific surface area, average pore size, average pore volume",
+            "locator": "Table 1, caption",
+            "parallel_group": "table1"
+          },
+          {
+            "excerpt_id": "CF-3",
+            "quote": "孔径分布曲线",
+            "locator": "图3(a) 中文图题",
+            "parallel_group": "fig3a"
+          },
+          {
+            "excerpt_id": "CF-4",
+            "quote": "pore size distribution curve",
+            "locator": "Fig. 3(a), caption",
+            "parallel_group": "fig3a"
+          },
+          {
+            "excerpt_id": "CF-5",
+            "quote": "Average pore volume/(cm 3 ·g -1 )",
+            "locator": "Table 1, last column, HTML text nodes"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "b9722df0bfe23fdf8675c0f00feb2fc3531f21c51eaf32a75fe002358ba380f7"
+        }
+      },
+      {
+        "source_id": "WOOD",
+        "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "citation": "苌姗姗等. 氮气吸附法表征杨木应拉木的孔隙结构. 林业科学 47(10), 2011, 134–140.",
+        "doi": "",
+        "url": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "language": "zh-en",
+        "reading_scope": "双语摘要与 §1.2.3 的若干语句。仅限这项氮吸附测量。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "WOOD-1",
+            "quote": "孔径在4~7 nm的孔体积",
+            "locator": "摘要，4–7 nm 分段统计",
+            "parallel_group": "wood-4-7"
+          },
+          {
+            "excerpt_id": "WOOD-2",
+            "quote": "pore volume with diameter ranging from 4-7 nm",
+            "locator": "Abstract, 4–7 nm interval",
+            "parallel_group": "wood-4-7"
+          },
+          {
+            "excerpt_id": "WOOD-3",
+            "quote": "试验温度为77.4 K",
+            "locator": "§1.2.3 氮气吸附-脱附测量，实验条件"
+          },
+          {
+            "excerpt_id": "WOOD-4",
+            "quote": "不同吸附氮气压力下平衡吸附量",
+            "locator": "§1.2.3 数据处理段首"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "dc63e7064eed361adb0663315b7ddb9845383e024e4d9005bf89e1de8fa67823"
+        }
+      },
+      {
+        "source_id": "SW",
+        "work_id": "doi:10.7498/aps.71.20220765",
+        "citation": "赵明慧等. 超临界氮气在单壁碳纳米管内吸附行为的GCMC模拟研究. 物理学报 71, 220201 (2022).",
+        "doi": "10.7498/aps.71.20220765",
+        "url": "https://wulixb.iphy.ac.cn/article/doi/10.7498/aps.71.20220765",
+        "language": "zh-en",
+        "reading_scope": "仅读中英摘要相应句。没有用全文核查曲线数值，峰形不作一般定义。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "SW-1",
+            "quote": "氮气吸附等温线出现峰值",
+            "locator": "中文摘要，结果句",
+            "parallel_group": "peak"
+          },
+          {
+            "excerpt_id": "SW-2",
+            "quote": "The nitrogen adsorption isotherm has a peak",
+            "locator": "Abstract, peak statement",
+            "parallel_group": "peak"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "01aa491118f20d9be12ddf8097f663ffa8ff84958955dd9aaeee866497efca0b"
+        }
+      },
+      {
+        "source_id": "CLASS",
+        "work_id": "doi:10.13225/j.cnki.jccs.z022.1889",
+        "citation": "程远平、胡彪. 基于煤中甲烷赋存和运移特性的新孔隙分类方法. 煤炭学报 2023.",
+        "doi": "10.13225/j.cnki.jccs.Z022.1889",
+        "url": "https://www.mtxb.com.cn/fileMTXB/journal/article/mtxb/html/2023/1/465717.html",
+        "language": "zh",
+        "reading_scope": "仅考察引言所述 IUPAC 口径。其他煤孔分类阈值不可混用。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "CLASS-1",
+            "quote": "微孔(<2 nm)、中孔(2～50 nm)",
+            "locator": "引言，1972年三级分类"
+          }
+        ],
+        "origin": {
+          "basis": "准备阶段下载的 HTML 或 PDF 的 SHA-256",
+          "sha256": "b101433f2e1cd7b9bd6be01fdc451b4ad49930bf7a480d264593fdbc8b22b33c"
+        }
+      },
+      {
+        "source_id": "S05806",
+        "work_id": "doi:10.1351/goldbook.s05806",
+        "citation": "IUPAC Gold Book, 5th ed. (2025), specific surface area.",
+        "doi": "10.1351/goldbook.S05806",
+        "url": "https://goldbook.iupac.org/terms/view/S05806",
+        "language": "en",
+        "reading_scope": "只读本词条定义。表面化学，定义句末",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "S05806-1",
+            "quote": "the surface area divided by the mass of the relevant phase.",
+            "locator": "S05806, Definition, clause 1"
+          }
+        ],
+        "origin": {
+          "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+          "sha256": "0e9f1182021a300a5e41136bfee07cb6771e42ffb9d57deeb308308bac244081"
+        }
+      },
+      {
+        "source_id": "P04760",
+        "work_id": "doi:10.1351/goldbook.p04760",
+        "citation": "IUPAC Gold Book, 5th ed. (2025), pore size distribution.",
+        "doi": "10.1351/goldbook.P04760",
+        "url": "https://goldbook.iupac.org/terms/view/P04760",
+        "language": "en",
+        "reading_scope": "只读本词条定义。体积和面积两种权重",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "P04760-1",
+            "quote": "The distribution of pore volume with respect to pore size",
+            "locator": "P04760, Definition, clause 1"
+          },
+          {
+            "excerpt_id": "P04760-2",
+            "quote": "distribution of pore area with respect to pore size",
+            "locator": "P04760, Definition, clause 2"
+          }
+        ],
+        "origin": {
+          "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+          "sha256": "70e4e9b422bbb44b5eac92d2229648d4918eb27826fd50c885dc451c244498e6"
+        }
+      },
+      {
+        "source_id": "S05804",
+        "work_id": "doi:10.1351/goldbook.s05804",
+        "citation": "IUPAC Gold Book, 5th ed. (2025), specific pore volume.",
+        "doi": "10.1351/goldbook.S05804",
+        "url": "https://goldbook.iupac.org/terms/view/S05804",
+        "language": "en",
+        "reading_scope": "只读本词条定义。催化剂，以质量为基准",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "S05804-1",
+            "quote": "The total internal void volume per unit mass of adsorbent.",
+            "locator": "S05804, Definition, clause 1"
+          }
+        ],
+        "origin": {
+          "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+          "sha256": "1287eb06c8119916162056f044417f1feb7232f1f3aa1d4511862f42884827b5"
+        }
+      },
+      {
+        "source_id": "A00161",
+        "work_id": "doi:10.1351/goldbook.a00161",
+        "citation": "IUPAC Gold Book, 5th ed. (2025), adsorption hysteresis.",
+        "doi": "10.1351/goldbook.A00161",
+        "url": "https://goldbook.iupac.org/terms/view/A00161",
+        "language": "en",
+        "reading_scope": "只读本词条定义。现象定义，未给出唯一孔形",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "A00161-1",
+            "quote": "Adsorption hysteresis is said to occur when adsorption and desorption values deviate from one another.",
+            "locator": "A00161, Definition, clause 1"
+          }
+        ],
+        "origin": {
+          "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+          "sha256": "631de5fe6b3b3617228eae1df58d7c092623c7c6ef1e8e0a55ca51ffdf0126b5"
+        }
+      },
+      {
+        "source_id": "ISO",
+        "work_id": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+        "citation": "IUPAC. Manual of Symbols and Terminology for Physicochemical Quantities and Units. Adsorption at the solid/gas interface.",
+        "doi": "",
+        "url": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+        "language": "en",
+        "reading_scope": "仅摘单组分等温线定义中的三个连续短语，各片段分别保存。",
+        "access_status": "read",
+        "excerpts": [
+          {
+            "excerpt_id": "ISO-1",
+            "quote": "Adsorption isotherm, in the case of a single adsorptive",
+            "locator": "node21, Adsorption isotherm, subject"
+          },
+          {
+            "excerpt_id": "ISO-2",
+            "quote": "substance adsorbed by a given amount of solid to the equilibrium pressure",
+            "locator": "node21, Adsorption isotherm, equilibrium variable"
+          },
+          {
+            "excerpt_id": "ISO-3",
+            "quote": "at constant temperature",
+            "locator": "node21, Adsorption isotherm, temperature constraint"
+          }
+        ],
+        "origin": {
+          "basis": "发布页可见的定义片段，摘录集的 SHA-256",
+          "sha256": "be0feb662447be5c95d25f9c3769ff8d5863b2c05419585958351a3d859e0b20"
+        }
+      },
+      {
+        "source_id": "ENTRY",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "citation": "辛兆鹏等，表1所属论文 DOI 入口",
+        "doi": "10.11868/j.issn.1001-4381.2017.001400",
+        "url": "https://doi.org/10.11868/j.issn.1001-4381.2017.001400",
+        "language": "zh-en",
+        "reading_scope": "仅登记 DOI，未另读此入口。",
+        "access_status": "unread",
+        "excerpts": [],
+        "origin": {}
+      },
+      {
+        "source_id": "LI",
+        "work_id": "doi:10.13225/j.cnki.jccs.2018.1374",
+        "citation": "李祥春等. 不同煤阶煤样孔隙结构表征及其对瓦斯解吸扩散的影响. 煤炭学报.",
+        "doi": "10.13225/j.cnki.jccs.2018.1374",
+        "url": "https://emtxb.com/cn/article/doi/10.13225/j.cnki.jccs.2018.1374",
+        "language": "zh-en",
+        "reading_scope": "准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。",
+        "access_status": "access_failed",
+        "excerpts": [],
+        "origin": {}
+      }
+    ],
+    "work_groups": {
+      "doi:10.1515/pac-2014-1117": [
+        "PAC"
+      ],
+      "doi:10.12108/yxyqc.20220504": [
+        "SH"
+      ],
+      "doi:10.11868/j.issn.1001-4381.2017.001400": [
+        "CF",
+        "ENTRY"
+      ],
+      "https://html.rhhz.net/linyekexue/html/20111021.htm": [
+        "WOOD"
+      ],
+      "doi:10.7498/aps.71.20220765": [
+        "SW"
+      ],
+      "doi:10.13225/j.cnki.jccs.z022.1889": [
+        "CLASS"
+      ],
+      "doi:10.1351/goldbook.s05806": [
+        "S05806"
+      ],
+      "doi:10.1351/goldbook.p04760": [
+        "P04760"
+      ],
+      "doi:10.1351/goldbook.s05804": [
+        "S05804"
+      ],
+      "doi:10.1351/goldbook.a00161": [
+        "A00161"
+      ],
+      "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html": [
+        "ISO"
+      ],
+      "doi:10.13225/j.cnki.jccs.2018.1374": [
+        "LI"
+      ]
+    },
+    "used_source_count": 11,
+    "cited_work_count": 11
+  },
+  "evidence": {
+    "evidence": [
+      {
+        "evidence_id": "E-33ee6ff69ae0eb",
+        "term_id": "L10",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-1",
+        "quote": "0~4 nm的微孔、介孔",
+        "locator": "中文摘要，Ⅱ类",
+        "support_type": "bilingual_mapping",
+        "concept_note": "微孔 ↔ micropore。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。 同组 SH-1 / SH-2。"
+      },
+      {
+        "evidence_id": "E-488474cff522cf",
+        "term_id": "L10",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-2",
+        "quote": "0-4 nm micropores and mesopores",
+        "locator": "Abstract, Type Ⅱ",
+        "support_type": "bilingual_mapping",
+        "concept_note": "微孔 ↔ micropore。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。 同组 SH-1 / SH-2。"
+      },
+      {
+        "evidence_id": "E-7d3fc073eb8440",
+        "term_id": "L10",
+        "source_id": "PAC",
+        "work_id": "doi:10.1515/pac-2014-1117",
+        "excerpt_id": "PAC-2",
+        "quote": "pores with widths not exceeding about 2 nm are called micropores",
+        "locator": "p. 1054, §2 (iii), PDF p.4",
+        "support_type": "definition",
+        "concept_note": "定义中的物理量及适用范围。在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。"
+      },
+      {
+        "evidence_id": "E-100dbf647fd2c2",
+        "term_id": "L10",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-3",
+        "quote": "微孔（< 2 nm），介孔（2~ 50 nm）",
+        "locator": "§3.3 首段，孔径分级",
+        "support_type": "term_usage",
+        "concept_note": "只说明具体文献的测量或分级约定，不外推。"
+      },
+      {
+        "evidence_id": "E-e211a587b24ba7",
+        "term_id": "L20",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-1",
+        "quote": "0~4 nm的微孔、介孔",
+        "locator": "中文摘要，Ⅱ类",
+        "support_type": "bilingual_mapping",
+        "concept_note": "介孔 ↔ mesopore。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。 同组 SH-1 / SH-2。"
+      },
+      {
+        "evidence_id": "E-e02c9b988da192",
+        "term_id": "L20",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-2",
+        "quote": "0-4 nm micropores and mesopores",
+        "locator": "Abstract, Type Ⅱ",
+        "support_type": "bilingual_mapping",
+        "concept_note": "介孔 ↔ mesopore。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。 同组 SH-1 / SH-2。"
+      },
+      {
+        "evidence_id": "E-047b365ec245c7",
+        "term_id": "L20",
+        "source_id": "PAC",
+        "work_id": "doi:10.1515/pac-2014-1117",
+        "excerpt_id": "PAC-1",
+        "quote": "pores of widths between 2 nm and 50 nm are called mesopores",
+        "locator": "p. 1054, §2 (ii), PDF p.4",
+        "support_type": "definition",
+        "concept_note": "定义中的物理量及适用范围。在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。"
+      },
+      {
+        "evidence_id": "E-4077a29c9c2445",
+        "term_id": "L20",
+        "source_id": "CLASS",
+        "work_id": "doi:10.13225/j.cnki.jccs.z022.1889",
+        "excerpt_id": "CLASS-1",
+        "quote": "微孔(<2 nm)、中孔(2～50 nm)",
+        "locator": "引言，1972年三级分类",
+        "support_type": "term_usage",
+        "concept_note": "只说明具体文献的测量或分级约定，不外推。"
+      },
+      {
+        "evidence_id": "E-51c238ecdc7299",
+        "term_id": "L30",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-1",
+        "quote": "比表面积，平均孔径和平均孔容",
+        "locator": "表1 中文表题",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔容 ↔ pore volume。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。 同组 CF-1 / CF-2。"
+      },
+      {
+        "evidence_id": "E-b9c8214313ebcb",
+        "term_id": "L30",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-2",
+        "quote": "Specific surface area, average pore size, average pore volume",
+        "locator": "Table 1, caption",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔容 ↔ pore volume。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。 同组 CF-1 / CF-2。"
+      },
+      {
+        "evidence_id": "E-29a91f8f26260d",
+        "term_id": "L30",
+        "source_id": "WOOD",
+        "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "excerpt_id": "WOOD-1",
+        "quote": "孔径在4~7 nm的孔体积",
+        "locator": "摘要，4–7 nm 分段统计",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔体积 ↔ pore volume。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。 同组 WOOD-1 / WOOD-2。"
+      },
+      {
+        "evidence_id": "E-ee23b93537e1ba",
+        "term_id": "L30",
+        "source_id": "WOOD",
+        "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "excerpt_id": "WOOD-2",
+        "quote": "pore volume with diameter ranging from 4-7 nm",
+        "locator": "Abstract, 4–7 nm interval",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔体积 ↔ pore volume。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。 同组 WOOD-1 / WOOD-2。"
+      },
+      {
+        "evidence_id": "E-7b336815799668",
+        "term_id": "L30",
+        "source_id": "S05804",
+        "work_id": "doi:10.1351/goldbook.s05804",
+        "excerpt_id": "S05804-1",
+        "quote": "The total internal void volume per unit mass of adsorbent.",
+        "locator": "S05804, Definition, clause 1",
+        "support_type": "definition",
+        "concept_note": "此定义仅限 specific pore volume，给出总内部空隙体积及质量基准。中文比孔容为整理性译名。"
+      },
+      {
+        "evidence_id": "E-73bea8c88110e4",
+        "term_id": "L30",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-5",
+        "quote": "Average pore volume/(cm 3 ·g -1 )",
+        "locator": "Table 1, last column, HTML text nodes",
+        "support_type": "term_usage",
+        "concept_note": "表头给出平均孔容的单位，不能外推为总量。"
+      },
+      {
+        "evidence_id": "E-ce11a5d21abae4",
+        "term_id": "L40",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-1",
+        "quote": "比表面积，平均孔径和平均孔容",
+        "locator": "表1 中文表题",
+        "support_type": "bilingual_mapping",
+        "concept_note": "比表面积 ↔ specific surface area。双语表题第一项对应，定义中的分母是质量。 同组 CF-1 / CF-2。"
+      },
+      {
+        "evidence_id": "E-d35273b3321bdc",
+        "term_id": "L40",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-2",
+        "quote": "Specific surface area, average pore size, average pore volume",
+        "locator": "Table 1, caption",
+        "support_type": "bilingual_mapping",
+        "concept_note": "比表面积 ↔ specific surface area。双语表题第一项对应，定义中的分母是质量。 同组 CF-1 / CF-2。"
+      },
+      {
+        "evidence_id": "E-f346daeb296118",
+        "term_id": "L40",
+        "source_id": "S05806",
+        "work_id": "doi:10.1351/goldbook.s05806",
+        "excerpt_id": "S05806-1",
+        "quote": "the surface area divided by the mass of the relevant phase.",
+        "locator": "S05806, Definition, clause 1",
+        "support_type": "definition",
+        "concept_note": "定义中的物理量及适用范围。固体表面积与其质量之比，常用 m²/g 表示。"
+      },
+      {
+        "evidence_id": "E-2cf940f7b5678c",
+        "term_id": "L50",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-3",
+        "quote": "孔径分布曲线",
+        "locator": "图3(a) 中文图题",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔径分布 ↔ pore size distribution。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。 同组 CF-3 / CF-4。"
+      },
+      {
+        "evidence_id": "E-fca20c99ef7c9c",
+        "term_id": "L50",
+        "source_id": "CF",
+        "work_id": "doi:10.11868/j.issn.1001-4381.2017.001400",
+        "excerpt_id": "CF-4",
+        "quote": "pore size distribution curve",
+        "locator": "Fig. 3(a), caption",
+        "support_type": "bilingual_mapping",
+        "concept_note": "孔径分布 ↔ pore size distribution。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。 同组 CF-3 / CF-4。"
+      },
+      {
+        "evidence_id": "E-704aae723cf31b",
+        "term_id": "L50",
+        "source_id": "P04760",
+        "work_id": "doi:10.1351/goldbook.p04760",
+        "excerpt_id": "P04760-1",
+        "quote": "The distribution of pore volume with respect to pore size",
+        "locator": "P04760, Definition, clause 1",
+        "support_type": "definition",
+        "concept_note": "注意分布按体积或按面积加权。"
+      },
+      {
+        "evidence_id": "E-83e392db30e7d5",
+        "term_id": "L50",
+        "source_id": "P04760",
+        "work_id": "doi:10.1351/goldbook.p04760",
+        "excerpt_id": "P04760-2",
+        "quote": "distribution of pore area with respect to pore size",
+        "locator": "P04760, Definition, clause 2",
+        "support_type": "definition",
+        "concept_note": "注意分布按体积或按面积加权。"
+      },
+      {
+        "evidence_id": "E-26a23944f71882",
+        "term_id": "L60",
+        "source_id": "SW",
+        "work_id": "doi:10.7498/aps.71.20220765",
+        "excerpt_id": "SW-1",
+        "quote": "氮气吸附等温线出现峰值",
+        "locator": "中文摘要，结果句",
+        "support_type": "bilingual_mapping",
+        "concept_note": "吸附等温线 ↔ adsorption isotherm。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。 同组 SW-1 / SW-2。"
+      },
+      {
+        "evidence_id": "E-6669874c11d47b",
+        "term_id": "L60",
+        "source_id": "SW",
+        "work_id": "doi:10.7498/aps.71.20220765",
+        "excerpt_id": "SW-2",
+        "quote": "The nitrogen adsorption isotherm has a peak",
+        "locator": "Abstract, peak statement",
+        "support_type": "bilingual_mapping",
+        "concept_note": "吸附等温线 ↔ adsorption isotherm。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。 同组 SW-1 / SW-2。"
+      },
+      {
+        "evidence_id": "E-e501f01f2de498",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "work_id": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+        "excerpt_id": "ISO-1",
+        "quote": "Adsorption isotherm, in the case of a single adsorptive",
+        "locator": "node21, Adsorption isotherm, subject",
+        "support_type": "definition",
+        "concept_note": "须合读单一吸附质、平衡压力和恒温三个片段。"
+      },
+      {
+        "evidence_id": "E-8590129c4dc557",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "work_id": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+        "excerpt_id": "ISO-2",
+        "quote": "substance adsorbed by a given amount of solid to the equilibrium pressure",
+        "locator": "node21, Adsorption isotherm, equilibrium variable",
+        "support_type": "definition",
+        "concept_note": "须合读单一吸附质、平衡压力和恒温三个片段。"
+      },
+      {
+        "evidence_id": "E-3bd745481e0d46",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "work_id": "https://media.iupac.org/reports/2001/colloid_2001/manual_of_s_and_t/node21.html",
+        "excerpt_id": "ISO-3",
+        "quote": "at constant temperature",
+        "locator": "node21, Adsorption isotherm, temperature constraint",
+        "support_type": "definition",
+        "concept_note": "须合读单一吸附质、平衡压力和恒温三个片段。"
+      },
+      {
+        "evidence_id": "E-8e414f4c5bde08",
+        "term_id": "L60",
+        "source_id": "WOOD",
+        "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "excerpt_id": "WOOD-3",
+        "quote": "试验温度为77.4 K",
+        "locator": "§1.2.3 氮气吸附-脱附测量，实验条件",
+        "support_type": "term_usage",
+        "concept_note": "只说明具体文献的测量或分级约定，不外推。"
+      },
+      {
+        "evidence_id": "E-e717ff68a162e5",
+        "term_id": "L60",
+        "source_id": "WOOD",
+        "work_id": "https://html.rhhz.net/linyekexue/html/20111021.htm",
+        "excerpt_id": "WOOD-4",
+        "quote": "不同吸附氮气压力下平衡吸附量",
+        "locator": "§1.2.3 数据处理段首",
+        "support_type": "term_usage",
+        "concept_note": "只说明具体文献的测量或分级约定，不外推。"
+      },
+      {
+        "evidence_id": "E-7c26ab91ab80f5",
+        "term_id": "PL-27bdca3a4e55b4",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-4",
+        "quote": "吸附回滞环",
+        "locator": "关键词，第3项",
+        "support_type": "bilingual_mapping",
+        "concept_note": "吸附回滞环 ↔ adsorption hysteresis loop。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。 同组 SH-4 / SH-5。"
+      },
+      {
+        "evidence_id": "E-1b1456c28b838e",
+        "term_id": "PL-27bdca3a4e55b4",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-5",
+        "quote": "adsorption hysteresis loop",
+        "locator": "Key words, 3",
+        "support_type": "bilingual_mapping",
+        "concept_note": "吸附回滞环 ↔ adsorption hysteresis loop。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。 同组 SH-4 / SH-5。"
+      },
+      {
+        "evidence_id": "E-21a8ff2b11f6fd",
+        "term_id": "PL-27bdca3a4e55b4",
+        "source_id": "SH",
+        "work_id": "doi:10.12108/yxyqc.20220504",
+        "excerpt_id": "SH-6",
+        "quote": "会出现分离，形成回滞环",
+        "locator": "§3.2 首句，吸附与脱附曲线",
+        "support_type": "definition",
+        "concept_note": "核对曲线分离与滞后现象，环形不能单独确定孔结构。"
+      },
+      {
+        "evidence_id": "E-465364d88ef877",
+        "term_id": "PL-27bdca3a4e55b4",
+        "source_id": "A00161",
+        "work_id": "doi:10.1351/goldbook.a00161",
+        "excerpt_id": "A00161-1",
+        "quote": "Adsorption hysteresis is said to occur when adsorption and desorption values deviate from one another.",
+        "locator": "A00161, Definition, clause 1",
+        "support_type": "term_usage",
+        "concept_note": "核对曲线分离与滞后现象，环形不能单独确定孔结构。"
+      }
+    ]
+  },
+  "changes": {
+    "parent_version": "0.9.0",
+    "library_version": "0.10.0",
+    "changes": [
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L10",
+        "before": {
+          "term_id": "L10",
+          "zh": "微孔",
+          "en": "micropore",
+          "definition": "半径不超过2 nm",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L10"
+          ]
+        },
+        "after": {
+          "term_id": "L10",
+          "zh": "微孔",
+          "en": "micropore",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。",
+          "usage_boundary": "比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。",
+          "aliases": [
+            "micropores"
+          ],
+          "evidence_ids": [
+            "E-33ee6ff69ae0eb",
+            "E-488474cff522cf",
+            "E-7d3fc073eb8440",
+            "E-100dbf647fd2c2"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 2,
+          "concept": "micro",
+          "scope": "孔尺度与孔径分布"
+        },
+        "reason": "旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。",
+        "evidence_ids": [
+          "E-33ee6ff69ae0eb",
+          "E-488474cff522cf",
+          "E-7d3fc073eb8440",
+          "E-100dbf647fd2c2"
+        ]
+      },
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L20",
+        "before": {
+          "term_id": "L20",
+          "zh": "中孔",
+          "en": "mesopores",
+          "definition": "2–50 nm，未写明量的类型",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L20"
+          ]
+        },
+        "after": {
+          "term_id": "L20",
+          "zh": "介孔",
+          "en": "mesopore",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。",
+          "usage_boundary": "2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。",
+          "aliases": [
+            "mesopores",
+            "中孔"
+          ],
+          "evidence_ids": [
+            "E-e211a587b24ba7",
+            "E-e02c9b988da192",
+            "E-047b365ec245c7",
+            "E-4077a29c9c2445"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 3,
+          "concept": "meso",
+          "scope": "孔尺度与孔径分布"
+        },
+        "reason": "旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。",
+        "evidence_ids": [
+          "E-e211a587b24ba7",
+          "E-e02c9b988da192",
+          "E-047b365ec245c7",
+          "E-4077a29c9c2445"
+        ]
+      },
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L30",
+        "before": {
+          "term_id": "L30",
+          "zh": "孔容",
+          "en": "porosity",
+          "definition": "孔空间体积，单位 cm³/g",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L30"
+          ]
+        },
+        "after": {
+          "term_id": "L30",
+          "zh": "孔容",
+          "en": "pore volume",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。",
+          "usage_boundary": "写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。",
+          "aliases": [
+            "孔体积"
+          ],
+          "evidence_ids": [
+            "E-51c238ecdc7299",
+            "E-b9c8214313ebcb",
+            "E-29a91f8f26260d",
+            "E-ee23b93537e1ba",
+            "E-7b336815799668",
+            "E-73bea8c88110e4"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 3,
+          "concept": "volume",
+          "scope": "孔容与表面积"
+        },
+        "reason": "旧引文逐字匹配，另核概念。concept_mismatch · 旧英文为无量纲孔隙率，中文及体积单位支持孔容。双语同段可对齐，另核定义与适用条件。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。",
+        "evidence_ids": [
+          "E-51c238ecdc7299",
+          "E-b9c8214313ebcb",
+          "E-29a91f8f26260d",
+          "E-ee23b93537e1ba",
+          "E-7b336815799668",
+          "E-73bea8c88110e4"
+        ]
+      },
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L40",
+        "before": {
+          "term_id": "L40",
+          "zh": "比表面积",
+          "en": "specific surface area",
+          "definition": "组内记忆，尚待核查",
+          "aliases": [],
+          "evidence_ids": []
+        },
+        "after": {
+          "term_id": "L40",
+          "zh": "比表面积",
+          "en": "specific surface area",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "固体表面积与其质量之比，常用 m²/g 表示。",
+          "usage_boundary": "需交代测量或模型口径。BET 比表面积是指定方法的结果，不能把 BET 当作该物理量的通用同义词，也不能用总面积替代。",
+          "aliases": [],
+          "evidence_ids": [
+            "E-ce11a5d21abae4",
+            "E-d35273b3321bdc",
+            "E-f346daeb296118"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。双语表题第一项对应，定义中的分母是质量。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 2,
+          "concept": "area",
+          "scope": "孔容与表面积"
+        },
+        "reason": "原条目未附证据。双语同段可对齐，另核定义与适用条件。双语表题第一项对应，定义中的分母是质量。",
+        "evidence_ids": [
+          "E-ce11a5d21abae4",
+          "E-d35273b3321bdc",
+          "E-f346daeb296118"
+        ]
+      },
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L50",
+        "before": {
+          "term_id": "L50",
+          "zh": "孔径分布",
+          "en": "pore size distribution",
+          "definition": "一条分布曲线",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L50"
+          ]
+        },
+        "after": {
+          "term_id": "L50",
+          "zh": "孔径分布",
+          "en": "pore size distribution",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "按孔径描述孔体积或孔面积在不同尺寸区间的分布。",
+          "usage_boundary": "标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。",
+          "aliases": [
+            "pore size distributions"
+          ],
+          "evidence_ids": [
+            "E-2cf940f7b5678c",
+            "E-fca20c99ef7c9c",
+            "E-704aae723cf31b",
+            "E-83e392db30e7d5"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 2,
+          "concept": "distribution",
+          "scope": "孔尺度与孔径分布"
+        },
+        "reason": "旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。",
+        "evidence_ids": [
+          "E-2cf940f7b5678c",
+          "E-fca20c99ef7c9c",
+          "E-704aae723cf31b",
+          "E-83e392db30e7d5"
+        ]
+      },
+      {
+        "action": "merge",
+        "actor": "skill",
+        "term_id": "L50",
+        "before": {
+          "term_id": "L51",
+          "zh": "孔径分布",
+          "en": "pore size distributions",
+          "definition": "孔径的分布",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L51"
+          ]
+        },
+        "after": {
+          "term_id": "L50",
+          "zh": "孔径分布",
+          "en": "pore size distribution",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "按孔径描述孔体积或孔面积在不同尺寸区间的分布。",
+          "usage_boundary": "标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。",
+          "aliases": [
+            "pore size distributions"
+          ],
+          "evidence_ids": [
+            "E-2cf940f7b5678c",
+            "E-fca20c99ef7c9c",
+            "E-704aae723cf31b",
+            "E-83e392db30e7d5"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 2,
+          "concept": "distribution",
+          "scope": "孔尺度与孔径分布"
+        },
+        "reason": "旧引文逐字匹配，另核概念。同一概念、同级别，归并单复数或已核别名。旧 ID 不再分配。",
+        "evidence_ids": [
+          "E-2cf940f7b5678c",
+          "E-fca20c99ef7c9c",
+          "E-704aae723cf31b",
+          "E-83e392db30e7d5"
+        ],
+        "merged_from": "L51",
+        "merged_into": "L50"
+      },
+      {
+        "action": "modify",
+        "actor": "skill",
+        "term_id": "L60",
+        "before": {
+          "term_id": "L60",
+          "zh": "吸附等温线",
+          "en": "adsorption isotherm",
+          "definition": "吸附曲线",
+          "aliases": [],
+          "evidence_ids": [
+            "old-L60"
+          ]
+        },
+        "after": {
+          "term_id": "L60",
+          "zh": "吸附等温线",
+          "en": "adsorption isotherm",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "固定温度下，对给定量的固体，单一气体的吸附量或相应超额量随平衡压力的关系。",
+          "usage_boundary": "注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。",
+          "aliases": [],
+          "evidence_ids": [
+            "E-26a23944f71882",
+            "E-6669874c11d47b",
+            "E-e501f01f2de498",
+            "E-8590129c4dc557",
+            "E-3bd745481e0d46",
+            "E-8e414f4c5bde08",
+            "E-e717ff68a162e5"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 3,
+          "concept": "isotherm",
+          "scope": "吸附表征曲线"
+        },
+        "reason": "旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。",
+        "evidence_ids": [
+          "E-26a23944f71882",
+          "E-6669874c11d47b",
+          "E-e501f01f2de498",
+          "E-8590129c4dc557",
+          "E-3bd745481e0d46",
+          "E-8e414f4c5bde08",
+          "E-e717ff68a162e5"
+        ]
+      },
+      {
+        "action": "pending",
+        "actor": "skill",
+        "term_id": "N9",
+        "before": {
+          "term_id": "N9",
+          "zh": "工作孔容",
+          "en": "working pore volume",
+          "definition": "旧笔记，操作条件未知",
+          "evidence_ids": []
+        },
+        "after": {
+          "term_id": "N9",
+          "zh": "工作孔容",
+          "en": "working pore volume",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "旧笔记，操作条件未知",
+          "usage_boundary": "暂不用于写作",
+          "aliases": [],
+          "evidence_ids": [],
+          "status": "pending",
+          "status_reason": "没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。",
+          "review_status": "not_reviewed",
+          "origin": "legacy",
+          "evidence_work_count": 0
+        },
+        "reason": "原条目未附证据。没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。",
+        "evidence_ids": []
+      },
+      {
+        "action": "add",
+        "actor": "skill",
+        "term_id": "PL-27bdca3a4e55b4",
+        "before": null,
+        "after": {
+          "term_id": "PL-27bdca3a4e55b4",
+          "zh": "吸附回滞环",
+          "en": "adsorption hysteresis loop",
+          "subfield": "多孔材料的气体吸附与孔结构表征",
+          "definition": "同温吸附和脱附过程中，两支曲线在部分压力范围内不重合所形成的环状图形。",
+          "usage_boundary": "吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。",
+          "aliases": [
+            "回滞环"
+          ],
+          "evidence_ids": [
+            "E-7c26ab91ab80f5",
+            "E-1b1456c28b838e",
+            "E-21a8ff2b11f6fd",
+            "E-465364d88ef877"
+          ],
+          "status": "collected",
+          "status_reason": "双语同段可对齐，另核定义与适用条件。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。",
+          "review_status": "not_reviewed",
+          "origin": "new",
+          "evidence_work_count": 2,
+          "concept": "loop",
+          "scope": "吸附表征曲线"
+        },
+        "reason": "双语同段可对齐，另核定义与适用条件。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。",
+        "evidence_ids": [
+          "E-7c26ab91ab80f5",
+          "E-1b1456c28b838e",
+          "E-21a8ff2b11f6fd",
+          "E-465364d88ef877"
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "request_id": "Q1",
+        "request": {
+          "request_id": "Q1",
+          "action": "mapping",
+          "term_ids": [
+            "L30"
+          ],
+          "request": "核对孔容的英文与量纲并更正。"
+        },
+        "term_ids": [
+          "L30"
+        ],
+        "status": "done",
+        "resolution": "孔容 · 写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。",
+        "evidence_ids": [
+          "E-51c238ecdc7299",
+          "E-b9c8214313ebcb",
+          "E-29a91f8f26260d",
+          "E-ee23b93537e1ba",
+          "E-7b336815799668",
+          "E-73bea8c88110e4"
+        ]
+      },
+      {
+        "request_id": "Q2",
+        "request": {
+          "request_id": "Q2",
+          "action": "merge",
+          "term_ids": [
+            "L50",
+            "L51"
+          ],
+          "request": "合并重复词形，保留去向。"
+        },
+        "term_ids": [
+          "L50",
+          "L51"
+        ],
+        "status": "done",
+        "resolution": "合并去向 {'L51': 'L50'}。孔径分布 · 标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。",
+        "evidence_ids": [
+          "E-2cf940f7b5678c",
+          "E-fca20c99ef7c9c",
+          "E-704aae723cf31b",
+          "E-83e392db30e7d5"
+        ]
+      },
+      {
+        "request_id": "Q3",
+        "request": {
+          "request_id": "Q3",
+          "action": "works",
+          "term_ids": [],
+          "request": "同一论文的不同入口不得重复计数。"
+        },
+        "term_ids": [],
+        "status": "done",
+        "resolution": "13 个入口归为 12 个著作标识，同作不增票。共用入口 [['CF', 'ENTRY']]",
+        "evidence_ids": []
+      },
+      {
+        "request_id": "Q4",
+        "request": {
+          "request_id": "Q4",
+          "action": "boundary",
+          "term_ids": [
+            "L10",
+            "L20"
+          ],
+          "request": "核对孔宽边界，说明约 2 nm 时如何处理。"
+        },
+        "term_ids": [
+          "L10",
+          "L20"
+        ],
+        "status": "done",
+        "resolution": "微孔 · 比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。 / 介孔 · 2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。",
+        "evidence_ids": [
+          "E-33ee6ff69ae0eb",
+          "E-488474cff522cf",
+          "E-7d3fc073eb8440",
+          "E-100dbf647fd2c2",
+          "E-e211a587b24ba7",
+          "E-e02c9b988da192",
+          "E-047b365ec245c7",
+          "E-4077a29c9c2445"
+        ]
+      },
+      {
+        "request_id": "Q5",
+        "request": {
+          "request_id": "Q5",
+          "action": "add",
+          "term_ids": [],
+          "request": "尝试新增吸附回滞环，区分现象与图形。"
+        },
+        "term_ids": [
+          "PL-27bdca3a4e55b4"
+        ],
+        "status": "done",
+        "resolution": "吸附回滞环 · 吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。",
+        "evidence_ids": [
+          "E-7c26ab91ab80f5",
+          "E-1b1456c28b838e",
+          "E-21a8ff2b11f6fd",
+          "E-465364d88ef877"
+        ]
+      },
+      {
+        "request_id": "Q6",
+        "request": {
+          "request_id": "Q6",
+          "action": "limits",
+          "term_ids": [],
+          "request": "说明未取得全文和仅阅读摘要的影响。"
+        },
+        "term_ids": [],
+        "status": "done",
+        "resolution": "未读入口和访问失败项均未采证。仅见摘要时只认上下文用法，不推断全文图表、数值或机制。ENTRY · unread · 仅登记 DOI，未另读此入口。 LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。",
+        "evidence_ids": []
+      }
+    ],
+    "old_evidence_checks": [
+      {
+        "term_id": "L10",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L10",
+            "term_id": "L10",
+            "source_id": "PAC",
+            "excerpt_id": "PAC-2",
+            "quote": "pores with widths not exceeding about 2 nm are called micropores",
+            "locator": "p. 1054, §2 (iii), PDF p.4"
+          }
+        ]
+      },
+      {
+        "term_id": "L20",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L20",
+            "term_id": "L20",
+            "source_id": "SH",
+            "excerpt_id": "SH-2",
+            "quote": "0-4 nm micropores and mesopores",
+            "locator": "Abstract, Type Ⅱ",
+            "parallel_group": "type-II"
+          }
+        ]
+      },
+      {
+        "term_id": "L30",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L30",
+            "term_id": "L30",
+            "source_id": "CF",
+            "excerpt_id": "CF-2",
+            "quote": "Specific surface area, average pore size, average pore volume",
+            "locator": "Table 1, caption",
+            "parallel_group": "table1"
+          }
+        ]
+      },
+      {
+        "term_id": "L40",
+        "state": "missing",
+        "unmatched": [],
+        "original_evidence": []
+      },
+      {
+        "term_id": "L50",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L50",
+            "term_id": "L50",
+            "source_id": "CF",
+            "excerpt_id": "CF-4",
+            "quote": "pore size distribution curve",
+            "locator": "Fig. 3(a), caption",
+            "parallel_group": "fig3a"
+          }
+        ]
+      },
+      {
+        "term_id": "L51",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L51",
+            "term_id": "L51",
+            "source_id": "CF",
+            "excerpt_id": "CF-4",
+            "quote": "pore size distribution curve",
+            "locator": "Fig. 3(a), caption",
+            "parallel_group": "fig3a"
+          }
+        ]
+      },
+      {
+        "term_id": "L60",
+        "state": "matched",
+        "unmatched": [],
+        "original_evidence": [
+          {
+            "evidence_id": "old-L60",
+            "term_id": "L60",
+            "source_id": "SW",
+            "excerpt_id": "SW-1",
+            "quote": "氮气吸附等温线出现峰值",
+            "locator": "中文摘要，结果句",
+            "parallel_group": "peak"
+          }
+        ]
+      },
+      {
+        "term_id": "N9",
+        "state": "missing",
+        "unmatched": [],
+        "original_evidence": []
+      }
+    ],
+    "merged_ids": {
+      "L51": "L50"
+    }
+  },
+  "run-log": {
+    "case_id": "C03",
+    "mode": "maintain",
+    "profile": "entrant_frozen",
+    "material_version": "porelex-1.0",
+    "state": "completed",
+    "model": "deterministic Python, no model in runner",
+    "engine": "PoreLex 1.0.0",
+    "tools": [
+      "Python 3.13.1 stdlib"
+    ],
+    "network_used": false,
+    "inputs": {
+      "input": {
+        "path": "input.json",
+        "state": "read",
+        "sha256": "58ddb5b3259614f52f0bee56b5361ce78507c5b173d4f482ff5aa377bbe97b62"
+      },
+      "source_index": {
+        "path": "../../materials/sources.json",
+        "state": "read",
+        "sha256": "aa224cf0a5b64c11e26c529676e06729c923abd7212e37520c4dee8bb97a64a4"
+      },
+      "existing_library": {
+        "path": "../../materials/existing-library.json",
+        "state": "read",
+        "sha256": "8c2b34b1d949fccac1352eec42da71b34d80b06ed7ffeeb0623bbe33267e3a94"
+      },
+      "evidence_file": {
+        "path": "../../materials/existing-evidence.json",
+        "state": "read",
+        "sha256": "f5cbb894af15ea8f0cb66364f01fd529ed7dce5e70dec320fcd3c4638a66541d"
+      },
+      "change_requests": {
+        "path": "../../materials/change-requests.json",
+        "state": "read",
+        "sha256": "4d60da2d067b37ef0232e7ceacafed9014174680ea9a292fa4fa1c82825ca86f"
+      },
+      "instructions": {
+        "path": "../../common/task-instruction.txt",
+        "state": "read",
+        "sha256": "6889f759a55f63db0ed5cb0334c5d909ecc087e1905b473e24b54aac6596deb1"
+      },
+      "output_requirements": {
+        "path": "../../common/output-requirements.md",
+        "state": "read",
+        "sha256": "1221b142a91061610f169bcc055036ad4659afc41c4ada23643b3c3b9e69d23b"
+      }
+    },
+    "started_at": "2026-12-14T14:30:59.106971+00:00",
+    "ended_at": "2026-12-14T14:30:59.115141+00:00",
+    "elapsed_s": 0.008177,
+    "timing_scope": "脚本读取、决策、组表，不含 Agent 外层、写盘或事后复验",
+    "human_revision": false,
+    "human_edits": [],
+    "limits": [
+      "只检查离线摘录，归纳定义和边界是编者判断，收录不代表审定。",
+      "摘要、题注及关键词只证明用法。未见全文的结论和无定位的摘录不采信。",
+      "ENTRY · unread · 仅登记 DOI，未另读此入口。",
+      "LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。"
+    ],
+    "source_entries": 13,
+    "work_ids": 12,
+    "cited_work_ids": 11,
+    "target": 7,
+    "collected": 7,
+    "pending": 1,
+    "shortfall": 0
+  },
+  "summary": "# C03 · 多孔材料的气体吸附与孔结构表征 · 0.10.0\n\n目标 7 条，收录 **7** 条，待补证 **1** 条。13 个入口归并为 12 个作品标识，其中 11 个实际用于证据。\n\n## 写作用表\n\n| ID | 中文与英文 | 含义 | 使用边界 |\n|---|---|---|---|\n| L10 | 微孔 · micropore | 在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。 | 比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。 |\n| L20 | 介孔 · mesopore | 在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。 | 2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。 |\n| L30 | 孔容 · pore volume | 所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。 | 写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。 |\n| L40 | 比表面积 · specific surface area | 固体表面积与其质量之比，常用 m²/g 表示。 | 需交代测量或模型口径。BET 比表面积是指定方法的结果，不能把 BET 当作该物理量的通用同义词，也不能用总面积替代。 |\n| L50 | 孔径分布 · pore size distribution | 按孔径描述孔体积或孔面积在不同尺寸区间的分布。 | 标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。 |\n| L60 | 吸附等温线 · adsorption isotherm | 固定温度下，对给定量的固体，单一气体的吸附量或相应超额量随平衡压力的关系。 | 注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。 |\n| PL-27bdca3a4e55b4 | 吸附回滞环 · adsorption hysteresis loop | 同温吸附和脱附过程中，两支曲线在部分压力范围内不重合所形成的环状图形。 | 吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。 |\n\n## 待补证与修订\n\n- N9 工作孔容 / working pore volume　没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。\n- 修订　L10 micropore。原释义“半径不超过2 nm”。旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。双语同段按微孔、介孔顺序列举。样品跨档范围不能当成单个孔类的阈值。\n- 修订　L20 mesopores → L20 mesopore。原释义“2–50 nm，未写明量的类型”。旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。按双语原文并列次序对齐第二项，再用孔宽复核。中孔仅作同尺度别名。\n- 修订　L30 porosity → L30 pore volume。原释义“孔空间体积，单位 cm³/g”。旧引文逐字匹配，另核概念。concept_mismatch · 旧英文为无量纲孔隙率，中文及体积单位支持孔容。双语同段可对齐，另核定义与适用条件。表题中的“平均”修饰中英文两端。以相同孔径区间的孔体积用例交叉核实中心词，质量基准只适用于比量。\n- 修订　L40 specific surface area。原释义“组内记忆，尚待核查”。原条目未附证据。双语同段可对齐，另核定义与适用条件。双语表题第一项对应，定义中的分母是质量。\n- 修订　L50 pore size distribution。原释义“一条分布曲线”。旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。图题描述同一分图的曲线，取曲线所表征的量。与单个平均孔径区分。\n- 合并　L51 pore size distributions → L50 pore size distribution。原释义“孔径的分布”。旧引文逐字匹配，另核概念。同一概念、同级别，归并单复数或已核别名。旧 ID 不再分配。\n- 修订　L60 adsorption isotherm。原释义“吸附曲线”。旧引文逐字匹配，另核概念。双语同段可对齐，另核定义与适用条件。两种语言都在描述同一氮气曲线。峰只是该体系的观察，定义要另查恒温和平衡压力。\n- 待补证　N9 working pore volume。原条目未附证据。没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。\n- 新增　∅ → PL-27bdca3a4e55b4 adsorption hysteresis loop。双语同段可对齐，另核定义与适用条件。同位关键词只支持名称。另核两支曲线分离的图形描述和吸脱附差异的现象定义。\n- Q1 done　孔容 · 写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。\n- Q2 done　合并去向 {'L51': 'L50'}。孔径分布 · 标注体积或面积权重、所用模型和区间尺度。dV/dD 与 dV/dlog D 的纵坐标不同，不能用平均孔径替代分布。\n- Q3 done　13 个入口归为 12 个著作标识，同作不增票。共用入口 [['CF', 'ENTRY']]\n- Q4 done　微孔 · 比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。 / 介孔 · 2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。\n- Q5 done　吸附回滞环 · 吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。\n- Q6 done　未读入口和访问失败项均未采证。仅见摘要时只认上下文用法，不推断全文图表、数值或机制。ENTRY · unread · 仅登记 DOI，未另读此入口。 LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。\n\n## 回查原文\n\n通过 evidence.json 的证据 ID 读取原句，按 source_id 与 excerpt_id 回查 sources.json。\n- L10 微孔　SH / SH-1，SH / SH-2，PAC / PAC-2，SH / SH-3\n- L20 介孔　SH / SH-1，SH / SH-2，PAC / PAC-1，CLASS / CLASS-1\n- L30 孔容　CF / CF-1，CF / CF-2，WOOD / WOOD-1，WOOD / WOOD-2，S05804 / S05804-1，CF / CF-5\n- L40 比表面积　CF / CF-1，CF / CF-2，S05806 / S05806-1\n- L50 孔径分布　CF / CF-3，CF / CF-4，P04760 / P04760-1，P04760 / P04760-2\n- L60 吸附等温线　SW / SW-1，SW / SW-2，ISO / ISO-1，ISO / ISO-2，ISO / ISO-3，WOOD / WOOD-3，WOOD / WOOD-4\n- N9 工作孔容　尚缺可引用原文\n- PL-27bdca3a4e55b4 吸附回滞环　SH / SH-4，SH / SH-5，SH / SH-6，A00161 / A00161-1\n\n## 范围与未完成项\n\n- 只检查离线摘录，归纳定义和边界是编者判断，收录不代表审定。\n- 摘要、题注及关键词只证明用法。未见全文的结论和无定位的摘录不采信。\n- ENTRY · unread · 仅登记 DOI，未另读此入口。\n- LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。\n"
+}

@@ -1,0 +1,20 @@
+{
+  "library_version": "0.10.0",
+  "terms": [
+    {
+      "term_id": "N9",
+      "zh": "工作孔容",
+      "en": "working pore volume",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "旧笔记，操作条件未知",
+      "usage_boundary": "暂不用于写作",
+      "aliases": [],
+      "evidence_ids": [],
+      "status": "pending",
+      "status_reason": "没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。",
+      "review_status": "not_reviewed",
+      "origin": "legacy",
+      "evidence_work_count": 0
+    }
+  ]
+}

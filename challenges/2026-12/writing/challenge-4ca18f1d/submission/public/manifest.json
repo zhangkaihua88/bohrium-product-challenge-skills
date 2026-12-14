@@ -1,0 +1,17 @@
+{
+  "version": "porelex-1.0",
+  "frozen_utc": "2026-12-14T14:01:33.650748+00:00",
+  "origin": "Entrant task. Common instructions and input structure from ARMI:2612.000035v8. Reference materials prepared before offline runs.",
+  "sha256": {
+    "cases/C01/input.json": "a6331ba78067ad0a470dec4f6163c7e82a4d2d0935beb5e6fa41a012ba4ac926",
+    "cases/C02/input.json": "3a9374fc24d35158c6413b6ccdeb75f5d2b055a28ea6f0228d85307cedf8b58f",
+    "cases/C03/input.json": "58ddb5b3259614f52f0bee56b5361ce78507c5b173d4f482ff5aa377bbe97b62",
+    "common/output-requirements.md": "1221b142a91061610f169bcc055036ad4659afc41c4ada23643b3c3b9e69d23b",
+    "common/task-instruction.txt": "6889f759a55f63db0ed5cb0334c5d909ecc087e1905b473e24b54aac6596deb1",
+    "materials/brief.json": "7b3cba50ff3a4c1bc8c500c1a32c5547a7e0528a87d3a2c526d2883a08cba8bb",
+    "materials/change-requests.json": "4d60da2d067b37ef0232e7ceacafed9014174680ea9a292fa4fa1c82825ca86f",
+    "materials/existing-evidence.json": "f5cbb894af15ea8f0cb66364f01fd529ed7dce5e70dec320fcd3c4638a66541d",
+    "materials/existing-library.json": "8c2b34b1d949fccac1352eec42da71b34d80b06ed7ffeeb0623bbe33267e3a94",
+    "materials/sources.json": "aa224cf0a5b64c11e26c529676e06729c923abd7212e37520c4dee8bb97a64a4"
+  }
+}

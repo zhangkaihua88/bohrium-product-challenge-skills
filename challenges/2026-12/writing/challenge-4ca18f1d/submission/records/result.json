@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {
+      "case_id": "C01",
+      "mode": "audit",
+      "state": "completed",
+      "collected": 6,
+      "pending": 1,
+      "cited_work_ids": 10,
+      "shortfall": 0,
+      "output_directory": "C01"
+    },
+    {
+      "case_id": "C02",
+      "mode": "build",
+      "state": "completed",
+      "collected": 6,
+      "pending": 0,
+      "cited_work_ids": 10,
+      "shortfall": 0,
+      "output_directory": "C02"
+    },
+    {
+      "case_id": "C03",
+      "mode": "maintain",
+      "state": "completed",
+      "collected": 7,
+      "pending": 1,
+      "cited_work_ids": 11,
+      "shortfall": 0,
+      "output_directory": "C03"
+    }
+  ],
+  "network_used": false
+}
