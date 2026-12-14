@@ -22,6 +22,7 @@
 | 2026 年 12 月 | 学术写作 | 起草中的冗余防御性表达预防 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-b54a152b-v1.0.0/challenges/2026-12/writing/challenge-b54a152b/submission) |
 | 2026 年 12 月 | 学术写作 | AI 特征是否构成编辑问题 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ai-53cb5f80-v1.0.0/challenges/2026-12/writing/ai-53cb5f80/submission) |
 | 2026 年 12 月 | 学术写作 | 专业领域中英术语库建设 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-4ca18f1d-v1.0.0/challenges/2026-12/writing/challenge-4ca18f1d/submission) |
+| 2026 年 12 月 | 深度研究与文献综述 | 深度研究 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-agent-f8fb8bda-v1.0.0/challenges/2026-12/research/agent-f8fb8bda/submission) |
 | 2026 年 12 月 | 深度研究与文献综述 | 研究前沿与趋势分析 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-073af7d3-v1.0.0/challenges/2026-12/research/challenge-073af7d3/submission) |
 | 2026 年 12 月 | 学术审查 | 论文逻辑与论证审查 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-16d4414d-v1.0.0/challenges/2026-12/review/challenge-16d4414d/submission) |
 | 2026 年 12 月 | 科研绘图 | 文字修正与中英双语排版 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-f2630d48-v1.0.0/challenges/2026-12/scientific-plotting/challenge-f2630d48/submission) |
