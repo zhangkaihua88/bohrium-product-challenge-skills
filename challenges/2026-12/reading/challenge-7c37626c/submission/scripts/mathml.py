@@ -309,7 +309,10 @@ def symbol_occurrences(node):
         if (tag == "mi" and current.get("text")) or upright_run(current):
             record(current, path, role)
             return
-        if tag in {"msub", "msubsup"} and len(kids) in {2, 3} and (kids[0]["tag"] in {"mi","mtext","mover","munder"} or upright_run(kids[0])):
+        base=kids[0] if kids else {}
+        while base.get("tag") in GROUPS and len(base.get("children",[]))==1:
+            base=base["children"][0]
+        if tag in {"msub", "msubsup"} and len(kids) in {2, 3} and (base.get("tag") in {"mi","mtext","mover","munder"} or upright_run(base)):
             record({**current, "tag": "msub", "children": kids[:2]}, path, "indexed_symbol")
             walk(kids[1], path + ".2", "index")
             if len(kids) == 3:
@@ -353,10 +356,6 @@ def transcription_notes(node):
         notes.append("A Greek letter with no distinct standard TeX macro is kept as its Unicode glyph.")
     if "\u2062" in text:
         notes.append("The source's invisible times is rendered as an explicit multiplication dot.")
-    if attrs.keys() & {"displaystyle", "movablelimits", "scriptlevel"}:
-        notes.append("Inspect layout attributes in the original tree; LaTeX records script attachment, not font size.")
-    if tag == "mroot" and len(node.get("children", [])) == 2 and not node["children"][1].get("text") and not node["children"][1].get("children"):
-        notes.append("Empty root index in source; inspect the original before assuming a degree.")
     for child in node.get("children", []):
         notes.extend(transcription_notes(child))
     return list(dict.fromkeys(notes))

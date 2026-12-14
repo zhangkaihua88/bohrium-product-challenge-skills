@@ -10,14 +10,15 @@ from collections import Counter, defaultdict
 from itertools import zip_longest
 from pathlib import Path
 
-from mathml import GREEK, MATH_NS, compact, local, transcribe
+from mathml import MATH_NS, compact, local, transcribe
 
 FORMULA_TAGS = {"disp-formula", "inline-formula", "equation", "formula", "display-formula",
                 "formula-node", "display-equation", "inline-equation", "math-display"}
 PROSE_TAGS = {"p", "para", "paragraph", "caption", "tr", "td", "th", "statement", "abstract",
-              "def-item", "def", "fn", "table-wrap-foot", "list-item"}
+              "def-item","def","fn","table-wrap-foot","definition","note"}
 SECTION_TAGS = {"sec", "section", "app", "boxed-text"}
-ORIGIN_KEYS = ("source-id", "source_id", "source-ref", "source_ref", "original-id", "original_id", "rid")
+ORIGIN_KEYS = ("source-id", "source_id", "source-ref", "source_ref", "original-id", "original_id", "rid",
+               "source-formula-id","source_formula_id","sourceId","source-node-id","source_node_id")
 VISUAL_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".svg", ".gif"}
 TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".tsv"}
 XML_LIMIT = 32 * 1024 * 1024
@@ -30,7 +31,14 @@ def sha(data):
 def read_json(path):
     def reject(value):
         raise ValueError(f"non-finite JSON number: {value}")
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"), parse_constant=reject)
+    def unique(pairs):
+        obj={}
+        for k,v in pairs:
+            if k in obj:
+                raise ValueError(f"duplicate JSON member: {k}")
+            obj[k]=v
+        return obj
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"), parse_constant=reject,object_pairs_hook=unique)
 
 
 def write_json(path, datum):
@@ -53,6 +61,9 @@ def parse_xml(data):
         raise ValueError("XML exceeds 32 MiB; isolate the relevant article or equation first")
     if re.search(br"<!\s*ENTITY\b", data.replace(b"\x00", b""), re.I):
         raise ValueError("entity declarations need an offline, reviewed XML copy")
+    if re.match(br"""^(?:\xef\xbb\xbf)?<\?xml\s+[^?]*encoding\s*=\s*['"]utf8['"]""",data,re.I):
+        data.decode("utf-8-sig",errors="strict")
+        data=re.sub(br"""(encoding\s*=\s*['"])utf8(['"])""",br"\1utf-8\2",data,count=1,flags=re.I)
     return ET.fromstring(data)
 
 
@@ -159,8 +170,8 @@ def scan_xml(data, file):
                               "symbols": [], "issue": "overly deep MathML tree"}
                 node_ids.extend(value.lstrip("#") for name in ORIGIN_KEYS if (value := attr(representation, name)))
                 locator.update(math_xpath=by_node[representation][0], math_id=attr(representation, "id"))
-                locator["nested_ids"] = [attr(n,"id") for n in representation.iter()
-                                         if n is not representation and attr(n,"id")]
+                locator["nested_ids"] = [attr(t,"id") for t in representation.iter()
+                                         if t is not representation and attr(t,"id")]
             key = file + "#" + owner_path
             if len(nodes) > 1:
                 key += f":math[{index}]"
@@ -170,19 +181,14 @@ def scan_xml(data, file):
                 "declared_origin_ids": list(dict.fromkeys(node_ids)), "publisher_tex_siblings": tex,
                 "graphic_references": graphics, **result,
             })
-    # Attach the actual inline objects to their containing prose, including unnamed nodes.
-    # Keep technical placeholders out of the original short quote.
-    by_path = {e["xpath"]: e for e in evidence}
+    containers = {e["xpath"]:e for e in evidence}
     for f in formulas:
-        if f["placement"] != "inline":
-            continue
-        path = f["source"]["xpath"]
-        while "/" in path:
-            path = path.rsplit("/", 1)[0]
-            if path in by_path:
-                by_path[path].setdefault("inline_math", []).append({
-                    "key": f["key"], "id": f["source"]["node_id"] or f["source"].get("math_id"),
-                    "latex": f["latex"], "status": f["transcription"]})
+        location=f["source"]["xpath"]
+        while "/" in location:
+            location=location.rsplit("/",1)[0]
+            if location in containers:
+                containers[location].setdefault("formula_keys",[]).append(f["key"])
+                break
     return formulas, evidence
 
 
@@ -277,52 +283,17 @@ def attach_context(formulas, sections):
     for formula in formulas:
         source = formula["source"]
         ids = {source.get("node_id"), source.get("math_id")} - {None}
-        rows = by_file[source["file"]]
         ids.update(source.get("nested_ids",[]))
+        rows = by_file[source["file"]]
         refs = [r["id"] for r in rows if ids.intersection(r.get("xrefs", []))]
-        # Restrict symbol retrieval to this paper. Matches identify candidates, never definitions.
-        targets = {symbol_key(s["symbol"]) for s in formula["symbols"]}
-        matches = [r for r in rows if any(x["latex"] and symbol_key(x["latex"]) in targets
-                   for x in r.get("inline_math", []))]
-        matches.sort(key=lambda r: (r["section"] != source["section"],
-                                   abs(r["document_order"] - source["document_order"])))
-        formula["inline_match_ids"] = [r["id"] for r in matches[:6]]
         if source["section"]:
             rows = [r for r in rows if r["section"] == source["section"]]
         ancestor_rows = [r["id"] for r in rows if source["xpath"].startswith(r["xpath"] + "/")]
         target = source["document_order"]
         ranked = sorted(rows, key=lambda r: abs(r["document_order"] - target))
         nearby = [r["id"] for r in ranked[:10]]
-        formula["candidate_evidence_ids"] = list(dict.fromkeys([
-            *refs[:2], *ancestor_rows, *nearby[:2], *formula["inline_match_ids"], *nearby[2:], *refs[2:]]))
-        for symbol in formula["symbols"]:
-            key = symbol_key(symbol["symbol"])
-            token_ids = {o.get("node_id") for o in symbol["occurrences"]} - {None}
-            pattern = symbol_pattern(key)
-            hints = []
-            for row in [*matches,*ranked[:10]]:
-                inline = any(m["latex"] and symbol_key(m["latex"]) == key and m["key"] != formula["key"]
-                             for m in row.get("inline_math",[]))
-                if inline or pattern.search(re.sub(r"⟦formula:[^⟧]*⟧","",row["text"]).translate(SUBS)):
-                    hints.append(row["id"])
-            if token_ids:
-                hints = [r["id"] for r in by_file[source["file"]] if token_ids.intersection(r["xrefs"])] + hints
-            symbol["candidate_definition_evidence_ids"] = list(dict.fromkeys(hints))[:4]
-
-
-SUBS = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ", "0123456789aehijklmnoprstuvx")
-GREEK_LOOKUP = {v:k for k,v in GREEK.items() if len(v)>1}
-
-
-def symbol_pattern(key):
-    plain = re.sub(r"\\([a-zA-Z]+)",lambda m:GREEK_LOOKUP.get(m[1],m[0]),key).replace("{","").replace("}","")
-    return re.compile(r"(?<![\w])"+re.escape(plain).replace("_","_?")+r"(?![\w])")
-
-
-def symbol_key(latex):
-    # Typography-only similarity for lookup. Do not normalize identities or binding keys.
-    key = re.sub(r"\\(?:mathrm|text)\{([A-Za-z]+)\}", r"\1", latex)
-    return re.sub(r"\\([a-zA-Z]+)",lambda m:GREEK_LOOKUP.get(m[1],m[0]),key).replace(" ","")
+        following = [r["id"] for r in rows if r["document_order"]>target][:3]
+        formula["candidate_evidence_ids"] = list(dict.fromkeys([*refs[:2], *ancestor_rows, *following, *nearby, *refs[2:]]))
 
 
 def lines_evidence(file, text, page=None):
@@ -373,6 +344,8 @@ def build_index(case_path, work):
     if not isinstance(case, dict):
         raise ValueError("case.json must be an object")
     root = case_path.resolve().parent
+    if work.resolve()==root or work.resolve() in root.parents:
+        raise ValueError("work cannot be the input directory or an ancestor")
     paths = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink() and work.resolve() not in p.parents)
     files, formulas, sections = [], [], []
     for path in paths:
@@ -386,6 +359,8 @@ def build_index(case_path, work):
                     raise ValueError("XML exceeds 32 MiB; isolate the relevant article or equation first")
                 data = path.read_bytes()
                 item_formulas, item_rows = scan_xml(data, rel)
+                if re.match(br"""^(?:\xef\xbb\xbf)?<\?xml\s+[^?]*encoding\s*=\s*['"]utf8['"]""",data,re.I):
+                    entry["normalization"]="Validated UTF-8 bytes; interpreted XML encoding alias utf8 as utf-8 in memory"
                 formulas.extend(item_formulas)
                 sections.extend(item_rows)
                 entry.update(status="indexed", sha256=sha(data), formulas=len(item_formulas), evidence_rows=len(item_rows))
@@ -397,7 +372,7 @@ def build_index(case_path, work):
             elif ext == ".json":
                 rows = json_evidence(rel, read_json(path))
                 sections.extend(rows)
-                entry.update(status="indexed", evidence_rows=len(rows))
+                entry.update(status="indexed", evidence_rows=len(rows),sha256=sha(path.read_bytes()))
             elif ext == ".pdf":
                 rows, blank = pdf_evidence(path, rel)
                 sections.extend(rows)
@@ -427,7 +402,8 @@ def build_index(case_path, work):
         availability = "review_materials"
     else:
         availability = "no_structured_candidates"
-    index = {"case_id": case.get("case_id"), "files": files, "formulas": formulas, "crosswalk": links}
+    index = {"case_id": case.get("case_id"), "files": files, "formulas": formulas, "crosswalk": links,
+             "case_digest":sha(case_path.read_bytes())}
     catalog = [{"key": f["key"], "node_id": f["source"]["node_id"], "math_id": f["source"].get("math_id"),
                 "label": f["source"]["label"], "placement": f["placement"], "latex": f["latex"],
                 "transcription": f["transcription"]} for f in formulas]
