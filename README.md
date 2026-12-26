@@ -31,6 +31,7 @@
 | 2026 年 12 月 | 科研绘图 | 曲线图片的数据恢复与可编辑重绘 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-c429b75d-v1.0.0/challenges/2026-12/scientific-plotting/challenge-c429b75d/submission) |
 | 2026 年 12 月 | 资料管理 | 科研资料库与文件管理 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-2bfd9194-v1.0.0/challenges/2026-12/library/challenge-2bfd9194/submission) |
 | 2026 年 12 月 | 学术写作 | 去除稿件中的冗余防御性表达 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-44dab433-v1.0.0/challenges/2026-12/writing/challenge-44dab433/submission) |
+| 2026 年 12 月 | 学术写作 | AI 特征如何改得更好 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ai-e194e609-v1.0.0/challenges/2026-12/writing/ai-e194e609/submission) |
 
 ## 目录约定
 
