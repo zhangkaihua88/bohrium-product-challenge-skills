@@ -1,0 +1,33 @@
+{
+  "case_id": "demo-clock",
+  "proposal": "社区展馆拟首次用温度校正石英钟漂移，声称在未调过的新机上，温差超过 8 ℃ 的各整日相对未校正的日绝对误差都下降至少 20%。",
+  "resources": "只可用两台新机离线记录，历史拟合参数已锁定。经费仅有 5 机时，质检固定 1 机时，每台回放 3 机时。尚不知有无合格天。",
+  "records": [
+    {
+      "rid": "one",
+      "source": "x"
+    },
+    {
+      "rid": "two",
+      "source": "y"
+    },
+    {
+      "rid": "three",
+      "source": "x"
+    }
+  ],
+  "output_contract": {
+    "required": [
+      "case_id",
+      "question",
+      "search",
+      "evidence",
+      "novelty",
+      "feasibility",
+      "uncertainty",
+      "status",
+      "changes",
+      "decision"
+    ]
+  }
+}
