@@ -1,0 +1,259 @@
+"""Run with prepare INPUT WORK, then build or verify INPUT WORK OUTPUT."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from corpus import catalog, load, write, keys, first
+from evidence import build_rows, compare, anchor
+from deliver import deliver, encoded, size, schema_of, evidence_rows
+
+
+def digest(data):
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def project(full, plan, contract, errors):
+    """Use the real schema. Map unfamiliar output names explicitly. No invented placeholders."""
+    names = plan.get("map", {})
+    extra = plan.get("extra", {})
+    data = deliver(full,plan,contract)
+    for dest, src in names.items():
+        if src in data and dest not in ("case_id","status"):
+            data[dest] = data[src]
+        else:
+            errors.append(f"Unknown map source {src}")
+    for name, val in extra.items():
+        if name in ("case_id", "status","core_sha256"):
+            errors.append("Do not override case_id, status or evidence hash")
+        else:
+            data[name] = val
+    if isinstance(contract, list):
+        required = keys(contract)
+        schema = {}
+    else:
+        schema = schema_of(contract)
+        required = keys(first(schema, ("required", "required_fields", "required_keys", "fields"), []))
+        if not required and "properties" not in schema:
+            required = [k for k in schema if k not in
+                        ("result_json","type","files","artifacts","description","notes","format","instructions")]
+    for dest,src in names.items():
+        if src!=dest and src not in required and src not in schema.get("properties",{}) and dest in data:
+            data.pop(src,None)
+    for name in required:
+        if name not in data:
+            errors.append(f"Missing contract key {name}. Set map or extra")
+    def adapt(v, s, pointer):
+        if not isinstance(s, dict):
+            return v
+        if "$ref" in s and s["$ref"].startswith("#/"):
+            part = schema
+            for k in s["$ref"][2:].split("/"):
+                part = part.get(k, {}) if isinstance(part, dict) else {}
+            s = {**part, **s} if isinstance(part, dict) else s
+        if isinstance(v, dict):
+            props = s.get("properties", {})
+            for k in s.get("required", []):
+                if k not in v:
+                    errors.append(f"{pointer}.{k} required")
+            return {k:adapt(x, props.get(k,{}), pointer+"."+k) for k,x in v.items()
+                    if k in props or s.get("additionalProperties") is not False or
+                    (pointer == "$" and k == "case_id")}
+        if isinstance(v, list):
+            return [adapt(x,s.get("items",{}), pointer+"[]") for x in v]
+        return v
+    result = adapt(data, schema, "$")
+    if "core_sha256" in result:
+        result["core_sha256"]=digest({k:v for k,v in result.items() if k!="core_sha256"})
+    if isinstance(schema, dict) and "properties" in schema:
+        try:
+            from jsonschema import Draft202012Validator
+            # Never resolve network resources supplied by materials.
+            import re
+            if re.search(r'"\$(?:dynamicRef|ref|recursiveRef)"\s*:\s*"(?!#)', json.dumps(schema)):
+                raise ValueError("External schema references disabled")
+            def constraints(x):
+                if isinstance(x, list):
+                    return [constraints(v) for v in x]
+                if isinstance(x, dict):
+                    return {k:constraints(v) for k,v in x.items()
+                            if not (v is None and k in ("minLength","maxLength","minItems","maxItems"))}
+                return x
+            cleaned = constraints(schema)
+            if cleaned != schema:
+                print("Null length constraints ignored for structural validation; inspect original contract.")
+            for i,e in enumerate(Draft202012Validator(cleaned).iter_errors(result)):
+                errors.append("Schema "+str(list(e.path))+" "+e.message[:120])
+                if i >= 6:
+                    break
+        except ImportError:
+            print("Optional jsonschema absent. Review types and enums separately.")
+        except Exception as e:
+            errors.append("Schema needs manual inspection: "+str(e)[:120])
+    return result
+
+
+def compose(cat, plan):
+    rows, budget, align, fields, errors = build_rows(cat, plan)
+    errors += cat["issues"]
+    if not plan.get("reviewed"):
+        errors.append("Read all materials and explicitly confirm reviewed")
+    try:
+        pairs = compare(rows, plan, budget, align, errors,cat.get("tolerance"))
+    except (TypeError,ValueError,KeyError) as exc:
+        errors.append("Check aliases/confirm: "+str(exc))
+        pairs = compare(rows,{**plan,"aliases":{},"confirm":[]},budget,align,errors)
+    docs = {r["source_document_id"] for r in rows}
+    excluded = plan.get("excluded", {})
+    for doc in cat["documents"]:
+        if doc not in docs and not excluded.get(str(doc)):
+            errors.append(f"No observation or reason for {doc}")
+    if len(docs)<2:
+        errors.append("Insufficient documents to compare")
+    if not plan.get("summary"):
+        errors.append("Missing synthesis summary")
+    ids = {r["arm_id"]:r for r in rows}
+    claims, conflicts = [], []
+    for entry in plan.get("claims", []):
+        refs = entry.get("arms", [])
+        if not refs or any(x not in ids for x in refs) or not entry.get("text"):
+            errors.append(f"Invalid claim: {entry}")
+            continue
+        c = dict(entry, evidence=[ids[x]["evidence_anchor"] for x in refs])
+        claims.append(c)
+        if entry.get("kind") == "conflict":
+            conflicts.append(c)
+    if len(docs)>1 and not any(len({ids[x]["source_document_id"] for x in c["arms"]})>1 for c in claims):
+        errors.append("Add a cross-document claim with arm IDs")
+    answers = plan.get("answers", {})
+    for name in (str(first(item, ("id","item_id","workflow_item_id","question_id","key"),item))
+                 for item in cat["questions"]):
+        if not isinstance(answers,dict) or not answers.get(name):
+            errors.append("Unanswered workflow item: "+name)
+    if any(r["unreviewed_fields"] for r in rows):
+        errors.append("Unreviewed fields remain")
+    eligible = [p for p in pairs if not p["blockers"]]
+    gaps = [dict(arm_id=r["arm_id"],source_document_id=r["source_document_id"],fields=r["unreported_fields"])
+            for r in rows if r["unreported_fields"]]
+    partial = bool(errors or plan.get("partial"))
+    status = plan.get("partial_status","partial") if partial else plan.get("ok_status","complete")
+    counts = dict(documents=len(cat["documents"]), represented=len(docs), arms=len(rows),
+                  independent_families=len({r["study_id"] for r in rows}), cells=len(rows)*len(fields),
+                  checked_pairs=len(pairs), comparable_pairs=len(eligible),
+                  unreported_cells=sum(len(g["fields"]) for g in gaps))
+    source_doc = dict(case_id=cat["case_id"],workorder_id=cat["workorder_id"], status=status,
+                      summary=plan.get("summary",""), common_field_matrix=rows,
+                      field_dictionary=plan.get("dictionary",{}), sources=cat["files"], excluded=excluded,
+                      normalized_values=[dict(arm_id=r["arm_id"], **r["normalized"])
+                                         for r in rows if r["normalized"]],
+                      comparability_matrix=pairs,
+                      comparable_subsets=[dict(arms=p["arms"], basis=p["review"], **p["contrast"]) for p in eligible],
+                      noncomparable_conditions=[dict(arms=p["arms"], reasons=p["blockers"])
+                                                for p in pairs if p["blockers"]],
+                      unreported_conditions=gaps, conflict_attributions=conflicts, claims=claims,
+                      workflow_responses=answers, conservation_summary=counts,
+                      change_records=plan.get("changes",[]), uncertainty=plan.get("uncertainty",[])+list(errors))
+    if any(x.get("id_origin") for r in rows for x in r["cells"].values()):
+        source_doc["uncertainty"].append("Paragraph IDs prefixed local: are generated file locations, not supplied IDs.")
+    if plan.get("partial"):
+        source_doc["uncertainty"].append(str(plan["partial"]))
+    full = dict(source_doc, core_sha256=digest(source_doc))
+    final = project(full, plan, cat["contract"], errors)
+    other=cat.get("workorder_contract")
+    if other and other!=cat["contract"]:
+        second=schema_of(other)
+        secondary=keys(other if isinstance(other,list) else first(second,("required","required_fields","required_keys","fields"),[]))
+        for name in secondary:
+            if name not in final:
+                errors.append(f"Resolve workorder output contract key: {name}")
+    if errors:
+        full["status"] = plan.get("partial_status","partial")
+        full["uncertainty"].extend(x for x in errors if x not in full["uncertainty"])
+        full["core_sha256"] = digest({k:v for k,v in full.items() if k != "core_sha256"})
+        final = project(full, plan, cat["contract"], [])
+    audit = dict(counts, errors=list(dict.fromkeys(errors)), fields=fields, budget=budget, align=align,
+                 result_bytes=size(final)+1, work_detail_bytes=size(full),
+                 source_sha256=digest(cat["index"]), plan_sha256=digest(plan), result_sha256=digest(final))
+    return final, full, audit
+
+
+def report(full):
+    def safe(x):
+        return str(x).replace("|", "&#124;").replace("\n"," ")
+    lines = ["# Cross-document evidence", "", full["summary"], ""]
+    rows = full["common_field_matrix"]
+    if rows:
+        fields = list(rows[0]["cells"])
+        lines += ["|arm|document|paragraph|"+"|".join(map(safe,fields))+"|",
+                  "|"+"---|"*(len(fields)+3)]
+        for r in rows:
+            items = [r["arm_id"],r["source_document_id"],r["paragraph_id"]]
+            for c in r["cells"].values():
+                items.append((str(c["value"])+" @"+str(c["paragraph_id"])) if c["value"] is not None else c["status"])
+            lines.append("|"+"|".join(map(safe,items))+"|")
+    lines += ["", "## Interpretation", ""]
+    for claim in full["claims"]:
+        lines.append("- "+", ".join(claim["arms"])+" · "+claim["text"])
+    lines += ["", "## Scope and checks", ""]
+    for pair in full["comparability_matrix"]:
+        context = ", ".join(pair["blockers"]) or str(pair.get("contrast",{}))
+        lines.append("- "+" vs ".join(pair["arms"])+" · "+pair["decision"]+" · "+context)
+    lines += ["", "## Uncertainty", ""]+["- "+str(u) for u in full["uncertainty"]]
+    return "\n".join(lines)+"\n"
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("mode", choices=["prepare","build","verify"])
+    ap.add_argument("input",type=Path)
+    ap.add_argument("work",type=Path)
+    ap.add_argument("output",type=Path,nargs="?")
+    ap.add_argument("--artifacts",action="store_true",help="deliver comparison.md if required")
+    ap.add_argument("--evidence",action="store_true",help="deliver separate evidence.json only if required")
+    args=ap.parse_args()
+    root,w,o=args.input,args.work,args.output
+    if not root.is_dir():
+        ap.error("Missing input directory")
+    if any(p and (root.resolve()==p.resolve() or root.resolve() in p.resolve().parents) for p in (w,o)):
+        ap.error("Write outside the input tree")
+    cat=catalog(root)
+    plan_path=w/"plan.json"
+    if args.mode=="prepare":
+        write(w/"inventory.json",{k:v for k,v in cat.items() if k!="index"})
+        with (w/"paragraphs.jsonl").open("w",encoding="utf-8") as fp:
+            for item in cat["index"]:
+                fp.write(json.dumps(item,ensure_ascii=False)+"\n")
+        if not plan_path.exists():
+            write(plan_path,dict(reviewed=False, summary="", arms=[], align=[], confirm=[], claims=[],
+                                 answers={}, uncertainty=[], changes=[]))
+        print({k:cat[k] for k in ("case_id","documents","fields","budgets","issues","questions","tolerance")},len(cat["index"]),"paragraphs")
+        return
+    if not o or not plan_path.is_file():
+        ap.error("Need work/plan.json and an output directory")
+    result,full,audit=compose(cat,load(plan_path))
+    artifacts={"result.json":result}
+    if args.evidence:
+        artifacts["evidence.json"]=evidence_rows(full)
+    if args.mode=="build":
+        write(w/"full.json",full)
+        write(w/"audit.json",audit)
+        for name,obj in artifacts.items():
+            o.mkdir(parents=True,exist_ok=True)
+            tmp=o/(name+".tmp")
+            tmp.write_bytes((encoded(obj)+"\n").encode("utf-8"))
+            tmp.replace(o/name)
+        if args.artifacts:
+            (o/"comparison.md").write_text(report(full),encoding="utf-8")
+    for name,obj in artifacts.items():
+        if load(o/name)!=obj:
+            audit["errors"].append(f"Saved artifact differs from re-computation: {name}")
+    if args.artifacts and (o/"comparison.md").read_text(encoding="utf-8")!=report(full):
+        audit["errors"].append("Changed comparison.md")
+    if args.mode=="verify" and load(w/"audit.json")!=audit:
+        audit["errors"].append("Review drift in inputs, plan or artifacts")
+    print(json.dumps({k:v for k,v in audit.items() if k not in ("fields","align") and not k.endswith("sha256")},ensure_ascii=False)[:1800])
+    if audit["errors"]:
+        raise SystemExit(2)
+
+
+if __name__=="__main__":
+    main()
