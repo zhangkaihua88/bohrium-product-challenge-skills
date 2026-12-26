@@ -35,6 +35,7 @@
 | 2026 年 12 月 | 学术写作 | 去防御性写作 Skill 的触发与范围判断 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-7817b701-v1.0.0/challenges/2026-12/writing/challenge-7817b701/submission) |
 | 2026 年 12 月 | 资料管理 | 科研知识库问答 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-80dd5ddc-v1.0.0/challenges/2026-12/library/challenge-80dd5ddc/submission) |
 | 2026 年 12 月 | 资料管理 | 文献与资料自动分类 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-666fefb0-v1.0.0/challenges/2026-12/library/challenge-666fefb0/submission) |
+| 2026 年 12 月 | 资料管理 | 阅读批注与知识沉淀 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-c050aaed-v1.0.0/challenges/2026-12/library/challenge-c050aaed/submission) |
 
 ## 目录约定
 
