@@ -1,0 +1,20 @@
+{
+  "fields":{"editable_file":"$deck"},
+  "risks":["No indoor reference or moisture record. One building."],
+  "changes":["Condensed the median transmission measurements into a native table."],
+  "slides":[
+    {"role":"question","title":"Window transmission",
+     "body":["Does transmission change after a night outdoors?"],"cite":"Teaching example, study question",
+     "seconds":20,"refs":["D1:1-3"],
+     "notes":"Imagine looking through a window on consecutive days. Could we measure how much of the incoming light makes it through? Start with how the comparison was set up."},
+    {"role":"method and result","title":"Transmission fell overnight",
+     "body":["The team tested 6 panes at 520 nm each noon."],
+     "table":[["Measurement","Median transmission"],["Before exposure","84%"],["After exposure","78%"]],
+     "cite":"Method and Table 1, bench photometer measurements","refs":["D1:4-7"],
+     "seconds":60,"notes":"The photometer measures the fraction of incoming light that gets through. Reading across the table, compare the median before exposure with the median after it. These values summarize the group. They do not tell us whether every pane changed in the same direction. Which comparison is missing if we want to explain the drop?"},
+    {"role":"limits","title":"The cause of the drop remains open",
+     "body":["All panes came from one building.","No indoor control was available.","The team did not record surface moisture."],
+     "cite":"Study limitations and Table 1","refs":["D1:5-8"],"seconds":40,
+     "notes":"Suppose we claimed the weather caused this difference. We have no reference showing what would have happened indoors. Surface moisture is also unknown. For discussion, what would be a useful control in a follow-up test?"}
+  ]
+}
