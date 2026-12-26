@@ -39,6 +39,7 @@
 | 2026 年 12 月 | 深度研究与文献综述 | 系统性文献综述 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-51977f9b-v1.0.0/challenges/2026-12/research/challenge-51977f9b/submission) |
 | 2026 年 12 月 | 深度研究与文献综述 | 科研选题与创新性评估 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-041f89c5-v1.0.0/challenges/2026-12/research/challenge-041f89c5/submission) |
 | 2026 年 12 月 | 学术审查 | 引用与事实核验 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-cbe96f01-v1.0.0/challenges/2026-12/review/challenge-cbe96f01/submission) |
+| 2026 年 12 月 | 学术审查 | 研究方法与统计审查 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-9e7302fd-v1.0.0/challenges/2026-12/review/challenge-9e7302fd/submission) |
 
 ## 目录约定
 
