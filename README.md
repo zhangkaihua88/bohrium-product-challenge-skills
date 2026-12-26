@@ -46,6 +46,7 @@
 | 2026 年 12 月 | 学术PPT | 论文转学术 PPT | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ppt-c7b80f0d-v1.0.0/challenges/2026-12/slides/ppt-c7b80f0d/submission) |
 | 2026 年 12 月 | 学术PPT | 学术 PPT 模板与格式适配 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ppt-710fbc72-v1.0.0/challenges/2026-12/slides/ppt-710fbc72/submission) |
 | 2026 年 12 月 | 学术PPT | 学术 PPT 生成与编辑 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ppt-6ad93034-v1.0.0/challenges/2026-12/slides/ppt-6ad93034/submission) |
+| 2026 年 12 月 | 实验方案设计 | 实验方案生成与优化 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-cf1995b5-v1.0.0/challenges/2026-12/experiment/challenge-cf1995b5/submission) |
 
 ## 目录约定
 

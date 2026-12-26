@@ -1,0 +1,102 @@
+"""Offline regression checks, including an independent tick-by-tick reference."""
+from copy import deepcopy
+from pathlib import Path
+from random import Random
+import tempfile
+import example
+from plan import review_notes, compare, Trial, search, grid, free, units, num, read, replay, verify, cite
+
+def test():
+    if not __debug__:
+        raise RuntimeError("do not disable Python assertions")
+    rand=Random(72)
+    for _ in range(500):
+        def span():
+            a=rand.randrange(30)
+            return (a,rand.randrange(a+1,31))
+        opened=[span() for i in range(3)]
+        busy=[(*span(),rand.randint(1,2)) for i in range(4)]
+        cap,need=rand.randint(1,4),rand.randint(1,3)
+        expected={x for x in range(30) if any(a<=x<b for a,b in opened)
+                  and need+sum(v for a,b,v in busy if a<=x<b)<=cap}
+        available=free(opened,busy,cap,need)
+        assert expected=={x for a,b in available for x in range(a,b)}
+        assert all(a[1]<b[0] for a,b in zip(available,available[1:]))
+    assert units("10",5)==2 and units("10.01",5)==3
+    assert units("10000000000000000000000000000.01",1)==10**28+1
+    w={"desk":[(0,20)],"cpu":[(0,30)]}
+    b={"desk":[(4,7)],"cpu":[(0,8)]}
+    cap={"cpu":2}
+    t=Trial("6.10",w,b,cap)
+    t.fee("fixed",1,"0.10")
+    t.fee("packs",7,"3.00",4)
+    assert t.slot("cal",4,{"desk":1,"cpu":1},start=0)==4
+    assert t.slot("job",6,{"desk":1,"cpu":2},earliest=4,latest=14)==14
+    r=t.result()
+    assert not replay(r,w,b,cap) and r["margin"]==0
+    forged=deepcopy(r)
+    forged["items"]["packs"]["cost"]="5.99"
+    forged["schedule"]["job"].update(start=7,end=13)
+    problems=replay(forged,w,b,cap)
+    assert "charge:packs" in problems and "capacity:cpu[7,8)" in problems
+    t.check("stock",None)
+    assert t.result()["status"]=="unknown"
+    t.slot("collision",2,"desk",start=3)
+    assert t.result()["violations"]==["slot:collision"]
+    u=Trial(None,{"desk":None})
+    u.fee("missing",5,None)
+    u.slot("inspect",3,"desk")
+    assert u.result()["status"]=="unknown" and u.result()["total"] is None
+    u.slot("late",5,"desk",start=3,latest=6)
+    assert u.result()["status"]=="infeasible"
+    f=Trial("1.00",{"desk":[]})
+    f.fee("one",1,"1.01")
+    f.slot("full",5,"desk")
+    assert f.result()["violations"]==["slot:full","budget"]
+    s=search(grid(k=[1,2]),lambda x:f,lambda x,r:0,limit=1)
+    assert s["truncated"] and s["best"] is None
+    Path("work").mkdir(exist_ok=True)
+    def edge_trial(x):
+        tr=Trial("9",{"R":[(0,5)]})
+        tr.fee("cost",1,x["cost"])
+        tr.slot("print",x["duration"],"R")
+        return tr
+    items=grid(cost=[11,10,9],duration=[4,5,6,7])
+    edges=search(items,edge_trial,lambda x,r:r["total"])
+    assert edges["top_count"]==2 and edges["fits"]==2
+    assert edges["single_violation_edges"]["budget"]["gap"]==1
+    assert edges["single_violation_edges"]["slot:print"]["gap"]==1
+    notes=review_notes(dict(changes={"fields":{"begin":[15,10]}},terms="可结转",metric="变化率"))
+    assert len(notes)==3 and "-5" in notes[0]
+    rows=compare(example.case["plans"],example.run)
+    assert rows[1]["before"]["status"]=="fits" and rows[1]["after"]["status"]=="infeasible"
+    assert rows[1]["common"]["total"]==10
+    with tempfile.TemporaryDirectory(dir="work") as folder:
+        dst=Path(folder)
+        example.main(dst)
+        data=read(dst/"result.json")
+        sweep=data["revision"]
+        assert (sweep["checked"],sweep["fits"])==(12,2)
+        assert sweep["best"]["params"]=={"n":4,"dpi":300}
+        assert num(sweep["best"]["audit"]["total"])==10
+        assert [x["before"]["status"] for x in data["audit"]]==["infeasible","fits","infeasible"]
+        assert all(x["after"]["status"]=="infeasible" for x in data["audit"])
+        from unittest.mock import patch
+        with patch.dict(example.terms,cap="1"):
+            example.main(dst)
+            assert read(dst/"result.json")["status"]=="no_fit"
+        with patch.dict(example.terms,price_per_print=None):
+            example.main(dst)
+            assert read(dst/"result.json")["status"]=="unknown"
+        data.pop("risk")
+        assert "absent or empty: risk" in verify(data,example.case)
+        try:
+            cite("example.json","absent claim",root=example.ROOT)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unverified claim")
+    print("PASS 500 calendars, fees, shared slots, tampering, unknowns, infeasibility, truncation, example, contract and source")
+
+if __name__=="__main__":
+    test()
