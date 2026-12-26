@@ -1,0 +1,124 @@
+{
+  "status": "complete",
+  "scope": "合成示例，仅评价一次横断面调查报告的组间关联。",
+  "candidates": [
+    {
+      "paper_id": "demo-1",
+      "title": "图书馆午间使用调查",
+      "source_paths": [
+        "study.md"
+      ],
+      "decision": "include",
+      "reason": "报告了目标结局的组间差异。"
+    }
+  ],
+  "assessments": [
+    {
+      "paper_id": "demo-1",
+      "target": "午间使用频率与任务完成比例的横断面关联",
+      "design": "observational",
+      "design_basis": "一次性自报调查。",
+      "access": "full_text",
+      "source_paths": [
+        "study.md"
+      ],
+      "scope_limit": "合成接口示例，限自愿作答者。",
+      "result_fact": {
+        "n_analyzed": 40,
+        "estimate": 8,
+        "units": "百分点",
+        "adjusted": false,
+        "interval": null
+      },
+      "interpretation": "样本内经常使用者自报任务完成比例高 8 个百分点。无精度与时间先后证据，不能据此作因果推断。",
+      "searched": [
+        "方法、结果及全文披露"
+      ],
+      "rows": {
+        "D1": [
+          "low",
+          "横断面设计可描述同一时点的关联。",
+          "L5 方法"
+        ],
+        "D2": [
+          "some_concerns",
+          "40 名自愿者进入分析，受邀分母未知，代表性受限。",
+          "L6 方法",
+          "需要招募记录。"
+        ],
+        "E1": [
+          "some_concerns",
+          "同一问卷自报两项测量，误差可能同源。",
+          "L6 方法",
+          "核对量表与外部记录。"
+        ],
+        "E2": [
+          "some_concerns",
+          "未调整差异为正 8 个百分点，精度未报告。",
+          "L10-11 结果",
+          "核查区间与组别样本数。"
+        ],
+        "E3": [
+          "some_concerns",
+          "只报告粗差异，无法排除学业负荷的影响。",
+          "L10-11 结果",
+          "需事先指定的调整分析。"
+        ],
+        "B1": [
+          "insufficient",
+          "只报告已分析人数，缺失机制未知。",
+          "?L6 方法",
+          "需各组招募人数、缺失与排除原因。"
+        ],
+        "B2": [
+          "some_concerns",
+          "同源自报可能使两项误差相关，方向未知。",
+          "L6 方法",
+          "需独立测量。"
+        ],
+        "B3": [
+          "insufficient",
+          "当前记录未能核定预设分析。",
+          [],
+          "需有日期的调查方案与分析计划。"
+        ],
+        "B4": [
+          "some_concerns",
+          "未调整且学业负荷未测，可能有剩余混杂。",
+          "L10-11 结果",
+          "需混杂因素测量与敏感性分析。"
+        ],
+        "B5": [
+          "some_concerns",
+          "单点志愿参与意愿可能同时关联两项指标。",
+          "L5-6 方法",
+          "核查抽样框和非应答者。"
+        ],
+        "R1": [
+          "some_concerns",
+          "能复查总人数与粗差异，缺组别流程和精度。",
+          [
+            "L6 方法",
+            "L10-11 结果"
+          ],
+          "需各组人数与置信区间。"
+        ],
+        "R2": [
+          "insufficient",
+          "短文仅提供方法和结果。",
+          [],
+          "需数据、资助及利益冲突披露。"
+        ]
+      }
+    }
+  ],
+  "uncertainty": [
+    "缺失机制和分析预设仍未知。"
+  ],
+  "change_log": [
+    {
+      "stage": "initial_demo",
+      "evidence": "study.md"
+    }
+  ]
+}
