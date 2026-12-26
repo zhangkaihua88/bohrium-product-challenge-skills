@@ -33,6 +33,7 @@
 | 2026 年 12 月 | 学术写作 | 去除稿件中的冗余防御性表达 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-44dab433-v1.0.0/challenges/2026-12/writing/challenge-44dab433/submission) |
 | 2026 年 12 月 | 学术写作 | AI 特征如何改得更好 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-ai-e194e609-v1.0.0/challenges/2026-12/writing/ai-e194e609/submission) |
 | 2026 年 12 月 | 学术写作 | 去防御性写作 Skill 的触发与范围判断 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-7817b701-v1.0.0/challenges/2026-12/writing/challenge-7817b701/submission) |
+| 2026 年 12 月 | 资料管理 | 科研知识库问答 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-80dd5ddc-v1.0.0/challenges/2026-12/library/challenge-80dd5ddc/submission) |
 
 ## 目录约定
 
