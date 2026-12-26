@@ -1,0 +1,28 @@
+{
+  "case_id": "demo-lab",
+  "target_units": {"mass": "mg"},
+  "locale_rules": {"lab-comma": {"decimal": ",", "group": "."}},
+  "entity_aliases": {"specimen alpha": "A"},
+  "rows": [
+    {"row_id": "m1", "metric": "mass", "entity": "A", "value": "1,250", "unit": "g", "locale_id": "lab-comma"},
+    {"row_id": "m2", "metric": "质量", "entity": "specimen alpha", "value": 1250, "unit": "mg"},
+    {"row_id": "m3", "metric": "mass", "entity": "A", "value": 1250, "unit": "mg"},
+    {"row_id": "m4", "metric": "mass", "entity": "B", "value": 6, "unit": "mg", "source": {"method": "dry"}},
+    {"row_id": "m5", "metric": "mass", "entity": "B", "value": 6, "unit": "mg", "source": {"method": "wet"}},
+    {"row_id": "m6", "metric": "mass", "entity": "C", "lower": "0.2", "upper": "0.4", "unit": "g", "qualifier": "[)"},
+    {"row_id": "m7", "metric": "mass", "entity": "D", "value": "—", "unit": "mg"},
+    {"row_id": "m8", "metric": "mass", "entity": "E", "value": 9, "unit": "unverified"}
+  ],
+  "paper_id": "illustrative-notebook",
+  "table": "T3",
+  "row_identities": {
+    "m3": {"cell": "B3", "condition": "batch 2"},
+    "m1": {"cell": "B2", "condition": "batch 1"},
+    "m2": {"cell": "B2", "condition": "batch 1", "duplicate_of": "m1"},
+    "m4": {"cell": "B4"},
+    "m5": {"cell": "B4"},
+    "m6": {"cell": "B5"},
+    "m7": {"cell": "B6"},
+    "m8": {"cell": "B7"}
+  }
+}
