@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="222" viewBox="0 0 560 222">
+ <text x="20" y="33">Hydraulic test A</text>
+ <g id="s1" data-stage="probe"><rect x="20" y="58" width="150" height="148" fill="#fee"/><circle id="s1-dot" cx="95" cy="91" r="15"/><text x="40" y="145">Head</text><text x="40" y="176">12.50 mm</text></g>
+ <path d="M170 132h35l-6 -6" fill="none" stroke="gray"/>
+ <g id="s2" data-stage="valve"><rect x="205" y="58" width="150" height="148" fill="#fee"/><circle id="s2-dot" cx="280" cy="91" r="15"/><text x="225" y="145">Valve</text><text x="225" y="176">22 %</text></g>
+ <path d="M355 132h35l-6 -6" fill="none" stroke="gray"/>
+ <g id="s3" data-stage="probe"><rect x="390" y="58" width="150" height="148" fill="#fee"/><circle id="s3-dot" cx="465" cy="91" r="15"/><text x="410" y="145">Head</text><text x="410" y="176">7.25 mm</text></g>
+</svg>
