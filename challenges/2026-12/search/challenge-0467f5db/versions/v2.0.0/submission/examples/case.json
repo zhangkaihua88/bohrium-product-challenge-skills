@@ -1,0 +1,23 @@
+{
+  "case_id": "synthetic-heat-pipe-demo",
+  "budget": {
+    "total_queries": 2,
+    "supplement_queries": 1
+  },
+  "output_contract": {
+    "fields": [
+      "status",
+      "eligible_reference_count",
+      "baseline_hit_refs",
+      "final_hit_refs",
+      "confirmed_gain_fraction",
+      "recovery_evidence",
+      "residual_checks",
+      "supplement_queries_used",
+      "stop_reason",
+      "candidate_evidence",
+      "uncertainty",
+      "artifact_paths"
+    ]
+  }
+}
