@@ -1,0 +1,69 @@
+{
+  "case_id": "toy-render-v2",
+  "kind": "仅为自测的虚构计算实验。所有价格、资源和阈值均为示例约定。",
+  "goal": "同机同版本输入比较基线 A 与新算法 B。对同一合成场景配对，交错 AB/BA。每算法每场景重复 k 次取中位秒数，按场景取 B/A 均值。输出像素逐项一致且均值≤0.90，才通过此工程筛选。",
+  "plans": [
+    {
+      "version": "a",
+      "n": 2,
+      "k": 1
+    },
+    {
+      "version": "b",
+      "n": 2,
+      "k": 2
+    },
+    {
+      "version": "c",
+      "n": 3,
+      "k": 2
+    }
+  ],
+  "quality": {
+    "available_scenes": 3,
+    "n_min": 2,
+    "k_required": 2,
+    "recheck": "场景缺失、进程中断或结果不一致时冻结原始记录，由复核人确认有效性。不得删除失败样本后比较。"
+  },
+  "contract": {
+    "unit": "min",
+    "due": 31,
+    "prepare": 4,
+    "setup": 3,
+    "minutes_per_render": 1,
+    "review": 6,
+    "windows": {
+      "analyst": [
+        [
+          0,
+          6
+        ],
+        [
+          20,
+          30
+        ]
+      ],
+      "gpu": [
+        [
+          8,
+          20
+        ]
+      ]
+    },
+    "currency": "元",
+    "price_per_5_gpu": 7,
+    "analyst_per_min": 1,
+    "cap": 32,
+    "booking_confirmed": null
+  },
+  "access": "仅限已获准本地离线测试的普通工作站与合成场景，不涉人、动物、个人数据或危险材料。GPU时段为拟申请，未提供锁定凭据。",
+  "output_contract": [
+    "case_id",
+    "status",
+    "reviews",
+    "gates",
+    "sources",
+    "uncertainty",
+    "changes"
+  ]
+}
