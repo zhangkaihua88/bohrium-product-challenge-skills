@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="334" viewBox="0 0 518 334">
+<style>text,tspan{font-family:serif!important;font-size:12px!important;fill:#733955!important}tspan{baseline-shift:baseline!important}.s{stroke:#9b4967!important;stroke-width:1!important;stroke-dasharray:none!important}</style>
+<rect width="518" height="334" fill="white"/>
+<text id="title" data-role="title" x="27" y="35">Mode response</text>
+<g id="sim-b" data-series="b"><path class="s" id="trace-b" fill="none" d="M65 143L116 202L165 167L216 220L266 198L315 237L366 213L416 247L468 225"/></g>
+<g id="sim-a" data-series="a"><path class="s" id="trace-a" fill="none" d="M65 122L116 170L165 133L216 187L266 155L315 208L366 177L416 216L468 194"/></g>
+<g id="ka" data-legend-for="a" transform="translate(429 68)"><line class="s" id="line-a" x1="0" x2="39" y1="0" y2="0"/><text id="la" x="51" y="5">A</text></g>
+<g id="kb" data-legend-for="b" transform="translate(429 98)"><line class="s" id="line-b" x1="0" x2="39" y1="0" y2="0"/><text id="lb" x="51" y="5">B</text></g>
+<path id="axis" stroke="#53697d" d="M65 98V266H472" fill="none"/>
+<text id="amplitude" x="24" y="87">A<tspan id="sub" baseline-shift="sub" font-size="11">r</tspan></text>
+<text id="unit" x="237" y="311">ω (s<tspan id="sup" font-size="11" baseline-shift="super">−1</tspan>)</text>
+<text x="65" y="286" id="start" text-anchor="middle">0.00</text><text x="468" y="286" id="finish" text-anchor="middle">8.25</text>
+</svg>
