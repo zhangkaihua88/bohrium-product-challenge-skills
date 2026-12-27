@@ -1,0 +1,5 @@
+[
+  {"source":"control group","target":"对照组","basis":"Group assignment defined for this synthetic example","forbidden":["控制组"]},
+  {"source":"control","target":"控制","basis":"Generic verb when outside a more specific term"},
+  {"source":"assay","target":"检测","basis":"Analytical measurement in the example"}
+]
