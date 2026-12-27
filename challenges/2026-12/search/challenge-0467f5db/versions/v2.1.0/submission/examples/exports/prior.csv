@@ -1,0 +1,4 @@
+record_id,title,doi,type,eligibility,reason
+T,Canopy moisture,10.0000/demo-t,journal-article,include,合成协议中的水分研究
+V,Forest surface variation,10.0000/demo-v,journal-article,include,合成协议中的地表研究
+P,Rainfall monitoring,10.0000/demo-p,journal-article,include,合成协议中的降水研究

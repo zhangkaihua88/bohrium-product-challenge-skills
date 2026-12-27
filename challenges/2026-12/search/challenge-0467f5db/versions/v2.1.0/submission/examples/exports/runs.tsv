@@ -1,0 +1,3 @@
+phase	id	source	query	path	complete
+baseline	title	mock-one	TITLE(canopy)	slice.json#/first	true
+supplement	broad	mock-two	TITLE_ABS(canopy OR forest)	slice.json#/second	true
