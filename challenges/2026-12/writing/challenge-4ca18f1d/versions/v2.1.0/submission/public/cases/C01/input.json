@@ -1,0 +1,34 @@
+{
+  "schema_version": "writing25-input@1.0",
+  "case_id": "C01",
+  "title": "核对旧稿用语",
+  "mode": "audit",
+  "visibility": "entrant_package",
+  "domain": "材料科学",
+  "subfield": "多孔材料的气体吸附与孔结构表征",
+  "skill_type": "domain_or_general",
+  "scope": [
+    "孔尺度与孔径分布",
+    "孔容与表面积",
+    "吸附表征曲线"
+  ],
+  "target_term_count": 6,
+  "quantity_policy": "有据才收录，未决术语另列。",
+  "network_policy": "offline_materials_only",
+  "source_index": "../../materials/sources.json",
+  "instructions": "../../common/task-instruction.txt",
+  "output_requirements": "../../common/output-requirements.md",
+  "output_directory": "outputs/C01",
+  "existing_library": "../../materials/existing-library.json",
+  "evidence_file": "../../materials/existing-evidence.json",
+  "change_requests": null,
+  "run_profile": {
+    "kind": "entrant_frozen",
+    "network": false,
+    "max_agent_steps": 40,
+    "max_wall_minutes": 20
+  },
+  "submission_binding": "作者自备写作任务，离线整理已定位的中英文短摘录，不依赖预先配对。",
+  "material_version": "porelex-2.1",
+  "case_material_nature": "自拟业务数据与有定位的真实文献摘录"
+}

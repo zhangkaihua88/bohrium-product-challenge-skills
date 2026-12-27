@@ -1,0 +1,17 @@
+{
+  "version": "porelex-2.1",
+  "frozen_utc": "2026-12-27T21:10:27.410515+00:00",
+  "origin": "PoreLex. Self-authored task, synthetic legacy rows and attributed literature fragments. All three workflows use the same bibliographic index.",
+  "sha256": {
+    "cases/C01/input.json": "8e92a2b53f7561bc2de85ca0617c0652a31268c2b9dc0a2c61c175dd5b6eaa8d",
+    "cases/C02/input.json": "f44345ff88b0afee580bf9f41c97bdfd823b53f583a5817e13fc765e20bf695d",
+    "cases/C03/input.json": "0b36642d7c919482e42ca548882f9940ab921118dad80021d08603a94fc2405c",
+    "common/output-requirements.md": "1e26b07efdcfbff205db208e9c88b4d889010163c810ae0ee00ca148e5a69a1f",
+    "common/task-instruction.txt": "8a2f8539ea5d5743a9f8eef3d5adbe2459dcf8965d6bf7302636e97328434f0b",
+    "materials/brief.json": "813bdb495289ec6b3eb288bd9de1735056d20431d010119cf7d0abd5e7970abe",
+    "materials/change-requests.json": "ef1478d3e6500274cd9a9c17c2c1e610c54bdf5c1bf5ec05c532df3a49ffb481",
+    "materials/existing-evidence.json": "0bae8243984ae2c1376aeb9e544f0f9d8b600950dc7deaf775e91c20a476f843",
+    "materials/existing-library.json": "8c2b34b1d949fccac1352eec42da71b34d80b06ed7ffeeb0623bbe33267e3a94",
+    "materials/sources.json": "18be0bdcfcdf62145ed4653d51633108247a596089142e457f902a6e2343a5f1"
+  }
+}

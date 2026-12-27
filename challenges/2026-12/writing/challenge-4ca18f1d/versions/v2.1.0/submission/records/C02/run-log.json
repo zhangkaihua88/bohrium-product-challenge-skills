@@ -1,0 +1,66 @@
+{
+  "case_id": "C02",
+  "mode": "build",
+  "profile": "entrant_frozen",
+  "material_version": "porelex-2.1",
+  "state": "completed",
+  "model": "deterministic Python, no model in runner",
+  "engine": "PoreLex 2.1.0",
+  "tools": [
+    "Python 3.13.1 stdlib"
+  ],
+  "network_used": false,
+  "inputs": {
+    "input": {
+      "path": "input.json",
+      "state": "read",
+      "sha256": "f44345ff88b0afee580bf9f41c97bdfd823b53f583a5817e13fc765e20bf695d"
+    },
+    "source_index": {
+      "path": "../../materials/sources.json",
+      "state": "read",
+      "sha256": "18be0bdcfcdf62145ed4653d51633108247a596089142e457f902a6e2343a5f1"
+    },
+    "brief": {
+      "path": "../../materials/brief.json",
+      "state": "read",
+      "sha256": "813bdb495289ec6b3eb288bd9de1735056d20431d010119cf7d0abd5e7970abe"
+    },
+    "instructions": {
+      "path": "../../common/task-instruction.txt",
+      "state": "read",
+      "sha256": "8a2f8539ea5d5743a9f8eef3d5adbe2459dcf8965d6bf7302636e97328434f0b"
+    },
+    "output_requirements": {
+      "path": "../../common/output-requirements.md",
+      "state": "read",
+      "sha256": "1e26b07efdcfbff205db208e9c88b4d889010163c810ae0ee00ca148e5a69a1f"
+    }
+  },
+  "started_at": "2026-12-27T21:18:13.650418+00:00",
+  "ended_at": "2026-12-27T21:18:13.706119+00:00",
+  "elapsed_s": 0.055706,
+  "timing_scope": "脚本读取、决策、组表，不含 Agent 外层、写盘或事后复验",
+  "human_revision": false,
+  "human_edits": [],
+  "limits": [
+    "只检查离线摘录，归纳定义和边界是编者判断，收录不代表审定。",
+    "摘要、题注及关键词只证明用法。未见全文的结论和无定位的摘录不采信。",
+    "ENTRY · unread · 仅登记 DOI，未另读此入口。",
+    "LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。"
+  ],
+  "source_entries": 16,
+  "work_ids": 15,
+  "cited_work_ids": 13,
+  "target": 6,
+  "collected": 6,
+  "pending": 0,
+  "shortfall": 0,
+  "excerpts_read": 38,
+  "alignment": {
+    "abstract": 4,
+    "table": 2,
+    "figure": 1
+  },
+  "works_consulted": 14
+}

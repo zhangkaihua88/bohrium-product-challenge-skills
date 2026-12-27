@@ -1,0 +1,86 @@
+{
+  "cases": [
+    {
+      "case_id": "C01",
+      "mode": "audit",
+      "state": "completed",
+      "collected": 6,
+      "pending": 1,
+      "cited_work_ids": 13,
+      "shortfall": 0,
+      "verified_evidence_links": 37,
+      "terms": [
+        "微孔 / micropore",
+        "介孔 / mesopore",
+        "孔容 / pore volume",
+        "比表面积 / specific surface area",
+        "孔径分布 / pore size distribution",
+        "吸附等温线 / adsorption isotherm"
+      ],
+      "open": [
+        "N9 工作孔容 · 没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。"
+      ],
+      "ambiguities": [
+        "PSD"
+      ],
+      "redirects": {
+        "L51": "L50"
+      },
+      "output_directory": "C01"
+    },
+    {
+      "case_id": "C02",
+      "mode": "build",
+      "state": "completed",
+      "collected": 6,
+      "pending": 0,
+      "cited_work_ids": 13,
+      "shortfall": 0,
+      "verified_evidence_links": 37,
+      "terms": [
+        "微孔 / micropore",
+        "介孔 / mesopore",
+        "孔容 / pore volume",
+        "比表面积 / specific surface area",
+        "孔径分布 / pore size distribution",
+        "吸附等温线 / adsorption isotherm"
+      ],
+      "open": [],
+      "ambiguities": [
+        "PSD"
+      ],
+      "redirects": {},
+      "output_directory": "C02"
+    },
+    {
+      "case_id": "C03",
+      "mode": "maintain",
+      "state": "completed",
+      "collected": 7,
+      "pending": 1,
+      "cited_work_ids": 14,
+      "shortfall": 0,
+      "verified_evidence_links": 41,
+      "terms": [
+        "微孔 / micropore",
+        "介孔 / mesopore",
+        "孔容 / pore volume",
+        "比表面积 / specific surface area",
+        "孔径分布 / pore size distribution",
+        "吸附等温线 / adsorption isotherm",
+        "吸附回滞环 / adsorption hysteresis loop"
+      ],
+      "open": [
+        "N9 工作孔容 · 没有可核实该术语定义和中英对应的材料，需补相同测量条件下的双语用例和定义。"
+      ],
+      "ambiguities": [
+        "PSD"
+      ],
+      "redirects": {
+        "L51": "L50"
+      },
+      "output_directory": "C03"
+    }
+  ],
+  "network_used": false
+}

@@ -1,0 +1,77 @@
+{
+  "case_id": "C03",
+  "mode": "maintain",
+  "profile": "entrant_frozen",
+  "material_version": "porelex-2.1",
+  "state": "completed",
+  "model": "deterministic Python, no model in runner",
+  "engine": "PoreLex 2.1.0",
+  "tools": [
+    "Python 3.13.1 stdlib"
+  ],
+  "network_used": false,
+  "inputs": {
+    "input": {
+      "path": "input.json",
+      "state": "read",
+      "sha256": "0b36642d7c919482e42ca548882f9940ab921118dad80021d08603a94fc2405c"
+    },
+    "source_index": {
+      "path": "../../materials/sources.json",
+      "state": "read",
+      "sha256": "18be0bdcfcdf62145ed4653d51633108247a596089142e457f902a6e2343a5f1"
+    },
+    "existing_library": {
+      "path": "../../materials/existing-library.json",
+      "state": "read",
+      "sha256": "8c2b34b1d949fccac1352eec42da71b34d80b06ed7ffeeb0623bbe33267e3a94"
+    },
+    "evidence_file": {
+      "path": "../../materials/existing-evidence.json",
+      "state": "read",
+      "sha256": "0bae8243984ae2c1376aeb9e544f0f9d8b600950dc7deaf775e91c20a476f843"
+    },
+    "change_requests": {
+      "path": "../../materials/change-requests.json",
+      "state": "read",
+      "sha256": "ef1478d3e6500274cd9a9c17c2c1e610c54bdf5c1bf5ec05c532df3a49ffb481"
+    },
+    "instructions": {
+      "path": "../../common/task-instruction.txt",
+      "state": "read",
+      "sha256": "8a2f8539ea5d5743a9f8eef3d5adbe2459dcf8965d6bf7302636e97328434f0b"
+    },
+    "output_requirements": {
+      "path": "../../common/output-requirements.md",
+      "state": "read",
+      "sha256": "1e26b07efdcfbff205db208e9c88b4d889010163c810ae0ee00ca148e5a69a1f"
+    }
+  },
+  "started_at": "2026-12-27T21:18:13.848814+00:00",
+  "ended_at": "2026-12-27T21:18:13.903433+00:00",
+  "elapsed_s": 0.054677,
+  "timing_scope": "脚本读取、决策、组表，不含 Agent 外层、写盘或事后复验",
+  "human_revision": false,
+  "human_edits": [],
+  "limits": [
+    "只检查离线摘录，归纳定义和边界是编者判断，收录不代表审定。",
+    "摘要、题注及关键词只证明用法。未见全文的结论和无定位的摘录不采信。",
+    "ENTRY · unread · 仅登记 DOI，未另读此入口。",
+    "LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。"
+  ],
+  "source_entries": 16,
+  "work_ids": 15,
+  "cited_work_ids": 14,
+  "target": 7,
+  "collected": 7,
+  "pending": 1,
+  "shortfall": 0,
+  "excerpts_read": 38,
+  "alignment": {
+    "abstract": 4,
+    "table": 2,
+    "figure": 1,
+    "keyword": 1
+  },
+  "works_consulted": 14
+}
