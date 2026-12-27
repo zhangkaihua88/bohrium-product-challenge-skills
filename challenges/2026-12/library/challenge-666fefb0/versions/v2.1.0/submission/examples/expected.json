@@ -1,0 +1,27 @@
+{
+  "counts": {
+    "records": 4,
+    "paths": 3,
+    "readable_paths": 3,
+    "copies": 2
+  },
+  "restored": 3,
+  "aliases": [
+    "M",
+    "U"
+  ],
+  "joint": [
+    "M",
+    "N",
+    "P"
+  ],
+  "joint_unique": [
+    "M"
+  ],
+  "state": {
+    "M": "filed",
+    "N": "duplicate",
+    "P": "duplicate",
+    "U": "review"
+  }
+}
