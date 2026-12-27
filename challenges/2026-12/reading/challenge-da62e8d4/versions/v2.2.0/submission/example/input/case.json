@@ -1,0 +1,16 @@
+{
+  "case_id": "shift-demo",
+  "output_contract": {
+    "required_fields": [
+      "status",
+      "sources",
+      "parameters",
+      "runs",
+      "checks",
+      "uncertainty",
+      "attribution",
+      "changes",
+      "verdict"
+    ]
+  }
+}
