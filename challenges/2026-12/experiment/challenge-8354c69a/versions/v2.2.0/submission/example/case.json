@@ -1,0 +1,5 @@
+{
+  "case_id":"demo-archived-spring",
+  "question":"用原始归零曲线审核同一夹具的登记峰值及曲线完整性。",
+  "output_contract":{"result.json":{"case_id":"string","status":"string","trend":"object","anomalies":"array","causes":"array","verification":"array","next_checks":"array","sources":"array","uncertainty":"array","changes":"array"},"traces.csv":"曲线明细"}
+}
