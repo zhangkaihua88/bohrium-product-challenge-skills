@@ -1,0 +1,4 @@
+# Full analysis and plots. Without SciPy, use descriptive results only.
+numpy>=1.22
+scipy>=1.9
+matplotlib>=3.5

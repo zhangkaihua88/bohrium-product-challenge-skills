@@ -1,0 +1,23 @@
+treatment,response,batch
+Control,11.8,B1
+Control,12.4,B1
+Control,11.1,B2
+Control,12.9,B2
+Control,11.6,B3
+Control,12.0,B3
+Low dose,9.7,B1
+Low dose,10.3,B1
+Low dose,9.1,B2
+Low dose,10.8,B2
+Low dose,9.9,B3
+Low dose,10.2,B3
+High dose,8.4,B1
+High dose,7.9,B1
+High dose,8.8,B2
+High dose,8.1,B2
+High dose,9.0,B3
+High dose,7.6,B3
+High dose,7.9,B3
+Control,11.1,B2
+Control,NA,B3
+Low dose,10.3,B1
