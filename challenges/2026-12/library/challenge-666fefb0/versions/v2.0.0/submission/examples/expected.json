@@ -1,0 +1,36 @@
+{
+  "paths": 3,
+  "copies": 2,
+  "restored": 3,
+  "status": "partial",
+  "canonical": {
+    "M": "M",
+    "N": "M",
+    "U": "U"
+  },
+  "tags": {
+    "M": [
+      "湖泊",
+      "声学"
+    ],
+    "N": [
+      "湖泊",
+      "声学"
+    ],
+    "U": []
+  },
+  "states": {
+    "M": "filed",
+    "N": "duplicate",
+    "U": "review"
+  },
+  "hits": {
+    "交叉": [
+      "M",
+      "N"
+    ],
+    "旧名": [
+      "N"
+    ]
+  }
+}
