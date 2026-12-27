@@ -1,0 +1,11 @@
+id,x,u,source
+01,−99 mm,mm,final
+01,0,m,draft
+02,-0.099,m,final
+03,0.02,m,final
+03,20.0,mm,final
+03,25,mm,draft
+04,40,mm,final
+04,41,mm,final
+05,ND,mm,final
+06,<2,mm,final

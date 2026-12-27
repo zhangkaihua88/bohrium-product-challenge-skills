@@ -1,0 +1,10 @@
+id,test,mean,sd,u
+07,bend,2.50,0.02,cm
+07,BEND,25,0.2,mm
+07,bend,25,0.3,mm
+07,HEAT,0,1.20,°C
+07,HEAT,273.15,1.2,K
+08,BEND,<1,ND,cm
+09,BEND,0,0,mm
+10,BEND,44,2,m
+10,BEND,44,2,dm
