@@ -1,0 +1,25 @@
+{
+  "case_id": "sample-filter",
+  "result": {
+    "text": "讨论\n\n旱季，滤层甲和乙的出水浊度中位数分别为 1.8 NTU 和 2.6 NTU。\n\n两站未随机分组，无法据此推断滤层的因果作用。同期流量的组间差异未达统计学显著性（P=0.31）。我们建议在雨季复测流量。\n"
+  },
+  "evidence": [
+    {
+      "material_id": "materials/evidence.md",
+      "supports": "L1-2"
+    },
+    {
+      "material_id": "materials/evidence.md",
+      "supports": "L3-4"
+    }
+  ],
+  "changes": [
+    "第1段保留旱季比较，去掉普遍占优的假设以及记录未提及的传感器问题。",
+    "第2段保留未随机分组、流量阴性结果及复测建议，删除对全部观察的笼统否定。"
+  ],
+  "status": {
+    "code": "success",
+    "reason": ""
+  },
+  "uncertainties": []
+}

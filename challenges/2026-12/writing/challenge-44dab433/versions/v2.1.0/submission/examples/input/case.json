@@ -1,0 +1,9 @@
+{
+  "case_id": "sample-filter",
+  "question_id": "DW02",
+  "task": "按记录校订讨论稿，标题与末句须逐字保留，交付完整稿。",
+  "materials": [
+    "materials/evidence.md",
+    "materials/original.txt"
+  ]
+}
