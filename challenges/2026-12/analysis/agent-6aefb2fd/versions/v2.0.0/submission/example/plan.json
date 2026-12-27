@@ -1,0 +1,9 @@
+{
+  "source":"measurements.txt",
+  "group":"batch",
+  "id":"sample",
+  "measures":{"density":{"unit":"g/mL","unit_col":"u","factors":{"mg/mL":0.001,"g/mL":1}}},
+  "contrast":[["B","A"]],
+  "bind":{"density_difference":"$.analysis.contrasts.0.delta","details":"$.analysis.by_group"},
+  "notes":["演示数据假定各试样独立。未报告 BD 读数，未作插补。"]
+}
