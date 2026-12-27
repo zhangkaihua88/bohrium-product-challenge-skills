@@ -1,0 +1,8 @@
+sample,batch,density,u
+AX,A,1.01,g/mL
+AY,A,1060,mg/mL
+AZ,A,1.08,g/mL
+BA,B,1200,mg/mL
+BB,B,1.12,g/mL
+BC,B,1.22,g/mL
+BD,B,?,g/mL
