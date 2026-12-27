@@ -1,0 +1,27 @@
+{
+  "schema_version": "coverage-audit/v1",
+  "case_id": "synthetic-heat-pipe-demo",
+  "scope": {"question": "合成示例中的热管检索漏掉了哪些已知记录？", "limits": "仅在下列虚构的本地书目表内重放"},
+  "reference": {
+    "version": "demo-v1", "basis": "provided", "locator": "manifest.json#/reference/pages/0",
+    "description": "独立设置的虚构专家参考表", "default_eligibility": "include", "default_reason": "合成基准预设合资格",
+    "pages": [{"locator": "manifest.json#/reference/pages/0/rows", "rows": [
+      {"record_id": "A", "doi": "10.0000/demo-a", "title": "Heat pipe performance in a finned bench"},
+      {"record_id": "B", "doi": "10.0000/demo-b", "title": "Phase change in a bent conduit"},
+      {"record_id": "C", "doi": "10.0000/demo-c", "title": "Capillary return in an insulated chamber"}
+    ]}]
+  },
+  "sources": [{"id": "demo-catalog", "scope": "完整虚构书目表", "complete": true, "locator": "manifest.json#/sources/0", "pages": [
+    {"locator": "manifest.json#/sources/0/pages/0/rows", "rows": [
+      {"doi": "https://doi.org/10.0000/DEMO-A", "title": "Heat pipe performance in a finned bench", "year": 2020},
+      {"doi": "10.0000/demo-b", "title": "Phase change in a bent conduit", "abstract": "A heat pipe was tested in a bent geometry.", "year": 2021},
+      {"doi": "10.0000/demo-noise", "title": "Heat pipe fixture specifications", "year": 2022}
+    ]}
+  ]}],
+  "budget": {"supplement_queries": 1},
+  "runs": [
+    {"id": "original", "phase": "baseline", "mode": "filter", "source": "demo-catalog", "query": "title phrase: heat pipe", "fields": ["title"], "all": [["heat pipe"]]},
+    {"id": "generic-expansion", "phase": "supplement", "mode": "filter", "source": "demo-catalog", "parent": "original", "query": "title phrase: heat pipe OR heat pipes", "fields": ["title"], "all": [["heat pipe", "heat pipes"]], "repairs": ["query_terms"]},
+    {"id": "expand-field", "phase": "supplement", "mode": "filter", "source": "demo-catalog", "parent": "original", "query": "title or abstract phrase: heat pipe", "fields": ["title", "abstract"], "all": [["heat pipe"]], "repairs": ["field_restriction"]}
+  ]
+}

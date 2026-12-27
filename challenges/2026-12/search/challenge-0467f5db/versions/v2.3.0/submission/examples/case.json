@@ -1,0 +1,20 @@
+{
+  "case_id": "fictional-cloud-log",
+  "question": "云底高度观测的已知研究中，摘要补检找回了谁？",
+  "reference_file": "case.json#/panel",
+  "identifier_map": "case.json#/concordance",
+  "queries": [
+    {"id":"title","phase":"baseline","source":"mock-a","query":"TITLE(cloud)","path":"case.json#/first","complete":true},
+    {"id":"abstract","phase":"supplement","source":"mock-b","query":"TITLE_ABS(cloud OR ceilometer)","path":"case.json#/second","complete":true}
+  ],
+  "budget": {"total_queries":2,"supplement_queries":1},
+  "panel": [
+    {"record_id":"X","doi":"10.0000/cloud-x","title":"Cloud layers","eligibility":"include","reason":"合成专家清单"},
+    {"record_id":"Y","doi":"10.0000/cloud-y","title":"Ceilometer retrieval","eligibility":"include","reason":"合成专家清单"},
+    {"record_id":"Z","doi":"10.0000/cloud-z","title":"Mountain observatory","eligibility":"include","reason":"合成专家清单"}
+  ],
+  "concordance":[{"doi":"10.0000/cloud-x","pmid":"99111001"},{"doi":"10.0000/cloud-y","pmid":"99111002"},{"doi":"10.0000/cloud-z","pmid":"99111003"}],
+  "first":[{"pmid":"99111001"}],
+  "second":[{"doi":"10.0000/cloud-x"},{"pmid":"99111002"}],
+  "output_contract":{"fields":["case_id","status","baseline_hit_refs","added_reference_hits","final_hit_refs","eligible_reference_count","residual_omissions","query_log","candidates","uncertainty"]}
+}
