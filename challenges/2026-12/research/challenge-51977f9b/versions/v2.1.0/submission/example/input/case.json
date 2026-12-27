@@ -1,0 +1,77 @@
+{
+  "case_id": "demo-foil",
+  "question": "冷压相对原箔能否可靠提高破断力，适合两种湿度的生产线吗？",
+  "protocol": {
+    "scope": "仅给定 A 与 B 索引，不限年或语言，查题名摘要。",
+    "rules": {
+      "D": "同一报告重复导出",
+      "T": "排除综述",
+      "I": "纤维箔冷压与原箔同期对照，报告破断力"
+    },
+    "decision": "按湿度分别比较冷压减原箔的破断力。每个湿度必须有两项独立随机试验分别直接报告的 95% 差值区间下限均大于0，才可推荐该层。",
+    "search": {
+      "fields": [
+        "title",
+        "abstract"
+      ],
+      "terms": {
+        "对象": [
+          "纤维箔"
+        ],
+        "处理": [
+          "冷压"
+        ]
+      }
+    }
+  },
+  "output_contract": {
+    "case_id": "string",
+    "status": "string",
+    "protocol": "object",
+    "flow": "object",
+    "evidence_matrix": "array",
+    "synthesis": "object",
+    "uncertainty": "array",
+    "changes": "array"
+  },
+  "records": [
+    {
+      "record_id": "p1",
+      "source_id": "S",
+      "title": "纤维箔冷压研究",
+      "database": "A",
+      "year": 2025,
+      "text": "干燥条件随机各 5 片，盲测。冷压 8 N、同期原箔 7 N，差 1 N，95% CI [0.4,1.6] N。"
+    },
+    {
+      "record_id": "p2",
+      "source_id": "S",
+      "title": "纤维箔冷压研究",
+      "database": "B",
+      "year": 2025
+    },
+    {
+      "record_id": "p3",
+      "source_id": "Z",
+      "title": "冷压综述",
+      "database": "B",
+      "year": 2024
+    },
+    {
+      "record_id": "p4",
+      "source_id": "F",
+      "title": "纤维箔与冷压",
+      "database": "A",
+      "year": 2024,
+      "text": "干燥条件按生产线分组，各 8 片，非随机，冷压线原料更薄。冷压 6 N、同期原箔 7 N，无区间。"
+    },
+    {
+      "record_id": "p5",
+      "source_id": "G",
+      "title": "纤维箔潮湿条件的冷压",
+      "database": "B",
+      "year": 2024,
+      "text": "潮湿条件下随机各 10 片，冷压 9 N、同期原箔 7 N。差 2 ± 0.2 N（SD），未说明盲法。"
+    }
+  ]
+}
