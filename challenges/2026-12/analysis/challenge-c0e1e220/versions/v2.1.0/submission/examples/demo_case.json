@@ -1,0 +1,8 @@
+{
+ "case_id":"example-encode",
+ "data":{"path":"demo_data.csv"},
+ "data_dictionary":{"job":{"role":"identifier"},"format":{"role":"group"},"cache":{"role":"stratum"},"elapsed":{"type":"number","unit":"s","role":"outcome"}},
+ "group_column":"format","value_column":"elapsed","group_order":["Y","X"],
+ "key_columns":["job"],"stratum_column":"cache","target_mix":{"warm":0.75,"cold":0.25},
+ "output_contract":["case_id","status","sample_size","descriptive_statistics","tests","effect_size","confidence_intervals","interpretation","sources","uncertainty","change_log","cleaned_table","code"]
+}
