@@ -1,0 +1,167 @@
+{
+  "case_id": "shift-demo",
+  "scope": "教学合成输入上验证 Chan 等式 (1.1)/(1.2) 的两个自写实现，只验离差平方和 S。",
+  "seed": "no RNG, deterministic ordered input",
+  "settings": {
+    "OMP_NUM_THREADS": "1",
+    "PYTHONHASHSEED": "0"
+  },
+  "sources": {
+    "formula": [
+      "task.md",
+      "L1",
+      "离差平方和 S"
+    ],
+    "translation": [
+      "task.md",
+      "L2",
+      "2^30"
+    ],
+    "criterion": [
+      "task.md",
+      "L3",
+      "绝对容差 1e-12"
+    ],
+    "input": [
+      "data.json",
+      "L1",
+      "[1, 2, 3, 4]"
+    ],
+    "codeA": [
+      "two_pass.py",
+      "L6",
+      "(v - mean)**2"
+    ],
+    "codeB": [
+      "one_pass.py",
+      "L5",
+      "sum(x)**2 / len(x)"
+    ]
+  },
+  "parameters": [
+    {
+      "name": "input",
+      "value": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "package",
+      "source": "input",
+      "note": "有序整数，不抽样"
+    },
+    {
+      "name": "offset",
+      "value": 1073741824,
+      "kind": "package",
+      "source": "translation",
+      "note": "两份 CLI 的 argv[1]，对照仅改为 0"
+    },
+    {
+      "name": "A",
+      "value": "center then square",
+      "kind": "code",
+      "source": "codeA",
+      "note": "对应文献式 (1.1)"
+    },
+    {
+      "name": "B",
+      "value": "scores then subtract",
+      "kind": "code",
+      "source": "codeB",
+      "note": "对应文献式 (1.2)"
+    }
+  ],
+  "gaps": [
+    "没有作者代码或原始数据，文献只有公开入口及题注转述，示例验证不代表作者实验。"
+  ],
+  "runs": {
+    "A": {
+      "entry": "two_pass.py",
+      "args": [
+        "1073741824"
+      ]
+    },
+    "B": {
+      "entry": "one_pass.py",
+      "args": [
+        "1073741824"
+      ]
+    },
+    "A0": {
+      "entry": "two_pass.py",
+      "args": [
+        "0"
+      ],
+      "base": "A",
+      "change": "仅平移量归零"
+    },
+    "B0": {
+      "entry": "one_pass.py",
+      "args": [
+        "0"
+      ],
+      "base": "B",
+      "change": "仅平移量归零"
+    }
+  },
+  "reducer": "measure.py",
+  "checks": [
+    {
+      "id": "A_S",
+      "left": "A/S",
+      "op": "close",
+      "ref": "A/exact",
+      "atol": 1e-12,
+      "rtol": 0,
+      "unit": "input²",
+      "source": "criterion",
+      "why": "题注要求与有理数计算的 S 作绝对差，参考是分析者精确验算值。"
+    },
+    {
+      "id": "B_S",
+      "left": "B/S",
+      "op": "close",
+      "ref": "B/exact",
+      "atol": 1e-12,
+      "rtol": 0,
+      "unit": "input²",
+      "source": "criterion",
+      "why": "题注要求与有理数计算的 S 作绝对差，参考是分析者精确验算值。"
+    },
+    {
+      "id": "A0_S",
+      "left": "A0/S",
+      "op": "close",
+      "ref": "A0/exact",
+      "atol": 1e-12,
+      "rtol": 0,
+      "unit": "input²",
+      "source": "criterion",
+      "why": "题注要求与有理数计算的 S 作绝对差，参考是分析者精确验算值。"
+    },
+    {
+      "id": "B0_S",
+      "left": "B0/S",
+      "op": "close",
+      "ref": "B0/exact",
+      "atol": 1e-12,
+      "rtol": 0,
+      "unit": "input²",
+      "source": "criterion",
+      "why": "题注要求与有理数计算的 S 作绝对差，参考是分析者精确验算值。"
+    },
+    {
+      "id": "B_vs_A",
+      "left": "B/S",
+      "ref": "A/S",
+      "op": "close",
+      "atol": 1e-12,
+      "rtol": 0,
+      "unit": "input²",
+      "source": "criterion",
+      "why": "检查两实现是否互相一致，A 不是原作者真值。"
+    }
+  ]
+}
