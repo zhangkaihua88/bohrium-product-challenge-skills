@@ -1,0 +1,9 @@
+{
+  "case_id":"toy-only",
+  "question":"合成例中的表面读出方法如何改变？",
+  "records":[
+    {"id":"S","title":"近场测量","online":2020,"print":2021,"text":"采用近场探针测得干态漂移，尚未测试湿态。"},
+    {"id":"T","title":"远场测量","online":2022,"print":2022,"text":"采用远场相位测量干态漂移，只测试了单层材料。"}
+  ],
+  "output_contract":{"required":["case_id","status","annual","synthesis","evidence_matrix","uncertainty","reading"]}
+}
