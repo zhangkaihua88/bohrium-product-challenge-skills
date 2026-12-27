@@ -1,0 +1,272 @@
+"""Case-driven parser and replay checks. Python 3.9+, local files only."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import sys
+import time
+
+from contract import case_files, result_files, result_schema, check_result
+from extract import digest, extract, fitz, render_one
+from layout import structure
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def save(path, value):
+    payload = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(',',':'), allow_nan=False)
+    temp = path.with_name(path.name+'.writing')
+    temp.write_text(payload+'\n', encoding='utf-8')
+    temp.replace(path)
+
+
+def ranges(text):
+    result = set()
+    for part in filter(None, text.split(',')):
+        match = re.fullmatch(r'(\d+)(?:-(\d+))?', part.strip())
+        if not match:
+            raise ValueError('Use physical page numbers, e.g. 2,4-7.')
+        a, b = int(match[1]), int(match[2] or match[1])
+        if not 1 <= a <= b or b-a > 50000:
+            raise ValueError('Invalid page range.')
+        result.update(range(a,b+1))
+    return result
+
+
+def inventory(root):
+    for file in sorted(root.rglob('*')):
+        if not file.is_file() or file.is_symlink() or root not in file.resolve().parents:
+            continue
+        with file.open('rb') as stream:
+            is_pdf = b'%PDF-' in stream.read(1024)
+        if is_pdf or file.suffix.lower() == '.pdf':
+            yield file
+
+
+def declared_pdf(value):
+    if isinstance(value, str) and '\n' not in value and value.lower().endswith('.pdf'):
+        yield value.replace('\\','/').removeprefix('/input/').removeprefix('./')
+    elif isinstance(value, list):
+        for item in value:
+            yield from declared_pdf(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from declared_pdf(item)
+
+
+from article import article as doc_text, compose
+
+
+def result_for(case, state):
+    docs = state['documents']
+    def collect(key):
+        return [value for doc in docs for value in doc.get(key, [])]
+    pages = collect('pages')
+    lines = [line for page in pages for line in page['lines']]
+    indexed = {line['id']:line for line in lines}
+    flow = collect('reading_order')
+    blocks = [indexed[key] for key in flow]
+    tables = collect('tables')
+    sources = [dict(document=d['id'], path=d['file'], sha256=d['sha256'], page_count=d['page_count'],
+                    extracted_pages=[p['page'] for p in d['pages']]) for d in docs]
+    paragraphs = collect('paragraphs')
+    text = '\n'.join(line['text'] for line in blocks)
+    article = '\n\n'.join(doc_text(doc) for doc in docs)
+    title = ' '.join(p['text'] for p in paragraphs if p['role']=='title')
+    refs = [p for p in paragraphs if p['role']=='reference']
+    notes = [p for p in paragraphs if p['role']=='footnote_candidate']
+    front = [p for p in paragraphs if p['role']=='front_matter_candidate']
+    abstract = []
+    inside = False
+    for p in paragraphs:
+        if p['role']=='heading':
+            inside = p['text'].strip().casefold().rstrip(':.：') in ('abstract','摘要')
+        elif inside and p['role']=='body':
+            abstract.append(p['text'])
+    card = dict(reading='reading.md', structure='structure.json', line_count=len(lines),
+                pages=len(pages), sections=collect('sections'),title=title, abstract='\n'.join(abstract),
+                tables=[{k:t[k] for k in ('id','caption','page','nrows','ncols','method','needs_review') if k in t}
+                        for t in tables])
+    base = dict(case_id=case.get('case_id'), status=state['status'], sources=sources,
+                main_result=card, uncertainty=state['uncertainty'], changes=state['changes'])
+    fields = dict(base, documents=docs, blocks=blocks, text=text, content=text, full_text=text, lines=lines,
+                  paragraphs=paragraphs, title=title, abstract=card['abstract'], front_matter=front,
+                  references=refs, footnotes=notes, markdown=article, document_markdown=article,
+                  reading_text=text, body_text=text, section_tree=collect('sections'),
+                  page_count=len(pages), table_count=len(tables), page_order=[pg['page'] for pg in pages],
+                  table_data=tables, document_structure=card, metadata={'title':title,'front_matter':front},
+                  reading_order=flow, sections=collect('sections'), tables=tables, pages=pages,
+                  captions=collect('captions'), formulas=collect('formulas'), equations=collect('formulas'),
+                  figures=[c for c in collect('captions') if c['role']=='figure_caption'],
+                  evidence=lines, artifacts=['structure.json','reading.md'], warnings=state['uncertainty'],
+                  limitations=state['uncertainty'], change_log=state['changes'], result=card)
+    schema = result_schema(case.get('output_contract'))
+    names = set(schema.get('properties',{})) | set(schema.get('required',[]))
+    if schema.get('additionalProperties') is False:
+        base = {'case_id':case.get('case_id')}
+    base.update({key:fields[key] for key in sorted(names) if key in fields})
+    for name in ('main_result','result'):
+        spec=schema.get('properties',{}).get(name)
+        if name in names and isinstance(spec,dict):
+            if spec.get('type')=='string':
+                base[name]=article
+            elif spec.get('properties'):
+                base[name]={key:fields[key] for key in spec['properties'] if key in fields}
+    return base
+
+
+def parse(args, case):
+    inputs = list(inventory(args.input))
+    issues, docs = [], []
+    selected, forced = ranges(args.pages), ranges(args.force_ocr)
+    until = time.monotonic()+args.time_limit
+    paths = [s.relative_to(args.input).as_posix() for s in inputs]
+    listed = {v for k in ('materials','files','input_files','documents','inputs','resources') for v in declared_pdf(case.get(k))}
+    for name in sorted(listed):
+        if name not in paths and ('/' in name or sum(s.name == name for s in inputs) != 1):
+            issues.append({'kind':'missing_material','file':name,'reason':'Declared path not found unambiguously.'})
+    if not inputs:
+        issues.append({'kind':'missing_material','reason':'No local PDF. Recheck input and request the original.'})
+    if selected:
+        issues.append({'kind':'scope','reason':'Page selection only. Confirm this is the requested scope.', 'pages':sorted(selected)})
+    changes = ['Original PDFs unchanged. Preserved raw lines, physical page numbers and source hashes.',
+               'Inferred roles and flow. Kept column_order including notes. In reading_order appended notes separately after body. Separated margins and table cells.',
+               'No silent hyphen joins, unit changes, numeric repairs, or guessed missing cells.']
+    state = {'case_id':case.get('case_id'), 'documents':docs, 'changes':changes, 'uncertainty':issues,
+             'coordinates':'1-based physical page. Points [left,top,right,bottom], top-left origin. See page.rotation and warnings.',
+             'review':'Inferred roles, reading order, figure labels, table continuations and formulas require source comparison.'}
+    def publish():
+        usable = any(p['lines'] for d in docs for p in d['pages'])
+        state['status'] = ('partial' if issues else 'success') if usable else 'unable_to_determine'
+        save(args.output/'structure.json', state)
+        save(args.output/'reading.md', '\n\n'.join(doc_text(d) for d in docs) or 'No readable PDF was recovered. See result.json.')
+        save(args.output/'result.json', result_for(case,state))
+    for pos, path in enumerate(inputs, 1):
+        key = f'd{pos}'
+        doc = {'id':key,'file':paths[pos-1], 'sha256':digest(path), 'page_count':None, 'pages':[]}
+        docs.append(doc)
+        try:
+            previews = args.output/key if args.previews else None
+            pages, count, errors = extract(path, selected, args.backend, not args.no_tables, args.ocr_lang,
+                                           previews, forced, until)
+            if not pages:
+                errors.append('No pages extracted. Check source integrity, selected page range and installed backends.')
+            doc.update(page_count=count, pages=pages)
+            doc.update(structure(pages,key))
+            doc['paragraphs']=compose(doc)
+            issues.extend({'kind':'execution','document':key,'reason':e} for e in errors)
+            for page in pages:
+                if previews and page['warnings'] and 'preview' not in page:
+                    try:
+                        previews.mkdir(parents=True,exist_ok=True)
+                        if fitz and args.backend!='poppler':
+                            with fitz.open(str(path)) as original:
+                                image=render_one(path,page['page'],previews,125,original[page['page']-1])
+                        else:
+                            image=render_one(path,page['page'],previews,125)
+                        page['preview']=image.name
+                    except Exception as exc:
+                        page['warnings'].append('Preview not produced: '+type(exc).__name__)
+                if 'preview' in page:
+                    page['preview'] = key+'/'+page['preview']
+                if page['source']=='tesseract':
+                    changes.append(f"{key} p.{page['page']}: OCR ({args.ocr_lang}), see uncertain_words and native_before_ocr if present.")
+                for item in page['warnings']:
+                    issues.append({'kind':'review','document':key, 'page':page['page'], 'reason':item})
+            if args.no_tables or any(p['source']=='pdftotext' for p in pages):
+                issues.append({'kind':'scope','document':key,'reason':'No ruled-grid inspection. Review page images and aligned candidates.'})
+        except Exception as exc:
+            issues.append({'kind':'execution','document':key,'reason':f'{type(exc).__name__}: {str(exc)[:240]}'})
+            doc['pages'] = []
+        publish()
+    if not inputs:
+        publish()
+
+
+def verify(args,case):
+    result, state = read(args.output/'result.json'), read(args.output/'structure.json')
+    problems = check_result(case,result)
+    schema = result_schema(case.get('output_contract'))
+    files = set(case_files(case.get('output_contract'))) | set(result_files(result,schema)) | {'reading.md'}
+    def expect(name):
+        path = (args.output / name.removeprefix('/app/output/')).resolve()
+        if args.output not in path.parents or not path.is_file() or not path.stat().st_size:
+            problems.append('Missing, empty or out-of-scope artifact: '+name)
+    for name in sorted(files):
+        expect(name)
+    if state['case_id'] != case.get('case_id'):
+        problems.append('Case ID mismatch in structure.json')
+    available = {p.relative_to(args.input).as_posix():p for p in inventory(args.input)}
+    if set(available) != {d['file'] for d in state['documents']}:
+        problems.append('Input inventory changed')
+    all_ids = set()
+    for doc in state['documents']:
+        src = available.get(doc['file'])
+        if not src or digest(src) != doc['sha256']:
+            problems.append('PDF changed or missing: '+doc['file'])
+        margin = set(doc.get('margin_ids',[]))
+        for pg in doc['pages']:
+            if pg.get('preview'):
+                expect(pg['preview'])
+            keys = [line['id'] for line in pg['lines']]
+            flow = pg['reading_order']
+            if Counter(flow) != Counter(pg['column_order']):
+                problems.append(f"{doc['id']} p.{pg['page']}: column vs reading flow mismatch")
+            table_ids = [x for t in doc['tables'] if t['page']==pg['page'] for x in t['source_lines']]
+            if Counter(keys) != Counter(flow + table_ids + list(margin.intersection(keys))):
+                problems.append(f"{doc['id']} p.{pg['page']}: duplicated or dropped source lines")
+            if len(set(keys)) != len(keys) or all_ids.intersection(keys):
+                problems.append('Duplicate line ID')
+            all_ids.update(keys)
+            for line in pg['lines']:
+                x,y,u,v = line['bbox']
+                if x>u or y>v or line['page']!=pg['page'] or not line['text'].strip():
+                    problems.append('Invalid source line '+line['id'])
+        if doc.get('reading_order',[]) != [key for pg in doc['pages'] for key in pg['reading_order']]:
+            problems.append('Document vs page flow mismatch '+doc['id'])
+        for table in doc.get('tables',[]):
+            mapped = Counter(key for row in table['grid_anchors'] for key in row if key is not None)
+            for cell in table['cells']:
+                if mapped[cell['anchor']] != cell['rowspan']*cell['colspan']:
+                    problems.append('Inconsistent span '+table['id']+' '+cell['anchor'])
+    defaults = result_for(case,state)
+    for key in ('blocks','lines','tables','sources','reading_order'):
+        if key in result and key in defaults and result[key] != defaults[key]:
+            if not (args.work/'mapping.md').is_file() or not (args.work/'mapping.md').read_text('utf8').strip():
+                problems.append('Reconcile modified '+key+' with structure.json or document its verified mapping in work/mapping.md.')
+    report = dict(case_id=case.get('case_id'), status=result.get('status',state['status']), files=sorted(files),
+                  checked_lines=len(all_ids), errors=[e[:450] for e in problems], review_count=len(state['uncertainty']),
+                  pages=sum(len(d['pages']) for d in state['documents']),
+                  table_index=[(t['id'],t['nrows'],t['ncols']) for d in state['documents'] for t in d.get('tables',[])][:24],
+                  review_first=state['uncertainty'][:3],
+                  note='Structural checks only. Read task.md and inspect actual results against rendered source pages.')
+    save(args.work/'contract-review.json',report)
+    print(json.dumps({**report,'errors':report['errors'][:5]},ensure_ascii=False))
+    return bool(problems)
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key, default in [('input','/input'),('work','/app/work'),('output','/app/output')]:
+        parser.add_argument('--'+key,type=Path,default=Path(default))
+    parser.add_argument('--pages',default='',help='physical page subset, e.g. 1,4-6')
+    parser.add_argument('--backend',choices=['auto','poppler'],default='auto')
+    parser.add_argument('--ocr-lang',default='eng',help='installed tesseract language, e.g. chi_sim+eng, or off')
+    parser.add_argument('--force-ocr',default='',help='page range even if text exists')
+    parser.add_argument('--time-limit',type=float,default=350)
+    parser.add_argument('--no-tables',action='store_true')
+    parser.add_argument('--previews',action='store_true')
+    parser.add_argument('--verify',action='store_true',help='check existing outputs without changing them')
+    args = parser.parse_args()
+    args.input, args.work, args.output = [d.resolve() for d in (args.input,args.work,args.output)]
+    for directory in (args.work,args.output):
+        if directory==args.input or args.input in directory.parents:
+            parser.error('Do not write under the input directory.')
+        directory.mkdir(exist_ok=True,parents=True)
+    case = read(args.input/'case.json')
+    if not args.verify:
+        parse(args,case)
+    sys.exit(2 if verify(args,case) else 0)

@@ -51,6 +51,7 @@
 | 2026 年 12 月 | 实验方案设计 | 实验结果解释与异常分析 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-8354c69a-v1.0.0/challenges/2026-12/experiment/challenge-8354c69a/submission) |
 | 2026 年 12 月 | 实验方案设计 | 实验参数优化建议 | [v1.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-ec02b694-v1.0.0/challenges/2026-12/experiment/challenge-ec02b694/submission) |
 | 2026 年 12 月 | 文献阅读 | 多文档比较与整合 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-95061011-v2.0.0/challenges/2026-12/reading/challenge-95061011/versions/v2.0.0/submission) |
+| 2026 年 12 月 | 文献阅读 | 文献文档解析 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-08-3027d350-v2.0.0/challenges/2026-12/reading/product-arena-08-3027d350/versions/v2.0.0/submission) |
 
 ## 目录约定
 
