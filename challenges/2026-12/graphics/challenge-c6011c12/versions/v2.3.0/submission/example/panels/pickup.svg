@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44">
+ <g id="panel"><circle cx="32" cy="22" r="20" fill="#09717e"/>
+ <path d="M21 16A13 13 0 0 1 43 16M32 26L40 17" stroke="#fff" fill="none" stroke-width="3"/>
+ <circle cx="32" cy="26" r="3" fill="#ffc062"/></g>
+</svg>

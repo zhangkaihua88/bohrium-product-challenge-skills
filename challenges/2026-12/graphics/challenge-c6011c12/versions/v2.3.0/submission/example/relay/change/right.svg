@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="417" viewBox="0 0 340 417">
+ <rect width="340" height="417" fill="#fff"/>
+ <text x="26" y="34" id="title">Parallel links</text>
+ <g id="p1" data-stage="port">
+  <rect x="26" y="56" width="288" height="150" fill="#ddd"/>
+  <g transform="translate(0 81) scale(1 0.5)">
+   <rect id="p1a" x="61" y="0" width="100" height="108" data-slot="icon"/>
+   <rect id="p1b" x="179" y="0" width="100" height="108" data-slot="icon"/>
+  </g>
+  <text x="170" y="177" text-anchor="middle">500.00 kbit/s</text>
+ </g>
+ <path id="link" d="M170 207V239L164 232M170 239L176 232" fill="none" stroke="#177182" stroke-width="2"/>
+ <g id="p2" data-stage="port">
+  <rect x="26" y="242" width="288" height="150" fill="#ddd"/>
+  <rect id="p2a" x="-50" y="-27" width="100" height="54" transform="translate(170 294)" data-slot="icon"/>
+  <text x="170" y="357" text-anchor="middle">125.50 kbit/s</text>
+ </g>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="310" viewBox="-24 0 504 310">
+ <rect x="-24" width="504" height="310" fill="white"/>
+ <text x="0" y="35" id="title">Pressure loop</text>
+ <g id="frames" transform="translate(0 60)">
+  <rect id="control" width="170" height="180" fill="#eee"/>
+  <rect id="gauge" x="286" width="170" height="180" fill="#eee"/>
+ </g>
+ <path id="return" class="edge" d="M286 149H171L179 143M171 149L179 155" stroke="#30526a" stroke-width="2" fill="none"/>
+ <g id="slots" transform="matrix(1 0 0 1 0 75)">
+  <rect id="sensor-glyph" data-slot="icon" x="339" y="0" width="64" height="44"/>
+  <rect id="control-glyph" data-slot="icon" x="53" y="0" width="64" height="44"/>
+ </g>
+ <g id="values"><text x="371" y="216" text-anchor="middle">1.020 kPa</text><text x="85" y="216" text-anchor="middle">0.95 ms</text></g>
+ <g id="captions"><text id="feedback" x="85" y="163" text-anchor="middle">Controller</text><text id="pressure" x="371" y="163" text-anchor="middle">P</text></g>
+ <g data-protect="true" id="scale"><path d="M0 273H36" stroke="#314964" stroke-width="3"/><text x="48" y="278" fill="#314964" font-family="Arial" font-size="14">P · 0.050 kPa</text></g>
+</svg>
