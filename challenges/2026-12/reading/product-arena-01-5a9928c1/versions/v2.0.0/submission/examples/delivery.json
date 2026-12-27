@@ -1,0 +1,12 @@
+{
+  "case_id":"synthetic-demo",
+  "status":"complete",
+  "paragraphs":[
+    {"id":"m1","source":"The casing did not buckle; the flange buckled.","locator":"§2 ¶1","translation":"壳体未发生屈曲，法兰发生了屈曲。","basis":"首句否定壳体屈曲，分号后为肯定。"},
+    {"id":"m2","source":"The casing and flange carried 45 N and 12 N, respectively.","locator":"§2 ¶2","translation":"壳体承受 45 N 的载荷，法兰承受 12 N 的载荷。","basis":"按原文列举顺序拆开两个载荷。"},
+    {"id":"t1","source":"| State | Load | Delay |\n|---|---:|---:|\n| Dry | 28 N | 6 s |\n| Wet | 40 N | 9 s |","locator":"Table 1","translation":"| 状态 | 载荷 | 延迟 |\n|---|---:|---:|\n| 干燥 | 28 N | 6 s |\n| 潮湿 | 40 N | 9 s |","basis":"行名表示状态，载荷和延迟各占一列。"}
+  ],
+  "glossary":[{"source":"casing","target":"壳体","ids":["m1","m2"]},{"source":"flange","target":"法兰","ids":["m1","m2"]}],
+  "changes":[],
+  "uncertainty":[]
+}

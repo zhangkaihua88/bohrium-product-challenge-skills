@@ -1,0 +1,5 @@
+[
+  {"id":"m1","locator":"§2 ¶1","source":"The casing did not buckle; the flange buckled."},
+  {"id":"m2","locator":"§2 ¶2","source":"The casing and flange carried 45 N and 12 N, respectively."},
+  {"id":"t1","locator":"Table 1","source":"| State | Load | Delay |\n|---|---:|---:|\n| Dry | 28 N | 6 s |\n| Wet | 40 N | 9 s |"}
+]
