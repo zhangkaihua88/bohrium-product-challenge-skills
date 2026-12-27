@@ -1,0 +1,23 @@
+{
+  "case_id": "canopy-demo",
+  "question": "合成示例中，哪些已知冠层研究未被题名检索确认？一次补检后还缺哪些？",
+  "reference_set": "prior.csv",
+  "query_log": "runs.csv",
+  "budget": {
+    "supplement_queries": 1
+  },
+  "output_contract": {
+    "fields": [
+      "status",
+      "eligible_reference_count",
+      "baseline_hit_refs",
+      "added_reference_hits",
+      "final_hit_refs",
+      "baseline_omissions",
+      "residual_omissions",
+      "query_log",
+      "candidates",
+      "uncertainty"
+    ]
+  }
+}

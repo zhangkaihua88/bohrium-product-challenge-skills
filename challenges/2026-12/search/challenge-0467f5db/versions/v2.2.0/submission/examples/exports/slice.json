@@ -1,0 +1,18 @@
+{
+  "first": [
+    {
+      "title": "Canopy moisture",
+      "DOI": "10.0000/demo-t"
+    }
+  ],
+  "second": [
+    {
+      "title": "Canopy moisture",
+      "doi": "10.0000/demo-t"
+    },
+    {
+      "title": "Forest surface variation",
+      "url": "https://doi.org/10.0000/demo-v"
+    }
+  ]
+}
