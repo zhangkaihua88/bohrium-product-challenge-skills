@@ -1,0 +1,23 @@
+{
+  "topic":"合成薄膜测量能否直接比较？",
+  "rows":[
+    ["A#p1","method:infrared imaging","applied_to","sample:film F",{"condition":"300 K"}],
+    ["A#p2","IR",{"peak":"8 mV"},{"sample":"film F","condition":"300 K"}],
+    ["A#p3","IR",{"peak":"9 mV"},{"sample":"film F","condition":"300 K"}],
+    ["A#p4","IR","reduces","metric:noise",{"mode":"cited","attributed_to":"A prior study","modality":"might"}],
+    ["B#p1","method:infrared imaging","applied_to","sample:film F",{"condition":"320 K"}],
+    ["B#p2","Infrared imaging",{"peak":"4 mV"},{"sample":"film F","condition":"320 K"}],
+    ["B#p3","metric:Insulation resistance","measured_on","sample:film F",{"mode":"negated"}]
+  ],
+  "same":{"infrared imaging":"同成像方法，试样独立。"},
+  "aka":[["A#p1","infrared imaging","IR","括注"],["B#p2","infrared imaging","Infrared imaging","句首大小写"],["B#p3","Insulation resistance","IR","局部定义"]],
+  "pairs":[["separate","A","IR","B","IR","相同缩写在两篇分别代表成像方法和绝缘电阻。"]],
+  "conflicts":[["conflict","e2_1","e3_1","原文和表注读数不一致，不能擅自选一个。"]],
+  "queries":[
+    {"question":"分别有哪些读数？","relation":"has_value"},
+    {"question":"IR 的两种含义和使用情况？","kind":"resolve","term":"IR"},
+    {"question":"哪些结果需复核？","kind":"conflicts","decision":"conflict"},
+    {"question":"有直接证据表明降噪吗？","relation":"reduces","mode":"direct"}
+  ],
+  "uncertainty":["A 读数冲突待核实。试件同名但条件不同，不能按照读数排名。"]
+}
