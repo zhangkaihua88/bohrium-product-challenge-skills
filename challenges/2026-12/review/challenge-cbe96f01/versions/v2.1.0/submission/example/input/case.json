@@ -1,0 +1,8 @@
+{
+  "case_id": "demo-shale",
+  "output_contract": {
+    "case_id":"string", "status":"string",
+    "findings":[{"id":"string","type":"string","evidence":"array","judgment":"string","impact":"string","revision":"string"}],
+    "sources":"array", "uncertainty":"array", "changes":"array"
+  }
+}
