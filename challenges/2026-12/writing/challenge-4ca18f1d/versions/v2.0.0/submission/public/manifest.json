@@ -1,0 +1,17 @@
+{
+  "version": "porelex-2.0",
+  "frozen_utc": "2026-12-27T13:41:02.557402+00:00",
+  "origin": "PoreLex bilingual materials writing task. Scope and file names follow writing25. Original task text, offline scholarly quotations, synthetic legacy data.",
+  "sha256": {
+    "cases/C01/input.json": "4d86a64e1a9e87b489d454c4fce390a667559d2e0fc469a93cdc913452abc948",
+    "cases/C02/input.json": "c470408d52b6ee006f4391a599c8f8a8164d3588b4bec4b95a020bae73b34a5f",
+    "cases/C03/input.json": "271bf530f943468c9caab412aa8a714c2926b93a3b51a8077a63fe06abe1efcc",
+    "common/output-requirements.md": "2f13154149831f5e303e695dbad43d63db6c3d695be9d711e4e5cde4e4143961",
+    "common/task-instruction.txt": "dad68b240cc8d7b2ebea2e5df15b86bc73928872ea4a36876869398039d0e637",
+    "materials/brief.json": "7b3cba50ff3a4c1bc8c500c1a32c5547a7e0528a87d3a2c526d2883a08cba8bb",
+    "materials/change-requests.json": "ef1478d3e6500274cd9a9c17c2c1e610c54bdf5c1bf5ec05c532df3a49ffb481",
+    "materials/existing-evidence.json": "f5cbb894af15ea8f0cb66364f01fd529ed7dce5e70dec320fcd3c4638a66541d",
+    "materials/existing-library.json": "8c2b34b1d949fccac1352eec42da71b34d80b06ed7ffeeb0623bbe33267e3a94",
+    "materials/sources.json": "a1809884bb64ed23063334c7065bc4ff0493ed74a4e4c2ffc90976cb93544977"
+  }
+}

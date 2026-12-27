@@ -1,0 +1,57 @@
+{
+  "evidence": [
+    {
+      "evidence_id": "old-L10",
+      "term_id": "L10",
+      "source_id": "PAC",
+      "excerpt_id": "PAC-2",
+      "quote": "pores with widths not exceeding about 2 nm are called micropores",
+      "locator": "p. 1054, §2 (iii), PDF p.4"
+    },
+    {
+      "evidence_id": "old-L20",
+      "term_id": "L20",
+      "source_id": "SH",
+      "excerpt_id": "SH-2",
+      "quote": "0-4 nm micropores and mesopores",
+      "locator": "Abstract, Type Ⅱ",
+      "parallel_group": "type-II"
+    },
+    {
+      "evidence_id": "old-L30",
+      "term_id": "L30",
+      "source_id": "CF",
+      "excerpt_id": "CF-2",
+      "quote": "Specific surface area, average pore size, average pore volume",
+      "locator": "Table 1, caption",
+      "parallel_group": "table1"
+    },
+    {
+      "evidence_id": "old-L50",
+      "term_id": "L50",
+      "source_id": "CF",
+      "excerpt_id": "CF-4",
+      "quote": "pore size distribution curve",
+      "locator": "Fig. 3(a), caption",
+      "parallel_group": "fig3a"
+    },
+    {
+      "evidence_id": "old-L51",
+      "term_id": "L51",
+      "source_id": "CF",
+      "excerpt_id": "CF-4",
+      "quote": "pore size distribution curve",
+      "locator": "Fig. 3(a), caption",
+      "parallel_group": "fig3a"
+    },
+    {
+      "evidence_id": "old-L60",
+      "term_id": "L60",
+      "source_id": "SW",
+      "excerpt_id": "SW-1",
+      "quote": "氮气吸附等温线出现峰值",
+      "locator": "中文摘要，结果句",
+      "parallel_group": "peak"
+    }
+  ]
+}
