@@ -1,0 +1,24 @@
+[
+  {
+    "record_id": "p",
+    "title": "薄膜初试",
+    "sample_ids": [
+      "A"
+    ]
+  },
+  {
+    "record_id": "q",
+    "title": "薄膜联合批次",
+    "sample_ids": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "record_id": "r",
+    "title": "薄膜复核",
+    "sample_ids": [
+      "B"
+    ]
+  }
+]
