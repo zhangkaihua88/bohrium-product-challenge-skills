@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 408">
+ <text x="16" y="33" font-size="21" fill="brown">Hydraulic test B</text>
+ <g transform="translate(36 60)" data-stage="valve" id="v"><rect width="184" height="146" fill="silver"/><text x="22" y="100">Valve</text><text x="22" y="127">50 %</text></g>
+ <path d="M128 206v36l-6 -6" stroke="black" fill="none"/>
+ <g transform="translate(36 242)" data-stage="probe" id="p"><rect width="184" height="146" fill="silver"/><text x="22" y="100">Head</text><text x="22" y="127">6.90 mm</text></g>
+</svg>

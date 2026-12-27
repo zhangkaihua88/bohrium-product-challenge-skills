@@ -1,0 +1,7 @@
+{
+  "font_family": "Arial", "font_size": 15, "title_size": 23, "text_color":"#1e364a",
+  "series": {
+    "fine": {"stroke":"#19668e", "stroke_width":3, "dash":"none"},
+    "coarse": {"stroke":"#a64b16", "stroke_width":3, "dash":[9,4]}
+  }
+}
