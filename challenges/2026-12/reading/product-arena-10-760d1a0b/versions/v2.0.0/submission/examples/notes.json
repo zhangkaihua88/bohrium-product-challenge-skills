@@ -1,0 +1,26 @@
+{
+  "topic": "合成示例，薄膜的峰值与证据边界",
+  "facts": [
+    ["A#p1@1","method:infrared imaging","applied_to","sample:film F",{"sample":"film F","condition":"300 K"}],
+    ["A#p2@1","IR","measures","result:8 mV",{"sample":"film F","condition":"300 K","metric":"peak"}],
+    ["A#p3@1","IR","measures","result:9 mV",{"sample":"film F","condition":"300 K","metric":"peak"}],
+    ["A#p4@1","IR","reduces","metric:noise",{"mode":"cited","attributed_to":"A prior study","modality":"might"}],
+    ["B#p1@1","method:infrared imaging","applied_to","sample:film F",{"sample":"film F","condition":"320 K"}],
+    ["B#p2@1","Infrared imaging","measures","result:4 mV",{"sample":"film F","condition":"320 K","metric":"peak"}],
+    ["B#p3@1","metric:Insulation resistance","measured_on","sample:film F",{"mode":"negated"}]
+  ],
+  "same": {"infrared imaging":"同一成像技术，未认定使用相同设备。"},
+  "aka": [["A#p1@1","infrared imaging","IR","原文括注，非首字母构成"],["B#p2@1","infrared imaging","Infrared imaging","句首大小写不同"]],
+  "pairs": [["separate","A","infrared imaging","B","Insulation resistance","缩写 IR 展开为不同概念。"]],
+  "conflicts": [
+    ["conflict","e2","e3","正文和表注对同一条件的峰值不一致，须查原表。"],
+    ["different_scope","e2","e6","实验温度和样品身份不同。"]
+  ],
+  "queries": [
+    {"question":"乙文薄膜的峰值？","kind":"path","source_id":"B","from":"film F","steps":["^applied_to","measures"]},
+    {"question":"IR 是否指同一对象？","kind":"resolve","term":"IR"},
+    {"question":"有哪些直接降噪证据？","relation":"reduces","mode":"direct"},
+    {"question":"哪些读数需要核实？","kind":"conflicts","decision":"conflict"}
+  ],
+  "uncertainty":["没有原始读数，无法在甲文两个峰值之间裁决。"]
+}

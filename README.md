@@ -55,6 +55,7 @@
 | 2026 年 12 月 | 文献阅读 | 科研图表解析 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-f35e4ca5-v2.0.0/challenges/2026-12/reading/challenge-f35e4ca5/versions/v2.0.0/submission) |
 | 2026 年 12 月 | 文献阅读 | 文献翻译 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-01-5a9928c1-v2.0.0/challenges/2026-12/reading/product-arena-01-5a9928c1/versions/v2.0.0/submission) |
 | 2026 年 12 月 | 文献阅读 | 论文复现与方法验证 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-challenge-da62e8d4-v2.0.0/challenges/2026-12/reading/challenge-da62e8d4/versions/v2.0.0/submission) |
+| 2026 年 12 月 | 文献阅读 | 文献知识图谱构建 | [v2.0.0](https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-product-arena-10-760d1a0b-v2.0.0/challenges/2026-12/reading/product-arena-10-760d1a0b/versions/v2.0.0/submission) |
 
 ## 目录约定
 
