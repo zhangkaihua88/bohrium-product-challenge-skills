@@ -1,0 +1,51 @@
+# 自造汇总表样例
+
+在 Skill 根目录执行。文件均为示例。新的输出路径不得已存在。
+
+```bash
+python scripts/clean.py run --data references/summary.csv --plan references/summary.json --out example-run
+python example-run/clean.py check --out example-run --replay
+```
+
+| 工单 | 字段和处理约定 |
+|---|---|
+| S1 | id 为文本，test 去两端空格并转大写。二者为联合键。 |
+| S2 | mean 是已报均值。BEND 仅认 mm 与 cm，1 cm 等于 10 mm。统一 mm 后超出 0 到 50 仅标记。小于号代表删失，保留规范上界和单位，结果留空。HEAT 仅认 °C 与 K，统一为 K，摄氏均值加 273.15。未列的单位保持原标签，数值留空待查。 |
+| S3 | sd 是同单位的标准差，只乘比例。负值无效，ND 未测，均留空。 |
+| S4 | 在同一键内比较量值、标准差和单位。等价副本只保留最早记录，冲突的各版本都保留核查。 |
+
+示例有 9 条输入，等价删除 2 条，保留 7 条。两组有冲突，状态为 partial。首条源数据换算为 25.00 mm 和 0.20 mm。第 3 条的均值相同，标准差为 0.3 mm，须另留。第 4 条是 273.15 K 和 1.20 K。第 6 条上界为 10 mm，未填入均值。末两条的 m、dm 均超出允许字典，尽管原始读数相同，不能合并。输出 mean、sd 各空 3/7。核对 report.md 的字段表和 duplicates.json 的 members 与 survivors。
+
+## Single reading illustration
+
+Save the following UTF-8 CSV as `demo.csv`. Work order E1 declares station and metric as the key, keeps the first equivalent export, preserves conflicts, records missing/censored states, converts concentration to mg/L and temperature to K, and flags out-of-range values. The entries are invented for this walkthrough.
+
+```csv
+station,metric,value,unit
+ a ,mass,2000,µg/L
+A,mass,2.00,mg/L
+B,mass,<0.1,mg/L
+C,mass,0,mg/L
+C,temperature,0,°C
+D,mass,ND,mg/L
+```
+
+From the Skill root, use a fresh output path for the example.
+
+```bash
+python3 scripts/clean.py run --data demo.csv --plan references/rules.example.json --out demo-output
+python3 scripts/clean.py check --out demo-output --replay
+```
+
+The example has six input rows, five cleaned rows and one equivalent duplicate group. `A` and `mass` retain the first row after the exact `0.001` conversion, equivalent to `2.00` mg/L. `B` has a blank cleaned value and a recorded `<0.1 mg/L` bound. `C` retains its measured zero in mg/L and its separate temperature is `273.15 K`. `D` has a blank cleaned value with state `not_measured`. In the output scope, `value` has two blanks over five rows.
+
+For a case whose actual `output_contract` lists `status`, `table` and `quality`, an illustrative mapping is shown below. Put the real bundle under the case's output root and substitute the actual contract fields and case ID.
+
+```json
+{
+  "case_id": "synthetic-demo",
+  "status": "ok",
+  "table": "demo-output/cleaned.csv",
+  "quality": "demo-output/quality.json"
+}
+```
