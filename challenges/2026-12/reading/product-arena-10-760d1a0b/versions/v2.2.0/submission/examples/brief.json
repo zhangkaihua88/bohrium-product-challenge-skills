@@ -1,0 +1,24 @@
+{
+ "topic":"只看峰值能否选定薄膜？",
+ "facts":[
+   ["A#p1","infrared imaging","applied_to","film F",{"condition":"300 K"}],
+   ["A#p2","IR","measures","8 mV",{"sample":"film F","condition":"300 K"}],
+   ["A#p3","IR","measures","9 mV",{"sample":"film F","condition":"300 K"}],
+   ["A#p4","IR","reduces","noise",{"mode":"cited","modality":"might","attributed_to":"A prior study"}],
+   ["B#p1","infrared imaging","applied_to","film F",{"condition":"320 K"}],
+   ["B#p2","Infrared imaging","measures","4 mV",{"sample":"film F","condition":"320 K"}],
+   ["B#p3","Insulation resistance","measured_on","film F",{"mode":"negated"}]
+ ],
+ "types":{"infrared imaging":"method","Insulation resistance":"metric","film F":"sample"},
+ "aliases":[["A#p1","infrared imaging","IR","作者括注"],["B#p3","Insulation resistance","IR","作者括注"]],
+ "shared":{"infrared imaging":"只对齐成像技术概念，试样和温度各自独立。"},
+ "conflicts":[["A#p2","A#p3","读数冲突","正文和表注报告的峰值分别为 8 与 9 mV，不能擅自选定。"]],
+ "queries":[
+   {"question":"两文报告了哪些实测值？","relation":"measures","mode":"direct"},
+   {"question":"IR 有几个义项？","kind":"resolve","term":"IR"},
+   {"question":"能直接证实降噪吗？","relation":"reduces","mode":"direct"},
+   {"question":"哪些读数需要查原表？","kind":"conflicts"}
+ ],
+ "decision":"不能用这些峰值为两片薄膜排名。甲文的两处读数冲突，乙文的温度不同。",
+ "uncertainty":["B#p3 明确未测绝缘电阻。缺少 A 的原始读数和勘误。"]
+}
