@@ -1,0 +1,8 @@
+window,build,count,mean,sd
+01,stock,12,100,8
+02,stock,48,105,6
+03,delta,50,112,7
+04,delta,10,115,6
+05,echo,10,124,9
+06,echo,50,103,7
+06,echo,50,103,7

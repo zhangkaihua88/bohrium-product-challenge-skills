@@ -1,0 +1,8 @@
+{
+ "case_id":"throughput-example",
+ "data":{"path":"demo_data.csv"},
+ "data_dictionary":{"window":{"role":"identifier"},"build":{"role":"group"},"count":{"role":"count"},"mean":{"role":"mean","unit":"MB/s"},"sd":{"role":"sample_sd","unit":"MB/s"}},
+ "key_columns":["window"],"group_column":"build","value_column":"mean",
+ "reference":"stock","margin":4,"better":"higher",
+ "output_contract":["case_id","status","descriptive_statistics","comparisons","decision","interpretation","sources","uncertainty"]
+}
