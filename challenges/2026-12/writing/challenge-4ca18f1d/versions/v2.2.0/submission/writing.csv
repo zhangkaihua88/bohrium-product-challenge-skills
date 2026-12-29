@@ -1,0 +1,8 @@
+﻿稳定编号,中文,英文,别名或复数,简义,使用边界,双语摘录号,定义摘录号,其他依据,旧号,词表版本,整理状态,审定状态
+L10,微孔,micropore,micropores,在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。,比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。,SH-1 / SH-2,PAC-2,SH-3,,0.10.0,collected,not_reviewed
+L20,介孔,mesopore,mesopores / 中孔,在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。,2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。,SH-1 / SH-2,PAC-1,CLASS-1,,0.10.0,collected,not_reviewed
+L30,孔容,pore volume,孔体积,所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。,写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。,CF-1 / CF-2 / WOOD-1 / WOOD-2,WRI-1,S05804-1 / CF-5 / PAC-3,,0.10.0,collected,not_reviewed
+L40,比表面积,specific surface area,,固体表面积与其质量之比，常用 m²/g 表示。,以质量为分母。单位与测量方法按原报告注明，不能用总面积代替。,CF-1 / CF-2,S05806-1,CF-6,,0.10.0,collected,not_reviewed
+L50,孔径分布,pore size distribution,pore size distributions,按孔径描述孔体积或孔面积在不同尺寸区间的分布。,写明分布按孔体积还是孔面积加权，勿用单一平均孔径代替。,CF-3 / CF-4,P04760-1 / P04760-2,,L51,0.10.0,collected,not_reviewed
+L60,吸附等温线,adsorption isotherm,,温度恒定时，给定量固体对单一气体的吸附量随平衡压力变化的关系。,注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。 色谱中固定相与流动相之间的同名关系另论。,SW-1 / SW-2,ISO-1 / ISO-2 / ISO-3,WOOD-3 / WOOD-4,,0.10.0,collected,not_reviewed
+PL-27bdca3a4e55b4,吸附回滞环,adsorption hysteresis loop,回滞环,同温吸附和脱附过程中，两支曲线在部分压力范围内不重合所形成的环状图形。,吸附滞后是现象，回滞环是图形。应交代分支、吸附质与温度，单凭环形不能唯一反推孔形或连通性。,SH-4 / SH-5,SH-6,A00161-1,,0.10.0,collected,not_reviewed

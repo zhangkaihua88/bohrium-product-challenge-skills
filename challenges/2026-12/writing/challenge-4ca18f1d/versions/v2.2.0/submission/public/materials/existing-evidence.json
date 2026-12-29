@@ -1,0 +1,60 @@
+{
+  "evidence": [
+    {
+      "evidence_id": "old-L10",
+      "term_id": "L10",
+      "source_id": "PAC",
+      "excerpt_id": "PAC-2",
+      "quote": "pores with widths not exceeding about 2 nm are called micropores",
+      "locator": "p. 1054, §2 (iii), PDF p.4"
+    },
+    {
+      "evidence_id": "old-L20",
+      "term_id": "L20",
+      "source_id": "SH",
+      "excerpt_id": "SH-2",
+      "quote": "0-4 nm micropores and mesopores",
+      "locator": "Abstract, Type Ⅱ"
+    },
+    {
+      "evidence_id": "old-L30",
+      "term_id": "L30",
+      "source_id": "CF",
+      "excerpt_id": "CF-2",
+      "quote": "Specific surface area, average pore size, average pore volume",
+      "locator": "Table 1, caption"
+    },
+    {
+      "evidence_id": "old-L40",
+      "term_id": "L40",
+      "source_id": "S05806",
+      "excerpt_id": "S05806-1",
+      "quote": "the surface area divided by the mass of the relevant phase.",
+      "locator": "S05806, Definition, clause 1"
+    },
+    {
+      "evidence_id": "old-L50",
+      "term_id": "L50",
+      "source_id": "CF",
+      "excerpt_id": "CF-4",
+      "quote": "pore size distribution curve",
+      "locator": "Fig. 3(a), caption"
+    },
+    {
+      "evidence_id": "old-L51",
+      "term_id": "L51",
+      "source_id": "CF",
+      "excerpt_id": "CF-4",
+      "quote": "pore size distribution curve",
+      "locator": "Fig. 3(b), caption"
+    },
+    {
+      "evidence_id": "old-L60",
+      "term_id": "L60",
+      "source_id": "AT06934",
+      "excerpt_id": "AT-1",
+      "quote": "Isotherm describing adsorption of the sample component on the surface of the stationary phase from the mobile phase.",
+      "locator": "AT06934, in chromatography, Definition"
+    }
+  ]
+}

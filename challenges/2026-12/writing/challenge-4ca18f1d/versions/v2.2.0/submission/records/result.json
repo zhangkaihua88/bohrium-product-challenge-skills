@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "case_id": "C01",
+      "mode": "audit",
+      "state": "completed",
+      "collected": 6,
+      "pending": 1,
+      "cited_work_ids": 11,
+      "shortfall": 0,
+      "verified_evidence": 31,
+      "version": "0.10.0",
+      "redirects": {
+        "L51": "L50"
+      },
+      "decisions": {
+        "L10": "wrong_geometry",
+        "L20": "sample_only",
+        "L30": "wrong_quantity",
+        "L40": "wrong_basis",
+        "L50": "usage_only",
+        "L51": "unverified",
+        "L60": "other_domain",
+        "N9": "unverified"
+      },
+      "remaining": [
+        "工作孔容"
+      ],
+      "output_directory": "C01"
+    },
+    {
+      "case_id": "C02",
+      "mode": "build",
+      "state": "completed",
+      "collected": 6,
+      "pending": 0,
+      "cited_work_ids": 11,
+      "shortfall": 0,
+      "verified_evidence": 31,
+      "version": "1.0.0",
+      "redirects": {},
+      "decisions": {},
+      "remaining": [],
+      "output_directory": "C02"
+    },
+    {
+      "case_id": "C03",
+      "mode": "maintain",
+      "state": "completed",
+      "collected": 7,
+      "pending": 1,
+      "cited_work_ids": 12,
+      "shortfall": 0,
+      "verified_evidence": 35,
+      "version": "0.10.0",
+      "redirects": {
+        "L51": "L50"
+      },
+      "decisions": {
+        "L10": "wrong_geometry",
+        "L20": "sample_only",
+        "L30": "wrong_quantity",
+        "L40": "wrong_basis",
+        "L50": "usage_only",
+        "L51": "unverified",
+        "L60": "other_domain",
+        "N9": "unverified"
+      },
+      "remaining": [
+        "工作孔容"
+      ],
+      "output_directory": "C03"
+    }
+  ],
+  "network_used": false
+}

@@ -1,0 +1,17 @@
+{
+  "version": "porelex-2.2",
+  "frozen_utc": "2026-12-29T07:02:11.353939+00:00",
+  "origin": "PoreLex author task. Short attributed quotations and intentionally imperfect synthetic editorial records.",
+  "sha256": {
+    "cases/C01/input.json": "efc0d75d56467a54123eac7d407e50ee70127362916c3692be57e7b67ce43896",
+    "cases/C02/input.json": "48fbe8f54e74ea219c8daaab64ebf6a1428cc786fa02cb0381901a46213d325b",
+    "cases/C03/input.json": "bebb7bd2d383118eda074d16a952c0a0e05c94250f09d170e24e7748c1882a07",
+    "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+    "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+    "materials/brief.json": "cf38c68fc07b68da56fefcd88e2728145f11e3e529e9cf1d6dd089bb4159d8fe",
+    "materials/change-requests.json": "0d9fa9f3eff9b0f85e1bc734c9528e6921fa278a13fd51c4e8c804b3dc4fc936",
+    "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+    "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+    "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c"
+  }
+}

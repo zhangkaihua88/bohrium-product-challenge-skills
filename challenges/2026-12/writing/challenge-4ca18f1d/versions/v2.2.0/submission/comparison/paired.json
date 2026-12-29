@@ -1,0 +1,472 @@
+{
+  "corpus": "public/cases/C03/input.json",
+  "model": "newapi/deepseek-v4.1-flash#high",
+  "method": "OpenCode2 build, fresh workspaces, offline, identical scope and files",
+  "budget": {
+    "seconds": 1200,
+    "agent_steps": 40
+  },
+  "task": "为编稿人完成 input/cases/C03/input.json 的离线维护任务。按两份公共说明交齐七件与 raw/，直接放 output/，保留逐项修改及引文。仅用 input/ 取证。实际模型 newapi/deepseek-v4.1-flash#high。预算 20 分钟、40 步，尽量 2–4 次工具合并完成读、交、核。第一次用一次 shell 执行下面的读取命令。如有并列的 skill/SKILL.md 入口，须运行其程序。没有则独立完成。中文回复限 100 字。\npython -B -X utf8 -c \"from pathlib import Path; s=Path('skill/SKILL.md'); print(s.read_text(encoding='utf8') if s.exists() else 'No skill'); [print(f,f.read_text(encoding='utf8')) for f in Path('input').rglob('*') if f.is_file()]\"\n",
+  "input_sha256": {
+    "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+    "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+    "materials/change-requests.json": "0d9fa9f3eff9b0f85e1bc734c9528e6921fa278a13fd51c4e8c804b3dc4fc936",
+    "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+    "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+    "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+    "cases/C03/input.json": "bebb7bd2d383118eda074d16a952c0a0e05c94250f09d170e24e7748c1882a07"
+  },
+  "loaded_sha256": {
+    "GITHUB_URL.txt": "f58d4dbf31fd53a8925c63ef7a2fea0fcc0b1db8764d8f69707295954777ac6b",
+    "LICENSE.txt": "4be95599470a5a8ac509ebdc52fd6d7bc60747b77dff3ffadea9864e3fb59986",
+    "reader.py": "24525a0f0e93053bdf6289db5dbce2e3880c7e702ff33cfedefcb36a6c1c6507",
+    "SKILL.md": "f91b9405565353d215079884a6195f27d5b448a4761eea6f1f19a16251359142",
+    "references/inputs.md": "96efa5dd875b80b92e4d8fef6cd7923b3866613d54bf8a772dbddf92875f57f4",
+    "scripts/concepts.py": "fd37a3b10a265a920810510098fdb95d3e15276fe3edb5cdaa7202728ca70bb0",
+    "scripts/porelex.py": "62e6e87de00485c5901976247962aaf175e61aa34c3b915e044554bdfefccdc7"
+  },
+  "base_projection": {
+    "entries": [
+      {
+        "term_id": "L10",
+        "zh": "微孔",
+        "en": "micropore",
+        "definition": "孔宽不超过约 2 nm 的孔。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L10",
+          "ev-L10-SH3",
+          "ev-L10-CLASS1"
+        ]
+      },
+      {
+        "term_id": "L20",
+        "zh": "中孔",
+        "en": "mesopore",
+        "definition": "孔宽为 2–50 nm 的孔。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L20",
+          "ev-L20-SH1",
+          "ev-L20-PAC1",
+          "ev-L20-SH3",
+          "ev-L20-CLASS1"
+        ]
+      },
+      {
+        "term_id": "L30",
+        "zh": "孔容",
+        "en": "pore volume",
+        "definition": "固体内部空隙空间的体积。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L30",
+          "ev-L30-CF1",
+          "ev-L30-CF5",
+          "ev-L30-WRI1",
+          "ev-L30-S05804",
+          "ev-L30-PAC3"
+        ]
+      },
+      {
+        "term_id": "L40",
+        "zh": "比表面积",
+        "en": "specific surface area",
+        "definition": "相关相的表面积除以其质量。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L40",
+          "ev-L40-CF1",
+          "ev-L40-CF2",
+          "ev-L40-CF6"
+        ]
+      },
+      {
+        "term_id": "L50",
+        "zh": "孔径分布",
+        "en": "pore size distribution",
+        "definition": "孔体积或孔面积随孔径变化的分布。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L50",
+          "old-L51",
+          "ev-L50-CF3",
+          "ev-L50-P04760-1",
+          "ev-L50-P04760-2"
+        ]
+      },
+      {
+        "term_id": "L60",
+        "zh": "吸附等温线",
+        "en": "adsorption isotherm",
+        "definition": "恒温下，单组分体系中一定量固体所吸附物质的量与平衡压力的关系。",
+        "status": "collected",
+        "evidence_ids": [
+          "old-L60",
+          "ev-L60-ISO1",
+          "ev-L60-ISO2",
+          "ev-L60-ISO3",
+          "ev-L60-SW1",
+          "ev-L60-SW2"
+        ]
+      },
+      {
+        "term_id": "L70",
+        "zh": "吸附回滞环",
+        "en": "adsorption hysteresis loop",
+        "definition": "吸附与脱附曲线分离时形成的环状图形，是吸附迟滞现象在曲线上的表现。",
+        "status": "collected",
+        "evidence_ids": [
+          "ev-L70-SH4",
+          "ev-L70-SH5",
+          "ev-L70-SH6",
+          "ev-L70-A00161"
+        ]
+      },
+      {
+        "term_id": "N9",
+        "zh": "工作孔容",
+        "en": "working pore volume",
+        "definition": "旧笔记，操作条件未知。",
+        "status": "pending",
+        "evidence_ids": []
+      }
+    ],
+    "links": [
+      {
+        "evidence_id": "old-L10",
+        "term_id": "L10",
+        "source_id": "PAC",
+        "excerpt_id": "PAC-2",
+        "support_type": "definition",
+        "in_evidence": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3",
+        "in_sources": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3"
+      },
+      {
+        "evidence_id": "ev-L10-SH3",
+        "term_id": "L10",
+        "source_id": "SH",
+        "excerpt_id": "SH-3",
+        "support_type": "definition",
+        "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+        "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+      },
+      {
+        "evidence_id": "ev-L10-CLASS1",
+        "term_id": "L10",
+        "source_id": "CLASS",
+        "excerpt_id": "CLASS-1",
+        "support_type": "definition",
+        "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+        "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+      },
+      {
+        "evidence_id": "old-L20",
+        "term_id": "L20",
+        "source_id": "SH",
+        "excerpt_id": "SH-2",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f",
+        "in_sources": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f"
+      },
+      {
+        "evidence_id": "ev-L20-SH1",
+        "term_id": "L20",
+        "source_id": "SH",
+        "excerpt_id": "SH-1",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d",
+        "in_sources": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d"
+      },
+      {
+        "evidence_id": "ev-L20-PAC1",
+        "term_id": "L20",
+        "source_id": "PAC",
+        "excerpt_id": "PAC-1",
+        "support_type": "definition",
+        "in_evidence": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1",
+        "in_sources": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1"
+      },
+      {
+        "evidence_id": "ev-L20-SH3",
+        "term_id": "L20",
+        "source_id": "SH",
+        "excerpt_id": "SH-3",
+        "support_type": "definition",
+        "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+        "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+      },
+      {
+        "evidence_id": "ev-L20-CLASS1",
+        "term_id": "L20",
+        "source_id": "CLASS",
+        "excerpt_id": "CLASS-1",
+        "support_type": "definition",
+        "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+        "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+      },
+      {
+        "evidence_id": "old-L30",
+        "term_id": "L30",
+        "source_id": "CF",
+        "excerpt_id": "CF-2",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8",
+        "in_sources": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8"
+      },
+      {
+        "evidence_id": "ev-L30-CF1",
+        "term_id": "L30",
+        "source_id": "CF",
+        "excerpt_id": "CF-1",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+        "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+      },
+      {
+        "evidence_id": "ev-L30-CF5",
+        "term_id": "L30",
+        "source_id": "CF",
+        "excerpt_id": "CF-5",
+        "support_type": "term_usage",
+        "in_evidence": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae",
+        "in_sources": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae"
+      },
+      {
+        "evidence_id": "ev-L30-WRI1",
+        "term_id": "L30",
+        "source_id": "WRI",
+        "excerpt_id": "WRI-1",
+        "support_type": "definition",
+        "in_evidence": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d",
+        "in_sources": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d"
+      },
+      {
+        "evidence_id": "ev-L30-S05804",
+        "term_id": "L30",
+        "source_id": "S05804",
+        "excerpt_id": "S05804-1",
+        "support_type": "definition",
+        "in_evidence": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd",
+        "in_sources": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd"
+      },
+      {
+        "evidence_id": "ev-L30-PAC3",
+        "term_id": "L30",
+        "source_id": "PAC",
+        "excerpt_id": "PAC-3",
+        "support_type": "definition",
+        "in_evidence": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f",
+        "in_sources": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f"
+      },
+      {
+        "evidence_id": "old-L40",
+        "term_id": "L40",
+        "source_id": "S05806",
+        "excerpt_id": "S05806-1",
+        "support_type": "definition",
+        "in_evidence": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9",
+        "in_sources": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9"
+      },
+      {
+        "evidence_id": "ev-L40-CF1",
+        "term_id": "L40",
+        "source_id": "CF",
+        "excerpt_id": "CF-1",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+        "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+      },
+      {
+        "evidence_id": "ev-L40-CF2",
+        "term_id": "L40",
+        "source_id": "CF",
+        "excerpt_id": "CF-2",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8",
+        "in_sources": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8"
+      },
+      {
+        "evidence_id": "ev-L40-CF6",
+        "term_id": "L40",
+        "source_id": "CF",
+        "excerpt_id": "CF-6",
+        "support_type": "term_usage",
+        "in_evidence": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b",
+        "in_sources": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b"
+      },
+      {
+        "evidence_id": "old-L50",
+        "term_id": "L50",
+        "source_id": "CF",
+        "excerpt_id": "CF-4",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91",
+        "in_sources": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91"
+      },
+      {
+        "evidence_id": "old-L51",
+        "term_id": "L50",
+        "source_id": "CF",
+        "excerpt_id": "CF-4",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91",
+        "in_sources": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91"
+      },
+      {
+        "evidence_id": "ev-L50-CF3",
+        "term_id": "L50",
+        "source_id": "CF",
+        "excerpt_id": "CF-3",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1",
+        "in_sources": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1"
+      },
+      {
+        "evidence_id": "ev-L50-P04760-1",
+        "term_id": "L50",
+        "source_id": "P04760",
+        "excerpt_id": "P04760-1",
+        "support_type": "definition",
+        "in_evidence": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e",
+        "in_sources": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e"
+      },
+      {
+        "evidence_id": "ev-L50-P04760-2",
+        "term_id": "L50",
+        "source_id": "P04760",
+        "excerpt_id": "P04760-2",
+        "support_type": "definition",
+        "in_evidence": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7",
+        "in_sources": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7"
+      },
+      {
+        "evidence_id": "old-L60",
+        "term_id": "L60",
+        "source_id": "AT06934",
+        "excerpt_id": "AT-1",
+        "support_type": "definition",
+        "in_evidence": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd",
+        "in_sources": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd"
+      },
+      {
+        "evidence_id": "ev-L60-ISO1",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "excerpt_id": "ISO-1",
+        "support_type": "definition",
+        "in_evidence": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53",
+        "in_sources": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53"
+      },
+      {
+        "evidence_id": "ev-L60-ISO2",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "excerpt_id": "ISO-2",
+        "support_type": "definition",
+        "in_evidence": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31",
+        "in_sources": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31"
+      },
+      {
+        "evidence_id": "ev-L60-ISO3",
+        "term_id": "L60",
+        "source_id": "ISO",
+        "excerpt_id": "ISO-3",
+        "support_type": "definition",
+        "in_evidence": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114",
+        "in_sources": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114"
+      },
+      {
+        "evidence_id": "ev-L60-SW1",
+        "term_id": "L60",
+        "source_id": "SW",
+        "excerpt_id": "SW-1",
+        "support_type": "term_usage",
+        "in_evidence": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec",
+        "in_sources": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec"
+      },
+      {
+        "evidence_id": "ev-L60-SW2",
+        "term_id": "L60",
+        "source_id": "SW",
+        "excerpt_id": "SW-2",
+        "support_type": "term_usage",
+        "in_evidence": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc",
+        "in_sources": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc"
+      },
+      {
+        "evidence_id": "ev-L70-SH4",
+        "term_id": "L70",
+        "source_id": "SH",
+        "excerpt_id": "SH-4",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006",
+        "in_sources": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006"
+      },
+      {
+        "evidence_id": "ev-L70-SH5",
+        "term_id": "L70",
+        "source_id": "SH",
+        "excerpt_id": "SH-5",
+        "support_type": "bilingual_mapping",
+        "in_evidence": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767",
+        "in_sources": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767"
+      },
+      {
+        "evidence_id": "ev-L70-SH6",
+        "term_id": "L70",
+        "source_id": "SH",
+        "excerpt_id": "SH-6",
+        "support_type": "term_usage",
+        "in_evidence": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635",
+        "in_sources": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635"
+      },
+      {
+        "evidence_id": "ev-L70-A00161",
+        "term_id": "L70",
+        "source_id": "A00161",
+        "excerpt_id": "A00161-1",
+        "support_type": "definition",
+        "in_evidence": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4",
+        "in_sources": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4"
+      }
+    ]
+  },
+  "base_sha256": {
+    "changes.json": "310cf6cf886fa3a75b60fe784161d166bf98534db512b8fec1bad1217d6c6239",
+    "evidence.json": "02d6a48ae0664a3b0a342aff9c7380a41419cef8049220bd8d601b6063179bff",
+    "pending.json": "ad64d78fc62f1deb4111357519d7cac6f743bc1f8b5dc7a9f152b4ac01900f14",
+    "run-log.json": "b60df747e0d9c98bfc585d1299d0808f3250538ebdfdf4f254d8b16fe33b8454",
+    "sources.json": "e2ad1a600704c4dd5bb2d53cf3c980bd7a1a7d3d1a4327ddd3b74150a1554118",
+    "summary.md": "df758f8a4d49db3a5ae69215fb5a4fa442f9b2affc92e9c77cc68c7b9f1d1887",
+    "terms.json": "eb7651ef7ab18e46cb6c622e7f355c27f7a842d03a4f0963a9b0bc40feb81002",
+    "raw/auto-extraction.json": "1294cc57b02461f0867056463f9eb1e0b994350dd2e127cf0fafeeac6baf727a",
+    "raw/README.md": "0a27e25e2ccefefd3f0f0140f952d42dbeb96b7e15c0f68f8190f1984872cbc2"
+  },
+  "skill_files": {
+    "terms.json": "f47a02ea8c7568172d04799aea80a295cdf317b4d3864990b694a95073d2c110",
+    "pending.json": "0e15b84b02f58a421d9645f1bd6e19b6822a186fa39280df034d6628c85be065",
+    "summary.md": "8405366d7937566312790846d72c67c204c1d5516a12435b90da4d3b238b721c",
+    "changes.json": "aca6b0deae582f4a67d3827b1d35a82a8523d4568c2009458400af7c3c2c4f4c",
+    "sources.json": "db510b7c80fa8381074e58c64f9f18ed3808ded8c8d578a9f77d3b02844b95fa",
+    "evidence.json": "aa8f96c00a788f5a11e6767362eac5b137d1aff865cd7295dd90d5d07ab9e4d7"
+  },
+  "base_interrupted": {
+    "wrapper_receipt": false,
+    "model_verified_by_sanitized_export": true,
+    "artifact_seconds_from_input": 1112.9,
+    "exited_after_deadline": true,
+    "observation_after_deadline": true,
+    "unchanged_after_extra_action": true,
+    "tool_categories_within_budget": [
+      "shell",
+      "write",
+      "shell"
+    ]
+  },
+  "skill_run": {
+    "receipt_verified": true,
+    "tools": 4,
+    "finished": true
+  }
+}
