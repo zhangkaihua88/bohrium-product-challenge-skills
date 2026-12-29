@@ -1,0 +1,5 @@
+sheet,issue,width_cm,width_mm,load
+007,release,2.4,24,ND
+007,proof,2.3,,0
+008,release,2.0,25,500
+009,release,<1.5,−99,3000

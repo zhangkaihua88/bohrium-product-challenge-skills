@@ -1,0 +1,6 @@
+field,role,metric,source,target,factor,offset,min,max
+sheet,key,,,,,,,
+issue,priority,,,,,,,
+width_cm,measure,width,cm,mm,10,0,1,50
+width_mm,measure,width,mm,mm,1,0,1,50
+load,measure,force,mN,N,0.001,0,0,2
