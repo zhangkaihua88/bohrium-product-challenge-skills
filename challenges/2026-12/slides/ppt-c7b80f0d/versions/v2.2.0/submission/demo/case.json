@@ -1,0 +1,8 @@
+{
+  "case_id":"optics-demo",
+  "audience":"first-year optics students",
+  "duration_seconds":120,
+  "slide_count":3,
+  "template":"seminar.pptx",
+  "output_contract":{"required":["case_id","editable_file","preview","page_map","limitations","render_log","changes"]}
+}
