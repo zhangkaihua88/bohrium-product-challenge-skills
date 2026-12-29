@@ -1,0 +1,200 @@
+{
+  "library_version": "1.0.0",
+  "terms": [
+    {
+      "term_id": "PL-3800c4f351a54f",
+      "zh": "微孔",
+      "en": "micropore",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "在气体物理吸附分类中，孔宽不超过约 2 nm 的孔。",
+      "usage_boundary": "比较孔宽，不把半径代入。2 nm 附近按作者的分箱约定报告，严格 <2 nm 的口径要另标，不能将同一孔在两档重复计数。",
+      "aliases": [
+        "micropores"
+      ],
+      "evidence_ids": [
+        "E-d3276faa43b20a",
+        "E-6de8bcbadb27d9",
+        "E-4ed50bf05b0922",
+        "E-d7269065e33f25"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。按孔宽分级。样品跨档范围不能当成单个孔类的阈值。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-d3276faa43b20a",
+          "en_evidence": "E-6de8bcbadb27d9"
+        }
+      ],
+      "concept": "micro",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-b12f13fb5cad4b",
+      "zh": "介孔",
+      "en": "mesopore",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "在物理吸附分类中，孔宽约在 2 至 50 nm 之间的孔。",
+      "usage_boundary": "2 nm 和 50 nm 是约定分界。确认几何和端点口径，孔宽不能一概替换成半径。仅在相同分级下使用“中孔”。",
+      "aliases": [
+        "mesopores",
+        "中孔"
+      ],
+      "evidence_ids": [
+        "E-d51c393991e39d",
+        "E-c2d7172872625b",
+        "E-aa3c3d6a0960b6",
+        "E-f1db5115bebf1a"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。用孔宽和两个分界值复核。中孔仅作同尺度别名。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 3,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-d51c393991e39d",
+          "en_evidence": "E-c2d7172872625b"
+        }
+      ],
+      "concept": "meso",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-e00ff2afba2b7c",
+      "zh": "孔容",
+      "en": "pore volume",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "所考察孔隙占有的体积。仅在指每单位质量吸附剂的总内部空隙体积时，才对应此处的 specific pore volume（比孔容，整理性译名），可用 cm³/g 表示。",
+      "usage_boundary": "写明孔径段与归一基准。孔隙率 porosity 是体积分数，无量纲。平均孔容、分段孔容和总孔容分别报告，仅凭单位不能判定是哪一种。",
+      "aliases": [
+        "孔体积"
+      ],
+      "evidence_ids": [
+        "E-b2808ba5a5779e",
+        "E-6669d9b2f6a220",
+        "E-46755fef4c6b43",
+        "E-48ead1b8cc51d4",
+        "E-230bc713823a03",
+        "E-95300e9bc46c87",
+        "E-62cd7de5076f36",
+        "E-3d667040149b6a"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。区分平均孔容与分段孔容，质量基准只适用于比量。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 5,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-b2808ba5a5779e",
+          "en_evidence": "E-6669d9b2f6a220"
+        },
+        {
+          "by": "marked",
+          "zh_evidence": "E-46755fef4c6b43",
+          "en_evidence": "E-48ead1b8cc51d4"
+        }
+      ],
+      "sense_note": "分段或平均孔容须保留对应范围和平均方式。不要仅凭 cm³/g 把它写成单位质量总孔容。",
+      "concept": "volume",
+      "scope": "孔容与表面积"
+    },
+    {
+      "term_id": "PL-d0c0bf71420a5d",
+      "zh": "比表面积",
+      "en": "specific surface area",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "固体表面积与其质量之比，常用 m²/g 表示。",
+      "usage_boundary": "以质量为分母。单位与测量方法按原报告注明，不能用总面积代替。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-0edb834e1b4d42",
+        "E-70f2a1ce763c3e",
+        "E-9e67ba2c3959ed",
+        "E-93585cde8d2e0a"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。以质量作分母，区别于总面积。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-0edb834e1b4d42",
+          "en_evidence": "E-70f2a1ce763c3e"
+        }
+      ],
+      "concept": "area",
+      "scope": "孔容与表面积"
+    },
+    {
+      "term_id": "PL-5b5f951d54fe4d",
+      "zh": "孔径分布",
+      "en": "pore size distribution",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "按孔径描述孔体积或孔面积在不同尺寸区间的分布。",
+      "usage_boundary": "写明分布按孔体积还是孔面积加权，勿用单一平均孔径代替。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-9f08ec3d167377",
+        "E-2a98bdfbc6f5b0",
+        "E-49609b9050ed0f",
+        "E-9da0f323c1cdd4"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。核对分布所指的对象及加权量，区别于单一平均值。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 2,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-9f08ec3d167377",
+          "en_evidence": "E-2a98bdfbc6f5b0"
+        }
+      ],
+      "concept": "distribution",
+      "scope": "孔尺度与孔径分布"
+    },
+    {
+      "term_id": "PL-58b0bb477d57e2",
+      "zh": "吸附等温线",
+      "en": "adsorption isotherm",
+      "subfield": "多孔材料的气体吸附与孔结构表征",
+      "definition": "温度恒定时，给定量固体对单一气体的吸附量随平衡压力变化的关系。",
+      "usage_boundary": "注明气体、温度、压力与吸附量基准。与恒压改变温度的吸附等压线区分，个别体系的峰形不能推广。 色谱中固定相与流动相之间的同名关系另论。",
+      "aliases": [],
+      "evidence_ids": [
+        "E-e41143fec8add6",
+        "E-45e4577b5f0551",
+        "E-9891fe76856cde",
+        "E-4dd64ad1783548",
+        "E-0961c2639a60c7",
+        "E-baa53554cb6cb3",
+        "E-dd6d12f2568196"
+      ],
+      "status": "collected",
+      "status_reason": "双语同段可对齐，另核定义与适用条件。局部曲线形状不作一般定义，另核恒温和平衡压力。",
+      "review_status": "not_reviewed",
+      "origin": "new",
+      "evidence_work_count": 3,
+      "usage_pairs": [
+        {
+          "by": "marked",
+          "zh_evidence": "E-e41143fec8add6",
+          "en_evidence": "E-45e4577b5f0551"
+        }
+      ],
+      "concept": "isotherm",
+      "scope": "吸附表征曲线"
+    }
+  ],
+  "merged_ids": {}
+}

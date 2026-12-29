@@ -1,0 +1,65 @@
+{
+  "case_id": "C01",
+  "mode": "audit",
+  "profile": "entrant_frozen",
+  "material_version": "porelex-2.2",
+  "state": "completed",
+  "model": "newapi/deepseek-v4.1-flash#high",
+  "engine": "PoreLex 2.3.0",
+  "tools": [
+    "Python 3.13.1 stdlib"
+  ],
+  "network_used": false,
+  "inputs": {
+    "input": {
+      "path": "input.json",
+      "state": "read",
+      "sha256": "efc0d75d56467a54123eac7d407e50ee70127362916c3692be57e7b67ce43896"
+    },
+    "source_index": {
+      "path": "../../materials/sources.json",
+      "state": "read",
+      "sha256": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c"
+    },
+    "existing_library": {
+      "path": "../../materials/existing-library.json",
+      "state": "read",
+      "sha256": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea"
+    },
+    "evidence_file": {
+      "path": "../../materials/existing-evidence.json",
+      "state": "read",
+      "sha256": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b"
+    },
+    "instructions": {
+      "path": "../../common/task-instruction.txt",
+      "state": "read",
+      "sha256": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb"
+    },
+    "output_requirements": {
+      "path": "../../common/output-requirements.md",
+      "state": "read",
+      "sha256": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea"
+    }
+  },
+  "started_at": "2026-12-29T09:32:06.553689+00:00",
+  "ended_at": "2026-12-29T09:32:06.594073+00:00",
+  "elapsed_s": 0.040377,
+  "timing_scope": "脚本读取、决策、组表，不含 Agent 外层、写盘或事后复验",
+  "human_revision": false,
+  "human_edits": [],
+  "limits": [
+    "只检查离线摘录，归纳定义和边界是编者判断，收录不代表审定。",
+    "摘要、题注及关键词只证明用法。未见全文的结论和无定位的摘录不采信。",
+    "ENTRY · unread · 仅登记 DOI，未另读此入口。",
+    "LI · access_failed · 准备阶段该入口跳转到验证页，未取到正文。未采用搜索片段。"
+  ],
+  "source_entries": 15,
+  "work_ids": 14,
+  "cited_work_ids": 11,
+  "target": 6,
+  "collected": 6,
+  "pending": 1,
+  "shortfall": 0,
+  "excerpts_consulted": 32
+}

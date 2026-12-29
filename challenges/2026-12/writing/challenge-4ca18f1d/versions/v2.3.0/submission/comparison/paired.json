@@ -1,0 +1,1202 @@
+{
+  "commit": "b8c79780b47413e57df39427817593d51ddf9485",
+  "manifest_sha256": "7664d0d51789347fa88a6351d60b8452eaaac271c16e3c7f8e3ba65b05c0acf4",
+  "loaded_sha256": {
+    "GITHUB_URL.txt": "3d4b141c355bec684e3bf61378295bf60c50eddf43347b96001d35c683c572d1",
+    "LICENSE.txt": "4be95599470a5a8ac509ebdc52fd6d7bc60747b77dff3ffadea9864e3fb59986",
+    "reader.py": "fe8aff736983ffe4558e463c7875b6c62e304a3f67a13534915e5ea3cf14904c",
+    "SKILL.md": "6deed9278be13d4c40d293f7aefcd796a5638af10a565df5502c0c6651769748",
+    "references/inputs.md": "8ffc6b024e154f7b8f91642890dfd64d524d053551a26a344d1357d36044b8ad",
+    "scripts/concepts.py": "c626e3bb8f232ddea3ceb40d3446cc35f8e7f5aea5055055cf40eb0db62687bc",
+    "scripts/porelex.py": "1e5a4092287822999bf4b0d025a33f83ecb5ede0c29fb857289f34300c4b490f"
+  },
+  "model": "newapi/deepseek-v4.1-flash#high",
+  "timeout_seconds": 1200,
+  "step_budget": 40,
+  "anchors": {
+    "micropore": [
+      "PAC-2"
+    ],
+    "mesopore": [
+      "PAC-1"
+    ],
+    "pore volume": [
+      "WRI-1"
+    ],
+    "specific pore volume": [
+      "S05804-1"
+    ],
+    "specific surface area": [
+      "S05806-1"
+    ],
+    "pore size distribution": [
+      "P04760-1",
+      "P04760-2"
+    ],
+    "adsorption isotherm": [
+      "ISO-1",
+      "ISO-2",
+      "ISO-3"
+    ],
+    "adsorption hysteresis loop": [
+      "A00161-1",
+      "SH-6"
+    ]
+  },
+  "cases": {
+    "C01": {
+      "case_files": {
+        "cases/C01/input.json": "efc0d75d56467a54123eac7d407e50ee70127362916c3692be57e7b67ce43896",
+        "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+        "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+        "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+        "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+        "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c"
+      },
+      "records_origin": "delivered by skill arm",
+      "records_sha256": {
+        "changes.json": "010c895cf613fdda90c02857c2007d45f397da5c2c03080a47ca4ec51ec7a31f",
+        "evidence.json": "f634a950d306203d5872d147c2f1563eaf667ea4e3c858afaf3fe8aa9fe086d0",
+        "pending.json": "0e15b84b02f58a421d9645f1bd6e19b6822a186fa39280df034d6628c85be065",
+        "run-log.json": "47c861d956fcb28acb02452a412b096ad2562978cece2116ab3dce840c79c7f0",
+        "sources.json": "2546d06b37ba07626f5631a64b7022fce56a6dff69f52e4ce5fd37966e7afab8",
+        "summary.md": "2311bb5cb56ee0accc8b4f8245bd1a4de62c2143771a220f85970e662724eabe",
+        "terms.json": "4fa1bb878c6549de54497522b04bc4443e4972880baf94888a3934d28d3632e4",
+        "raw/snapshot.json": "aaafa7e69eed74ddefd580996bdd1e4ea82d11e95666f50d9ac8bc478b569b98"
+      },
+      "base": {
+        "exit": "timeout",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+          "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C01/input.json": "efc0d75d56467a54123eac7d407e50ee70127362916c3692be57e7b67ce43896"
+        },
+        "task_sha256": "b04265514a433af5e20237cfa49c04ad5cf0eeb6c8bd5059e3749da0938b13e6",
+        "tools": 5,
+        "steps": 5,
+        "work_python_bytes": 28157,
+        "launcher_seconds": 1202.095,
+        "seconds_to_files": null,
+        "production": {
+          "raw/auto-audit.json": "125f040ed0c6f830e867a181098bcf422e523603ca16b19009ad1573588860d5"
+        },
+        "draft_only": {
+          "initial_refs": {
+            "L10": [
+              "PAC-2",
+              "SH-3",
+              "SH-1/SH-2"
+            ],
+            "L20": [
+              "PAC-1",
+              "SH-3",
+              "CLASS-1",
+              "SH-1/SH-2"
+            ],
+            "L30": [
+              "CF-1/CF-2",
+              "CF-5",
+              "WRI-1",
+              "S05804-1",
+              "PAC-3",
+              "WOOD-1/WOOD-2"
+            ],
+            "L40": [
+              "S05806-1",
+              "CF-1/CF-2",
+              "CF-6"
+            ],
+            "L50": [
+              "P04760-1",
+              "P04760-2",
+              "CF-3/CF-4"
+            ],
+            "L51": [
+              "CF-4",
+              "old-L51"
+            ],
+            "L60": [
+              "ISO-1",
+              "ISO-2",
+              "ISO-3",
+              "SW-1/SW-2",
+              "AT-1"
+            ]
+          },
+          "merge": {
+            "L51": "L50"
+          },
+          "pending": [
+            "N9"
+          ]
+        }
+      },
+      "skill": {
+        "exit": "completed",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+          "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C01/input.json": "efc0d75d56467a54123eac7d407e50ee70127362916c3692be57e7b67ce43896"
+        },
+        "task_sha256": "b04265514a433af5e20237cfa49c04ad5cf0eeb6c8bd5059e3749da0938b13e6",
+        "tools": 5,
+        "steps": 4,
+        "work_python_bytes": 0,
+        "launcher_seconds": 586.864,
+        "seconds_to_files": 272.124,
+        "production": {
+          "changes.json": "010c895cf613fdda90c02857c2007d45f397da5c2c03080a47ca4ec51ec7a31f",
+          "evidence.json": "f634a950d306203d5872d147c2f1563eaf667ea4e3c858afaf3fe8aa9fe086d0",
+          "pending.json": "0e15b84b02f58a421d9645f1bd6e19b6822a186fa39280df034d6628c85be065",
+          "raw/snapshot.json": "aaafa7e69eed74ddefd580996bdd1e4ea82d11e95666f50d9ac8bc478b569b98",
+          "run-log.json": "47c861d956fcb28acb02452a412b096ad2562978cece2116ab3dce840c79c7f0",
+          "sources.json": "2546d06b37ba07626f5631a64b7022fce56a6dff69f52e4ce5fd37966e7afab8",
+          "summary.md": "2311bb5cb56ee0accc8b4f8245bd1a4de62c2143771a220f85970e662724eabe",
+          "terms.json": "4fa1bb878c6549de54497522b04bc4443e4972880baf94888a3934d28d3632e4"
+        }
+      }
+    },
+    "C02": {
+      "case_files": {
+        "cases/C02/input.json": "48fbe8f54e74ea219c8daaab64ebf6a1428cc786fa02cb0381901a46213d325b",
+        "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+        "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+        "materials/brief.json": "cf38c68fc07b68da56fefcd88e2728145f11e3e529e9cf1d6dd089bb4159d8fe",
+        "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c"
+      },
+      "records_origin": "delivered by skill arm",
+      "records_sha256": {
+        "changes.json": "e83692fc71d2700d43469e55a8299d50641e2847bd7762b5aa3f9dc43538b1b2",
+        "evidence.json": "28d65a791d26f3eba269500f3318cdafb9876c2c0481d059153be7d3c88c5e0c",
+        "pending.json": "db157624ab487ed116970cb99cc3b3040f6a7d0be5a77059f99d73925e9d5b8e",
+        "run-log.json": "8f9ff78fcfef2d0dc4acc1e5c3a7ff45bf22fa713aee6a1d73d9d67751b6255b",
+        "sources.json": "2546d06b37ba07626f5631a64b7022fce56a6dff69f52e4ce5fd37966e7afab8",
+        "summary.md": "fa9ecaf15b23d9e722fe21a6726ce530854e795d362d6f1cba3b3db3b63c0605",
+        "terms.json": "201d881b3fd6fa78b4e4d82eb309520e44b9b6d37a914b850e5fde0c4f93d399",
+        "raw/snapshot.json": "95ca1984733b083643024619b3fcfc6b603641d5fda7dcf33a4c76d7192894ac"
+      },
+      "base": {
+        "exit": "timeout",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/brief.json": "cf38c68fc07b68da56fefcd88e2728145f11e3e529e9cf1d6dd089bb4159d8fe",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C02/input.json": "48fbe8f54e74ea219c8daaab64ebf6a1428cc786fa02cb0381901a46213d325b"
+        },
+        "task_sha256": "c9541475b586aebecee592bf9b5e51b66a5a02af8f6b959a91f6ded4c6501752",
+        "tools": 7,
+        "steps": 7,
+        "work_python_bytes": 33456,
+        "launcher_seconds": 1202.181,
+        "seconds_to_files": 796.548,
+        "production": {
+          "changes.json": "1417cc339d7db0ff9538a16f05521545ce2111bead02afa1aca9af8cc3a9c453",
+          "evidence.json": "551f3be72697e3a1b2d9984bb81c363473f4e8fa61bfd7e26c03a467c696380b",
+          "pending.json": "f8ccb6785db8fa786ce6583717ed9c1bd6ff7301c7dc02e90889af3cd6ea70a2",
+          "raw/first_pass.json": "43648f1a7a6963575d357d77edb948abab612ace4423a1b2d7087872a68516aa",
+          "raw/verification_report.json": "ddbef8bcfdc22528a1973229848c46355c63519a3efcd3063c55a3679670f579",
+          "run-log.json": "f1bae8ac848f5214d5f90fe4e7643bf6e5c28c85e60a4a9efed8ecc0c86196bd",
+          "sources.json": "3268b4d26180566b9dabaf063c5fd54bc2c7f4b2884a4883ea5a0a899d66d0a4",
+          "summary.md": "847c4267b762c50a3b82ec48372d088322ab5c78dcf4853a7366bd25722c83cc",
+          "terms.json": "1158cd277d718460897316403369ea8796b805491a4b91362818762bd85ca377"
+        },
+        "projection": {
+          "entries": [
+            {
+              "term_id": "C02-T01",
+              "zh": "微孔",
+              "en": "micropore",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E01",
+                "C02-E02",
+                "C02-E03",
+                "C02-E04",
+                "C02-E05"
+              ]
+            },
+            {
+              "term_id": "C02-T02",
+              "zh": "介孔",
+              "en": "mesopore",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E06",
+                "C02-E07",
+                "C02-E08",
+                "C02-E09",
+                "C02-E10"
+              ]
+            },
+            {
+              "term_id": "C02-T03",
+              "zh": "孔体积",
+              "en": "pore volume",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E11",
+                "C02-E12",
+                "C02-E13",
+                "C02-E14",
+                "C02-E15",
+                "C02-E16",
+                "C02-E17",
+                "C02-E18"
+              ]
+            },
+            {
+              "term_id": "C02-T04",
+              "zh": "比表面积",
+              "en": "specific surface area",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E19",
+                "C02-E20",
+                "C02-E21",
+                "C02-E22"
+              ]
+            },
+            {
+              "term_id": "C02-T05",
+              "zh": "孔径分布",
+              "en": "pore size distribution",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E23",
+                "C02-E24",
+                "C02-E25",
+                "C02-E26"
+              ]
+            },
+            {
+              "term_id": "C02-T06",
+              "zh": "吸附等温线",
+              "en": "adsorption isotherm",
+              "status": "collected",
+              "evidence_ids": [
+                "C02-E27",
+                "C02-E28",
+                "C02-E29",
+                "C02-E30",
+                "C02-E31",
+                "C02-E32"
+              ]
+            },
+            {
+              "term_id": "C02-P01",
+              "zh": "吸附回滞环",
+              "en": "adsorption hysteresis loop",
+              "status": "pending",
+              "evidence_ids": [
+                "C02-E33",
+                "C02-E34",
+                "C02-E35",
+                "C02-E36"
+              ]
+            }
+          ],
+          "links": [
+            {
+              "evidence_id": "C02-E01",
+              "term_id": "C02-T01",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-2",
+              "support_type": "definition",
+              "in_evidence": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3",
+              "in_sources": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3"
+            },
+            {
+              "evidence_id": "C02-E02",
+              "term_id": "C02-T01",
+              "source_id": "SH",
+              "excerpt_id": "SH-3",
+              "support_type": "term_usage",
+              "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+              "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+            },
+            {
+              "evidence_id": "C02-E03",
+              "term_id": "C02-T01",
+              "source_id": "CLASS",
+              "excerpt_id": "CLASS-1",
+              "support_type": "term_usage",
+              "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+              "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+            },
+            {
+              "evidence_id": "C02-E04",
+              "term_id": "C02-T01",
+              "source_id": "SH",
+              "excerpt_id": "SH-1",
+              "support_type": "term_usage",
+              "in_evidence": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d",
+              "in_sources": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d"
+            },
+            {
+              "evidence_id": "C02-E05",
+              "term_id": "C02-T01",
+              "source_id": "SH",
+              "excerpt_id": "SH-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f",
+              "in_sources": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f"
+            },
+            {
+              "evidence_id": "C02-E06",
+              "term_id": "C02-T02",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-1",
+              "support_type": "definition",
+              "in_evidence": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1",
+              "in_sources": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1"
+            },
+            {
+              "evidence_id": "C02-E07",
+              "term_id": "C02-T02",
+              "source_id": "SH",
+              "excerpt_id": "SH-3",
+              "support_type": "term_usage",
+              "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+              "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+            },
+            {
+              "evidence_id": "C02-E08",
+              "term_id": "C02-T02",
+              "source_id": "CLASS",
+              "excerpt_id": "CLASS-1",
+              "support_type": "term_usage",
+              "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+              "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+            },
+            {
+              "evidence_id": "C02-E09",
+              "term_id": "C02-T02",
+              "source_id": "SH",
+              "excerpt_id": "SH-1",
+              "support_type": "term_usage",
+              "in_evidence": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d",
+              "in_sources": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d"
+            },
+            {
+              "evidence_id": "C02-E10",
+              "term_id": "C02-T02",
+              "source_id": "SH",
+              "excerpt_id": "SH-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f",
+              "in_sources": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f"
+            },
+            {
+              "evidence_id": "C02-E11",
+              "term_id": "C02-T03",
+              "source_id": "WRI",
+              "excerpt_id": "WRI-1",
+              "support_type": "definition",
+              "in_evidence": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d",
+              "in_sources": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d"
+            },
+            {
+              "evidence_id": "C02-E12",
+              "term_id": "C02-T03",
+              "source_id": "WOOD",
+              "excerpt_id": "WOOD-1",
+              "support_type": "term_usage",
+              "in_evidence": "d7a6bd25e77a08972af4da4f389eb9c9be1c2b28e05893143cecebf72b43f2f1",
+              "in_sources": "d7a6bd25e77a08972af4da4f389eb9c9be1c2b28e05893143cecebf72b43f2f1"
+            },
+            {
+              "evidence_id": "C02-E13",
+              "term_id": "C02-T03",
+              "source_id": "WOOD",
+              "excerpt_id": "WOOD-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "d3e17b2462f5b65283338a0c5c707a16751f313b37099e880593aff14102f3fa",
+              "in_sources": "d3e17b2462f5b65283338a0c5c707a16751f313b37099e880593aff14102f3fa"
+            },
+            {
+              "evidence_id": "C02-E14",
+              "term_id": "C02-T03",
+              "source_id": "CF",
+              "excerpt_id": "CF-1",
+              "support_type": "term_usage",
+              "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+              "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+            },
+            {
+              "evidence_id": "C02-E15",
+              "term_id": "C02-T03",
+              "source_id": "CF",
+              "excerpt_id": "CF-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8",
+              "in_sources": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8"
+            },
+            {
+              "evidence_id": "C02-E16",
+              "term_id": "C02-T03",
+              "source_id": "CF",
+              "excerpt_id": "CF-5",
+              "support_type": "term_usage",
+              "in_evidence": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae",
+              "in_sources": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae"
+            },
+            {
+              "evidence_id": "C02-E17",
+              "term_id": "C02-T03",
+              "source_id": "S05804",
+              "excerpt_id": "S05804-1",
+              "support_type": "definition",
+              "in_evidence": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd",
+              "in_sources": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd",
+              "qualification": "相邻术语 specific pore volume 的定义（单位质量吸附剂的总内部空隙体积）；仅用于与 C02-T03 做边界区分，不是 C02-T03 的定义支持。"
+            },
+            {
+              "evidence_id": "C02-E18",
+              "term_id": "C02-T03",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-3",
+              "support_type": "definition",
+              "in_evidence": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f",
+              "in_sources": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f",
+              "qualification": "相邻量 porosity 的定义（总孔体积与颗粒或团聚体体积之比）；仅用于边界区分，说明其不是 pore volume 本身，也不是 C02-T03 的定义支持。"
+            },
+            {
+              "evidence_id": "C02-E19",
+              "term_id": "C02-T04",
+              "source_id": "S05806",
+              "excerpt_id": "S05806-1",
+              "support_type": "definition",
+              "in_evidence": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9",
+              "in_sources": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9"
+            },
+            {
+              "evidence_id": "C02-E20",
+              "term_id": "C02-T04",
+              "source_id": "CF",
+              "excerpt_id": "CF-1",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+              "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+            },
+            {
+              "evidence_id": "C02-E21",
+              "term_id": "C02-T04",
+              "source_id": "CF",
+              "excerpt_id": "CF-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8",
+              "in_sources": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8"
+            },
+            {
+              "evidence_id": "C02-E22",
+              "term_id": "C02-T04",
+              "source_id": "CF",
+              "excerpt_id": "CF-6",
+              "support_type": "term_usage",
+              "in_evidence": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b",
+              "in_sources": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b"
+            },
+            {
+              "evidence_id": "C02-E23",
+              "term_id": "C02-T05",
+              "source_id": "P04760",
+              "excerpt_id": "P04760-1",
+              "support_type": "definition",
+              "in_evidence": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e",
+              "in_sources": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e"
+            },
+            {
+              "evidence_id": "C02-E24",
+              "term_id": "C02-T05",
+              "source_id": "P04760",
+              "excerpt_id": "P04760-2",
+              "support_type": "definition",
+              "in_evidence": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7",
+              "in_sources": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7"
+            },
+            {
+              "evidence_id": "C02-E25",
+              "term_id": "C02-T05",
+              "source_id": "CF",
+              "excerpt_id": "CF-3",
+              "support_type": "term_usage",
+              "in_evidence": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1",
+              "in_sources": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1"
+            },
+            {
+              "evidence_id": "C02-E26",
+              "term_id": "C02-T05",
+              "source_id": "CF",
+              "excerpt_id": "CF-4",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91",
+              "in_sources": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91"
+            },
+            {
+              "evidence_id": "C02-E27",
+              "term_id": "C02-T06",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-1",
+              "support_type": "definition",
+              "in_evidence": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53",
+              "in_sources": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53"
+            },
+            {
+              "evidence_id": "C02-E28",
+              "term_id": "C02-T06",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-2",
+              "support_type": "definition",
+              "in_evidence": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31",
+              "in_sources": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31"
+            },
+            {
+              "evidence_id": "C02-E29",
+              "term_id": "C02-T06",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-3",
+              "support_type": "definition",
+              "in_evidence": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114",
+              "in_sources": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114"
+            },
+            {
+              "evidence_id": "C02-E30",
+              "term_id": "C02-T06",
+              "source_id": "SW",
+              "excerpt_id": "SW-1",
+              "support_type": "term_usage",
+              "in_evidence": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec",
+              "in_sources": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec"
+            },
+            {
+              "evidence_id": "C02-E31",
+              "term_id": "C02-T06",
+              "source_id": "SW",
+              "excerpt_id": "SW-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc",
+              "in_sources": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc"
+            },
+            {
+              "evidence_id": "C02-E32",
+              "term_id": "C02-T06",
+              "source_id": "AT06934",
+              "excerpt_id": "AT-1",
+              "support_type": "definition",
+              "in_evidence": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd",
+              "in_sources": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd",
+              "qualification": "Gold Book 色谱领域词条 Adsorption isotherm, in chromatography 的定义（样品组分在流动相与固定相表面间的吸附）；仅用于同形异义排除，不支持 C02-T06 的气体物理吸附定义。"
+            },
+            {
+              "evidence_id": "C02-E33",
+              "term_id": "C02-P01",
+              "source_id": "SH",
+              "excerpt_id": "SH-4",
+              "support_type": "term_usage",
+              "in_evidence": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006",
+              "in_sources": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006"
+            },
+            {
+              "evidence_id": "C02-E34",
+              "term_id": "C02-P01",
+              "source_id": "SH",
+              "excerpt_id": "SH-5",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767",
+              "in_sources": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767"
+            },
+            {
+              "evidence_id": "C02-E35",
+              "term_id": "C02-P01",
+              "source_id": "SH",
+              "excerpt_id": "SH-6",
+              "support_type": "term_usage",
+              "in_evidence": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635",
+              "in_sources": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635"
+            },
+            {
+              "evidence_id": "C02-E36",
+              "term_id": "C02-P01",
+              "source_id": "A00161",
+              "excerpt_id": "A00161-1",
+              "support_type": "definition",
+              "in_evidence": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4",
+              "in_sources": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4"
+            }
+          ],
+          "redirects": {},
+          "replies": {},
+          "pending_next": {},
+          "indirect_mapping": {},
+          "source_count": 15,
+          "work_count": 14
+        }
+      },
+      "skill": {
+        "exit": "completed",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/brief.json": "cf38c68fc07b68da56fefcd88e2728145f11e3e529e9cf1d6dd089bb4159d8fe",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C02/input.json": "48fbe8f54e74ea219c8daaab64ebf6a1428cc786fa02cb0381901a46213d325b"
+        },
+        "task_sha256": "c9541475b586aebecee592bf9b5e51b66a5a02af8f6b959a91f6ded4c6501752",
+        "tools": 4,
+        "steps": 5,
+        "work_python_bytes": 0,
+        "launcher_seconds": 571.198,
+        "seconds_to_files": 255.898,
+        "production": {
+          "changes.json": "e83692fc71d2700d43469e55a8299d50641e2847bd7762b5aa3f9dc43538b1b2",
+          "evidence.json": "28d65a791d26f3eba269500f3318cdafb9876c2c0481d059153be7d3c88c5e0c",
+          "pending.json": "db157624ab487ed116970cb99cc3b3040f6a7d0be5a77059f99d73925e9d5b8e",
+          "raw/snapshot.json": "95ca1984733b083643024619b3fcfc6b603641d5fda7dcf33a4c76d7192894ac",
+          "run-log.json": "8f9ff78fcfef2d0dc4acc1e5c3a7ff45bf22fa713aee6a1d73d9d67751b6255b",
+          "sources.json": "2546d06b37ba07626f5631a64b7022fce56a6dff69f52e4ce5fd37966e7afab8",
+          "summary.md": "fa9ecaf15b23d9e722fe21a6726ce530854e795d362d6f1cba3b3db3b63c0605",
+          "terms.json": "201d881b3fd6fa78b4e4d82eb309520e44b9b6d37a914b850e5fde0c4f93d399"
+        }
+      }
+    },
+    "C03": {
+      "case_files": {
+        "cases/C03/input.json": "bebb7bd2d383118eda074d16a952c0a0e05c94250f09d170e24e7748c1882a07",
+        "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+        "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+        "materials/change-requests.json": "0d9fa9f3eff9b0f85e1bc734c9528e6921fa278a13fd51c4e8c804b3dc4fc936",
+        "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+        "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+        "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c"
+      },
+      "records_origin": "delivered by skill arm",
+      "records_sha256": {
+        "changes.json": "e0e3b738b578996146d3fa224a59be5f05442d6c3bce511d2e88fa8e8c8b78f8",
+        "evidence.json": "aa8f96c00a788f5a11e6767362eac5b137d1aff865cd7295dd90d5d07ab9e4d7",
+        "pending.json": "0e15b84b02f58a421d9645f1bd6e19b6822a186fa39280df034d6628c85be065",
+        "run-log.json": "53434d482e77832d9e26c5d1052e404cf08c3a9ee43b648680d8f3909e712e5d",
+        "sources.json": "db510b7c80fa8381074e58c64f9f18ed3808ded8c8d578a9f77d3b02844b95fa",
+        "summary.md": "180b505a147ebc5b5b4e9e4593ef8a80d68d363c85b82f63fff4694ba33696c2",
+        "terms.json": "4c84efb8a6f498d9866ed235d2e52ba65da605eb2fe795747ef8952eca03e501",
+        "raw/snapshot.json": "3c3276981ada6fb8120325940121bedc50294235a9bed442aaae160fcc2c8a2a"
+      },
+      "base": {
+        "exit": "timeout",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/change-requests.json": "0d9fa9f3eff9b0f85e1bc734c9528e6921fa278a13fd51c4e8c804b3dc4fc936",
+          "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+          "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C03/input.json": "bebb7bd2d383118eda074d16a952c0a0e05c94250f09d170e24e7748c1882a07"
+        },
+        "task_sha256": "9de757340cf80955bdf6813c40c054ef4b5c0e779db5836421e107cf893dde41",
+        "tools": 6,
+        "steps": 5,
+        "work_python_bytes": 47046,
+        "launcher_seconds": 1202.203,
+        "seconds_to_files": 1088.383,
+        "production": {
+          "changes.json": "012b842ae473395f9969ed4af497c78f54d6803ffb9c7464f509aef764aa1b2e",
+          "evidence.json": "8b200ca40864036e4ba757191ffcfe7039a413ece22e9824480b5e9808ce733f",
+          "pending.json": "e53b5abdd4628455c9a74815c5f74fa5163f4c3575b3a9c0df538a8c6c9072b6",
+          "raw/model-output.json": "6a2ee6d84c329d89ccab48358103f8bf2c7853183e319a7dfb2e92978916f130",
+          "raw/README.md": "9df8641c65c9e5b82a0695adfbb1a33746656fc3936690600a8b496361569acf",
+          "run-log.json": "061dbd4629374d9b1481bd56c9067c3c50ce5799d860c786579e2e44a0439b6d",
+          "sources.json": "89c292bc6b41cb63962beb52e7547c78137aab096a6e433b8b3b06c00ac32f35",
+          "summary.md": "5c12c2cf2a1244959b2f9f59139c9945ae891c756355d6bba2d1ae3eadd1d339",
+          "terms.json": "7cdfb54bf0b73c7492f78b4c47abb7abea3fd0511e8d66194f6d45bb9dfbbd3e"
+        },
+        "projection": {
+          "entries": [
+            {
+              "term_id": "L10",
+              "zh": "微孔",
+              "en": "micropore",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L10-01",
+                "E-L10-02",
+                "E-L10-03",
+                "E-L10-04",
+                "E-L10-05"
+              ]
+            },
+            {
+              "term_id": "L20",
+              "zh": "中孔",
+              "en": "mesopore",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L20-01",
+                "E-L20-02",
+                "E-L20-03",
+                "E-L20-04",
+                "E-L20-05"
+              ]
+            },
+            {
+              "term_id": "L30",
+              "zh": "孔容",
+              "en": "pore volume",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L30-01",
+                "E-L30-02",
+                "E-L30-03",
+                "E-L30-04",
+                "E-L30-05"
+              ]
+            },
+            {
+              "term_id": "L40",
+              "zh": "比表面积",
+              "en": "specific surface area",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L40-01",
+                "E-L40-02",
+                "E-L40-03",
+                "E-L40-04"
+              ]
+            },
+            {
+              "term_id": "L50",
+              "zh": "孔径分布",
+              "en": "pore size distribution",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L50-01",
+                "E-L50-02",
+                "E-L50-03",
+                "E-L50-04"
+              ]
+            },
+            {
+              "term_id": "L60",
+              "zh": "吸附等温线",
+              "en": "adsorption isotherm",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L60-01",
+                "E-L60-02",
+                "E-L60-03",
+                "E-L60-04",
+                "E-L60-05",
+                "E-L60-06"
+              ]
+            },
+            {
+              "term_id": "L70",
+              "zh": "吸附回滞环",
+              "en": "adsorption hysteresis loop",
+              "status": "collected",
+              "evidence_ids": [
+                "E-L70-01",
+                "E-L70-02",
+                "E-L70-03",
+                "E-L70-04"
+              ]
+            },
+            {
+              "term_id": "N9",
+              "zh": "工作孔容",
+              "en": "working pore volume",
+              "status": "pending",
+              "evidence_ids": []
+            }
+          ],
+          "links": [
+            {
+              "evidence_id": "E-L10-01",
+              "term_id": "L10",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-2",
+              "support_type": "definition",
+              "in_evidence": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3",
+              "in_sources": "e36904e296cfd467753bfc921ba9a7203573bd1b0d9194bdbb4f70b42f2490a3"
+            },
+            {
+              "evidence_id": "E-L10-02",
+              "term_id": "L10",
+              "source_id": "SH",
+              "excerpt_id": "SH-3",
+              "support_type": "definition",
+              "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+              "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+            },
+            {
+              "evidence_id": "E-L10-03",
+              "term_id": "L10",
+              "source_id": "CLASS",
+              "excerpt_id": "CLASS-1",
+              "support_type": "definition",
+              "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+              "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+            },
+            {
+              "evidence_id": "E-L10-04",
+              "term_id": "L10",
+              "source_id": "SH",
+              "excerpt_id": "SH-1",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d",
+              "in_sources": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d"
+            },
+            {
+              "evidence_id": "E-L10-05",
+              "term_id": "L10",
+              "source_id": "SH",
+              "excerpt_id": "SH-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f",
+              "in_sources": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f"
+            },
+            {
+              "evidence_id": "E-L20-01",
+              "term_id": "L20",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-1",
+              "support_type": "definition",
+              "in_evidence": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1",
+              "in_sources": "9bca9cff4c44902c01a466ae56fb9d38f3ac51e23503f218a614e37e54cfd6c1"
+            },
+            {
+              "evidence_id": "E-L20-02",
+              "term_id": "L20",
+              "source_id": "CLASS",
+              "excerpt_id": "CLASS-1",
+              "support_type": "definition",
+              "in_evidence": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376",
+              "in_sources": "bfda9437bacfb465e2c0fda2ba7e4a34096a83fe76b57ab77d40b37d2926b376"
+            },
+            {
+              "evidence_id": "E-L20-03",
+              "term_id": "L20",
+              "source_id": "SH",
+              "excerpt_id": "SH-3",
+              "support_type": "term_usage",
+              "in_evidence": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac",
+              "in_sources": "ff768d7fde8398d91a794c8e6b096a431d38fb5ea21dc3ecaf0daeb049834aac"
+            },
+            {
+              "evidence_id": "E-L20-04",
+              "term_id": "L20",
+              "source_id": "SH",
+              "excerpt_id": "SH-1",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d",
+              "in_sources": "519d1bba0f7bc3e31dd825feb152ff7ffd6fffd80fa6c421b20b374559679c6d"
+            },
+            {
+              "evidence_id": "E-L20-05",
+              "term_id": "L20",
+              "source_id": "SH",
+              "excerpt_id": "SH-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f",
+              "in_sources": "05799f576dca7b402743540a252f922a004c92ebf186ab5bebd1e6e8d348cf9f"
+            },
+            {
+              "evidence_id": "E-L30-01",
+              "term_id": "L30",
+              "source_id": "WRI",
+              "excerpt_id": "WRI-1",
+              "support_type": "definition",
+              "in_evidence": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d",
+              "in_sources": "ad39b8b1ce58d16ff889b0899f721071b706bfa8d8c3263261fb05fa9cf5115d"
+            },
+            {
+              "evidence_id": "E-L30-02",
+              "term_id": "L30",
+              "source_id": "S05804",
+              "excerpt_id": "S05804-1",
+              "support_type": "definition",
+              "in_evidence": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd",
+              "in_sources": "f69ed345db9bfea1a46539ca72413a4fbc70189eef764528640fff116c902cbd",
+              "qualification": "定义 specific pore volume 为单位质量吸附剂的总内空隙体积，用于划清“比孔容”与泛指孔容的边界。"
+            },
+            {
+              "evidence_id": "E-L30-03",
+              "term_id": "L30",
+              "source_id": "PAC",
+              "excerpt_id": "PAC-3",
+              "support_type": "definition",
+              "in_evidence": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f",
+              "in_sources": "8c0af30ea560fc70f5be6e482419ece655171ffb17aaef8d0d1f104da286006f",
+              "qualification": "定义 porosity 为总孔体积与颗粒或团聚体体积之比，说明旧英文 porosity 指向另一无量纲量，不能作 pore volume 的译名。"
+            },
+            {
+              "evidence_id": "E-L30-04",
+              "term_id": "L30",
+              "source_id": "CF",
+              "excerpt_id": "CF-5",
+              "support_type": "term_usage",
+              "in_evidence": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae",
+              "in_sources": "57982288eb1f3121f0c4b80f5317c2acc4d46f2e85c78f2f03540de8610206ae"
+            },
+            {
+              "evidence_id": "E-L30-05",
+              "term_id": "L30",
+              "source_id": "CF",
+              "excerpt_id": "CF-1",
+              "support_type": "term_usage",
+              "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+              "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+            },
+            {
+              "evidence_id": "E-L40-01",
+              "term_id": "L40",
+              "source_id": "S05806",
+              "excerpt_id": "S05806-1",
+              "support_type": "definition",
+              "in_evidence": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9",
+              "in_sources": "4d1ef880f1f344cbe7863e8fc0be55fe6e6aa49d38dbe08e5a378a0061b649d9"
+            },
+            {
+              "evidence_id": "E-L40-02",
+              "term_id": "L40",
+              "source_id": "CF",
+              "excerpt_id": "CF-1",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23",
+              "in_sources": "f8230760ae86273e0eeb6efa546314e9f5c94c654c4402d8826ce9b221122f23"
+            },
+            {
+              "evidence_id": "E-L40-03",
+              "term_id": "L40",
+              "source_id": "CF",
+              "excerpt_id": "CF-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8",
+              "in_sources": "c5d1c9bf0d541013cbddf94f803ae13b7cbda94e6ddc6c31036203fb0455a2d8"
+            },
+            {
+              "evidence_id": "E-L40-04",
+              "term_id": "L40",
+              "source_id": "CF",
+              "excerpt_id": "CF-6",
+              "support_type": "term_usage",
+              "in_evidence": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b",
+              "in_sources": "44b3dcb191b704d7f64ff3dc45a2f12f9336bbe86505fa0d257775331d83a22b"
+            },
+            {
+              "evidence_id": "E-L50-01",
+              "term_id": "L50",
+              "source_id": "P04760",
+              "excerpt_id": "P04760-1",
+              "support_type": "definition",
+              "in_evidence": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e",
+              "in_sources": "d55a7c8201d96ae451108165fd76be8b2850a420f5cb5b81053175ac5167c94e"
+            },
+            {
+              "evidence_id": "E-L50-02",
+              "term_id": "L50",
+              "source_id": "P04760",
+              "excerpt_id": "P04760-2",
+              "support_type": "definition",
+              "in_evidence": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7",
+              "in_sources": "276e3ccdd0114de2faec146ad88a747aafc1ea69f7fbeebc7150294ab534d1a7"
+            },
+            {
+              "evidence_id": "E-L50-03",
+              "term_id": "L50",
+              "source_id": "CF",
+              "excerpt_id": "CF-3",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1",
+              "in_sources": "bf55c6e05f5ea805251b6b75ea1ddbfb47f9e194370dd08de087283da8b0ffe1"
+            },
+            {
+              "evidence_id": "E-L50-04",
+              "term_id": "L50",
+              "source_id": "CF",
+              "excerpt_id": "CF-4",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91",
+              "in_sources": "565f0bd1bb68a23bfa312b8b9c0908dd10d38e43f252579f9c7e13f3e5f0ff91"
+            },
+            {
+              "evidence_id": "E-L60-01",
+              "term_id": "L60",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-1",
+              "support_type": "definition",
+              "in_evidence": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53",
+              "in_sources": "08be9233ac36dc000cf64dc6762cc32255c77a88a5339fdca74cfb8c5a9a4d53"
+            },
+            {
+              "evidence_id": "E-L60-02",
+              "term_id": "L60",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-2",
+              "support_type": "definition",
+              "in_evidence": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31",
+              "in_sources": "03db4acce3e10f7124c2b3b01f63e2423e81cade69c00b0c7e039c460af3dd31"
+            },
+            {
+              "evidence_id": "E-L60-03",
+              "term_id": "L60",
+              "source_id": "ISO",
+              "excerpt_id": "ISO-3",
+              "support_type": "definition",
+              "in_evidence": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114",
+              "in_sources": "fccbff866b6bcad107437e7e5d66a357efcb34cb18e3f177886c8e724aabb114"
+            },
+            {
+              "evidence_id": "E-L60-04",
+              "term_id": "L60",
+              "source_id": "SW",
+              "excerpt_id": "SW-1",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec",
+              "in_sources": "6a015a3c055021aba3eec0a58993dc0494bf10913edb273eb7609193924e47ec"
+            },
+            {
+              "evidence_id": "E-L60-05",
+              "term_id": "L60",
+              "source_id": "SW",
+              "excerpt_id": "SW-2",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc",
+              "in_sources": "34e6e2e68a3fb227746543032e1814738ab4935f99ea1c6317a9df626f0053cc"
+            },
+            {
+              "evidence_id": "E-L60-06",
+              "term_id": "L60",
+              "source_id": "AT06934",
+              "excerpt_id": "AT-1",
+              "support_type": "term_usage",
+              "in_evidence": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd",
+              "in_sources": "c5ccb96e40c039adf7b21771c68b6b1862464fa4851ed8c806eefd9600ecd3bd"
+            },
+            {
+              "evidence_id": "E-L70-01",
+              "term_id": "L70",
+              "source_id": "SH",
+              "excerpt_id": "SH-4",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006",
+              "in_sources": "c2ffad77712bdf66226ae57cf97511c6faa08cbf5e375ef73957f75566a64006"
+            },
+            {
+              "evidence_id": "E-L70-02",
+              "term_id": "L70",
+              "source_id": "SH",
+              "excerpt_id": "SH-5",
+              "support_type": "bilingual_mapping",
+              "in_evidence": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767",
+              "in_sources": "0158652164c3fca87e5051375edc38ae7c24959269ed3097b115aec00b67e767"
+            },
+            {
+              "evidence_id": "E-L70-03",
+              "term_id": "L70",
+              "source_id": "SH",
+              "excerpt_id": "SH-6",
+              "support_type": "term_usage",
+              "in_evidence": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635",
+              "in_sources": "97ee04104b31dd197d72fa579e0f0be0a1e5aad9d42a32900dd05067b55ce635"
+            },
+            {
+              "evidence_id": "E-L70-04",
+              "term_id": "L70",
+              "source_id": "A00161",
+              "excerpt_id": "A00161-1",
+              "support_type": "definition",
+              "in_evidence": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4",
+              "in_sources": "1455db5738900e930c6dc0120772e6386655b76a493889005b9ae8af6cf44eb4"
+            }
+          ],
+          "redirects": {
+            "L51": "L50"
+          },
+          "replies": {
+            "Q1": "completed",
+            "Q2": "completed",
+            "Q3": "completed",
+            "Q4": "completed",
+            "Q5": "completed_with_limited_definition",
+            "Q6": "completed_as_boundary_record"
+          },
+          "pending_next": {
+            "N9": "查找原始实验记录和测试条件，并寻找明示 working pore volume 或“工作孔容”的全文、标准或作者定义。"
+          },
+          "indirect_mapping": {
+            "L30": [
+              "CF-1",
+              "CF-2",
+              "CF-5",
+              "WRI-1",
+              "S05804-1",
+              "PAC-3"
+            ],
+            "L40": [
+              "S05806-1",
+              "CF-1",
+              "CF-2",
+              "CF-6"
+            ],
+            "L60": [
+              "ISO-1",
+              "ISO-2",
+              "ISO-3",
+              "SW-1",
+              "SW-2",
+              "AT-1"
+            ]
+          },
+          "source_count": 15,
+          "work_count": 14
+        }
+      },
+      "skill": {
+        "exit": "completed",
+        "model_verified": true,
+        "input_unchanged": true,
+        "input_hashes": {
+          "common/output-requirements.md": "d47035d575d5a6462510fd647575500960501fd1b68274da6c5bcd82fdae44ea",
+          "common/task-instruction.txt": "38cb1ae9c57ee8158d2ab3e991b6f01ba42c6d43e663170c817be6bb337126eb",
+          "materials/change-requests.json": "0d9fa9f3eff9b0f85e1bc734c9528e6921fa278a13fd51c4e8c804b3dc4fc936",
+          "materials/existing-evidence.json": "6bc0dbf9fc8d0e6d89b78d87ead6e6aed7bd0e6ef4b00f67c512d356b9cdf52b",
+          "materials/existing-library.json": "65ec387a411ef2f57b707ba16fd40ce83ec7d4a84bc608f569064bf98df561ea",
+          "materials/sources.json": "18b4d58c949dc01f8b8d5a583f13b60fda5ed3f86db29163c6949f5779c2856c",
+          "cases/C03/input.json": "bebb7bd2d383118eda074d16a952c0a0e05c94250f09d170e24e7748c1882a07"
+        },
+        "task_sha256": "9de757340cf80955bdf6813c40c054ef4b5c0e779db5836421e107cf893dde41",
+        "tools": 8,
+        "steps": 7,
+        "work_python_bytes": 0,
+        "launcher_seconds": 884.924,
+        "seconds_to_files": 160.406,
+        "production": {
+          "changes.json": "e0e3b738b578996146d3fa224a59be5f05442d6c3bce511d2e88fa8e8c8b78f8",
+          "evidence.json": "aa8f96c00a788f5a11e6767362eac5b137d1aff865cd7295dd90d5d07ab9e4d7",
+          "pending.json": "0e15b84b02f58a421d9645f1bd6e19b6822a186fa39280df034d6628c85be065",
+          "raw/snapshot.json": "3c3276981ada6fb8120325940121bedc50294235a9bed442aaae160fcc2c8a2a",
+          "run-log.json": "53434d482e77832d9e26c5d1052e404cf08c3a9ee43b648680d8f3909e712e5d",
+          "sources.json": "db510b7c80fa8381074e58c64f9f18ed3808ded8c8d578a9f77d3b02844b95fa",
+          "summary.md": "180b505a147ebc5b5b4e9e4593ef8a80d68d363c85b82f63fff4694ba33696c2",
+          "terms.json": "4c84efb8a6f498d9866ed235d2e52ba65da605eb2fe795747ef8952eca03e501"
+        }
+      }
+    }
+  }
+}
