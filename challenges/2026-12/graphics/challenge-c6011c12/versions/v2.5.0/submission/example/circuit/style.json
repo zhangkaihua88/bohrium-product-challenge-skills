@@ -1,0 +1,6 @@
+{
+  "font_family":"Arial", "font_size":16, "title_size":20, "text_color":"#193449",
+  "stage_colors":{"Relay":"#e2f3ef","Timing":"#ebeffa"},
+  "stroke_width":2, "node_stroke":"#305668", "rx":10,
+  "arrow_color":"#305668", "icon_size":44
+}

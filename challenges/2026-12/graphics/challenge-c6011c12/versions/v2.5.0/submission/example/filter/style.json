@@ -1,0 +1,6 @@
+{
+  "font_family":"Arial","font_size":16,"title_size":20,"text_color":"#16334a",
+  "node_stroke":"#31536a","stroke_width":2,"arrow_color":"#31536a",
+  "stage_colors":{"Low pass filter":"#ddebed","Frequency counter":"#efebf7"},
+  "wrap_labels":true
+}

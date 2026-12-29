@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 48">
+  <path d="M6 29H17L43 13M43 29H54" stroke="#00796c" fill="none" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#00796c" id="pins"><circle cx="17" cy="29" r="5"/><circle cx="43" cy="29" r="5"/></g>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="232" viewBox="0 0 440 232">
+ <rect width="440" height="232" fill="white"/>
+ <text id="title" x="22" y="30">Counter input · channel A</text>
+ <circle id="first" cx="105" cy="111" r="62" fill="#fedbaa"/>
+ <polygon id="last" points="265 111 280 55 390 55 405 111 390 167 280 167" fill="#eed39b"/>
+ <path class="edge" stroke="black" fill="none" d="M167 111H263l-9 -6m9 6l-9 6"/>
+ <g text-anchor="middle">
+  <text x="335" y="104">CTR</text><text x="335" y="140">129 Hz</text>
+  <text x="105" y="104">LPF</text><text x="105" y="140">30 kHz</text>
+ </g>
+ <g id="legend">
+  <g><rect x="22" y="196" width="15" height="15"/><text x="44" y="209">CTR</text></g>
+  <g><rect x="255" y="196" width="15" height="15"/><text x="277" y="209">LPF</text></g>
+ </g>
+</svg>
