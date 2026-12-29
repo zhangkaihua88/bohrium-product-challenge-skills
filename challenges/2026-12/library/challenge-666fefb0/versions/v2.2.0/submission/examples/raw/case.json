@@ -1,0 +1,28 @@
+{
+  "case_id": "calibration-demo",
+  "documents": [
+    {
+      "id": "P",
+      "path": "lens.txt",
+      "alias": "镜头测试"
+    },
+    {
+      "id": "Q",
+      "path": "gear.txt",
+      "alias": "齿轮测试"
+    },
+    {
+      "id": "S",
+      "path": "glass.csv",
+      "alias": "标定表",
+      "parent_id": "P"
+    },
+    {
+      "id": "T",
+      "path": "motion.csv",
+      "alias": "标定表",
+      "parent_id": "Q"
+    }
+  ],
+  "inherit": true
+}
