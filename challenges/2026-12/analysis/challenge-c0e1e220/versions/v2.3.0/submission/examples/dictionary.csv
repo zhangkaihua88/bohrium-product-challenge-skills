@@ -1,0 +1,5 @@
+field,type,unit,description
+serial,text,,设备配对键
+mode,text,,工作模式
+flow,number,L/min,流量
+watts,number,W,功耗

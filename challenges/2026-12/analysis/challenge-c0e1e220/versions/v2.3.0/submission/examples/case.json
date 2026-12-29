@@ -1,0 +1,5 @@
+{
+ "case_id":"sample-pumps",
+ "files":["readings.csv","dictionary.csv"],
+ "output_contract":["case_id","status","results","interpretation","sources","uncertainty","pairs"]
+}
