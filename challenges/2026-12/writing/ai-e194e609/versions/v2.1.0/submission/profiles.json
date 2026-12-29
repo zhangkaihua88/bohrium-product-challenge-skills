@@ -1,0 +1,6 @@
+{
+  "C01": {"language":"zh","genre":"可行性报告","allow_keep":["E01"],"sha256":"5578e0ba5bb02ab519085d19af8ececde83e6812f48900def9507089748e20b9"},
+  "C02": {"language":"zh","genre":"生态论文","sha256":"d6a6771d051107090961ebf9738e5064f01ee4ed885147c66d177eddc2271962"},
+  "C03": {"language":"en","genre":"STEM seminar research paper","sha256":"ec4be349a0a3049f99464c19f25d276b12c9feafd6153a004f56c403d2861acd"},
+  "P01": {"language":"zh","genre":"教育学期刊稿","count":9,"sha256":"a82d8c8c997433c4412b75629ae0f5e670176261899b09e1a215f74537dc939f"}
+}
