@@ -1,0 +1,6 @@
+label,type,reading,units
+01,L,<0.002,m
+02,L,0.000,mm
+03,F,ND,mN
+04,F,1.9,N
+06,L,−99,mm

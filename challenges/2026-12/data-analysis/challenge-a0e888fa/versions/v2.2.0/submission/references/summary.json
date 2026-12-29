@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "source": "Synthetic summary.csv, specification S in example.md",
+  "fields": {
+    "id": {
+      "type": "text",
+      "basis": "S1",
+      "trim": true
+    },
+    "test": {
+      "type": "text",
+      "basis": "S1",
+      "trim": true,
+      "case": "upper"
+    },
+    "mean": {
+      "type": "number",
+      "basis": "S2",
+      "censor": [
+        "<"
+      ],
+      "select_by": "test",
+      "by": {
+        "BEND": {
+          "unit": {
+            "column": "u",
+            "target": "mm",
+            "normalize_censored_label": true,
+            "from": {
+              "cm": {
+                "factor": "10",
+                "basis": "S2"
+              }
+            }
+          },
+          "qc": {
+            "min": "0",
+            "max": "50",
+            "basis": "S2"
+          }
+        },
+        "HEAT": {
+          "unit": {
+            "column": "u",
+            "target": "K",
+            "from": {
+              "°C": {
+                "offset": "273.15",
+                "basis": "S2"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sd": {
+      "type": "number",
+      "basis": "S3",
+      "unit_of": "mean",
+      "difference": true,
+      "missing": {
+        "ND": "not_measured"
+      },
+      "qc": {
+        "min": "0",
+        "action": "null",
+        "basis": "S3"
+      }
+    }
+  },
+  "dedupe": {
+    "key": [
+      "id",
+      "test"
+    ],
+    "compare": [
+      "mean",
+      "sd",
+      "u"
+    ],
+    "keep": "first",
+    "basis": "S1",
+    "on_conflict": "distinct",
+    "conflict_basis": "S4"
+  },
+  "report_by": [
+    "test"
+  ]
+}

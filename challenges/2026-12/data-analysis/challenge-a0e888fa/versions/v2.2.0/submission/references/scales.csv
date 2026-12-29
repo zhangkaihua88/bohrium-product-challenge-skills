@@ -1,0 +1,5 @@
+property,from,to,factor,offset,min,max
+L,mm,m,0.001,0,0,1
+L,m,m,1,0,0,1
+F,mN,N,0.001,0,0,2
+F,N,N,1,0,0,2
