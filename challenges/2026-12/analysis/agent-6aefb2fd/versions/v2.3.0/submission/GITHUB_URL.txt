@@ -1,0 +1,2 @@
+https://github.com/zhangkaihua88/bohrium-product-challenge-skills/tree/2026-12-agent-6aefb2fd-v2.3.0/challenges/2026-12/analysis/agent-6aefb2fd/versions/v2.3.0/submission
+SKILL.md

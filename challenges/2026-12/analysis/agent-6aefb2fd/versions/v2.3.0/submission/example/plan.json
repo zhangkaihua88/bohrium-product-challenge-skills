@@ -1,0 +1,1 @@
+{"source":"measurements.txt","id":"job","group":"pool","detail":{"source":"costs.csv","event":"transaction","empty":0,"better":"lower"},"measures":{"cost":"s"},"contrast":[["B","A"]]}
