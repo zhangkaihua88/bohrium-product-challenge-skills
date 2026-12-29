@@ -1,0 +1,14 @@
+{
+  "measures": "An observation or estimate of a named quantity under stated conditions",
+  "higher_than": "Subject has a larger value for the named metric than the object",
+  "lower_than": "Subject has a smaller value for the named metric than the object",
+  "differs_from": "The source reports or tests a difference without a supported direction",
+  "associated_with": "An association without an established causal interpretation",
+  "causes": "An attributed causal effect with the evidence and scope that justify it",
+  "predicts": "A model or predictor estimates a specified outcome",
+  "contains": "The subject includes the stated material, feature, or data",
+  "uses": "A study, measurement, or method uses a named method, material, or condition",
+  "characterizes": "A documented property, constraint, or definition of the subject",
+  "proposes": "An attribution of a hypothesis or explanation to its source",
+  "other": "A relation described precisely in the statement when the vocabulary is insufficient"
+}
