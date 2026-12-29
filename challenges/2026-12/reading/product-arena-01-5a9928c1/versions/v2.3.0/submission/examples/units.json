@@ -1,0 +1,5 @@
+[
+  {"id":"p2.s1","source":"Only the control group showed a 5.2% decrease after 24 h [8].","locator":{"file":"example.txt","page":2,"paragraph":3,"sentence":1}},
+  {"id":"p2.s2","source":"Although the signal may decrease at 5 µg mL−1, the assay did not establish causation (Fig. 3).","locator":[{"page":2,"column":2,"lines":"40–41"},{"page":3,"column":1,"lines":"1–2"}],"section":"Results"},
+  {"id":"caption.3","source":"Figure 3. The control group follows $y=mx+b$ [8].","locator":{"file":"example.txt","page":3,"figure":"3"},"kind":"caption"}
+]

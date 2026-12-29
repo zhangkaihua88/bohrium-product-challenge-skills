@@ -1,0 +1,5 @@
+[
+  {"id":"p2.s1","target":"仅⟦1⟧在⟦3⟧后出现了⟦2⟧的下降⟦4⟧。","basis":"Only limits the group. The duration is moved before the change, keeping both attached to the control group."},
+  {"id":"p2.s2","target":"尽管信号在⟦1⟧时可能下降，⟦2⟧并未证明因果关系（图⟦3⟧）。","basis":"The concession starts on page 2 and continues on page 3. The association remains tentative."},
+  {"id":"caption.3","target":"图⟦1⟧。⟦2⟧遵循⟦3⟧⟦4⟧。","basis":"The figure number, same cohort, formula and citation remain tied to the caption."}
+]
