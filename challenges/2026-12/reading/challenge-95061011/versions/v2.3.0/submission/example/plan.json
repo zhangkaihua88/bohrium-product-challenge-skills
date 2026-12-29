@@ -1,0 +1,154 @@
+{
+  "reviewed": true,
+  "summary": "只比较 s1 与 s2 的测试集点估计，准确率相差 4 个百分点。s3 更换数据集，s4 报告中位数，s5 与 s1 同一研究。",
+  "dictionary": {
+    "labels": "Number of labels permitted",
+    "statistic": "Aggregation across runs",
+    "dataset": "Versioned test subset"
+  },
+  "align": [
+    "dataset",
+    "split",
+    "statistic"
+  ],
+  "na": {
+    "material": "Image classification, no physical material",
+    "pollutant": "No chemical analyte"
+  },
+  "arms": [
+    {
+      "id": "s1",
+      "n": 1,
+      "doc": "s1",
+      "q": "accuracy 80 %",
+      "v": {
+        "task": "Image classification",
+        "object": "Image",
+        "method": "classifier",
+        "data": "test-X",
+        "conditions": "k=20",
+        "metric": "accuracy",
+        "raw_value": "80",
+        "raw_unit": "%",
+        "dataset": "test-X",
+        "statistic": "mean",
+        "split": "random",
+        "labels": "k=20"
+      }
+    },
+    {
+      "id": "s2",
+      "n": 2,
+      "doc": "s2",
+      "q": "accuracy 0.76 fraction",
+      "v": {
+        "task": "Image classification",
+        "object": "Image",
+        "method": "classifier",
+        "data": "test-X",
+        "conditions": "k=20",
+        "metric": "accuracy",
+        "raw_value": "0.76",
+        "raw_unit": "fraction",
+        "dataset": "test-X",
+        "statistic": "mean",
+        "split": "random",
+        "labels": "k=20"
+      }
+    },
+    {
+      "id": "s3",
+      "n": 3,
+      "doc": "s3",
+      "q": "accuracy 91 %",
+      "v": {
+        "task": "Image classification",
+        "object": "Image",
+        "method": "classifier",
+        "data": "test-Y",
+        "conditions": "k=20",
+        "metric": "accuracy",
+        "raw_value": "91",
+        "raw_unit": "%",
+        "dataset": "test-Y",
+        "statistic": "mean",
+        "split": "random",
+        "labels": "k=20"
+      }
+    },
+    {
+      "id": "s4",
+      "n": 4,
+      "doc": "s4",
+      "q": "accuracy 80 %",
+      "v": {
+        "task": "Image classification",
+        "object": "Image",
+        "method": "classifier",
+        "data": "test-X",
+        "conditions": "k=20",
+        "metric": "accuracy",
+        "raw_value": "80",
+        "raw_unit": "%",
+        "dataset": "test-X",
+        "statistic": "median",
+        "split": "random",
+        "labels": "k=20"
+      }
+    },
+    {
+      "id": "s5",
+      "n": 5,
+      "doc": "s5",
+      "q": "accuracy 80 %",
+      "v": {
+        "task": "Image classification",
+        "object": "Image",
+        "method": "classifier",
+        "data": "test-X",
+        "conditions": "k=20",
+        "metric": "accuracy",
+        "raw_value": "80",
+        "raw_unit": "%",
+        "dataset": "test-X",
+        "statistic": "mean",
+        "split": "random",
+        "labels": "k=20"
+      }
+    }
+  ],
+  "confirm": [
+    [
+      "s1",
+      "s2",
+      "Same task, statistic, test set, method, split and label budget. Descriptive only."
+    ]
+  ],
+  "claims": [
+    {
+      "arms": [
+        "s1",
+        "s2"
+      ],
+      "text": "80% 与 76% 的差为 4 个百分点。未报告方差，不能据此判断显著性。"
+    },
+    {
+      "arms": [
+        "s1",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "text": "s3 测试集、s4 统计量不一致。s5 属同一研究，不充当独立重复。"
+    }
+  ],
+  "answers": {
+    "q": "s1 and s2 only"
+  },
+  "changes": [
+    "对 s2 做 fraction 转百分数，保留原值。保留 s5 并标注研究重叠。"
+  ],
+  "uncertainty": [
+    "未给测试样本量、划分种子或重复次数，需要原始协议才能推断方法差异。"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "case_id": "teaching-five",
+  "output_contract": {
+    "required": [
+      "case_id",
+      "status",
+      "summary",
+      "common_field_matrix",
+      "comparability_matrix",
+      "uncertainty"
+    ]
+  }
+}

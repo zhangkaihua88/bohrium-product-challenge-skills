@@ -1,0 +1,72 @@
+{
+  "workorder_id": "tutorial",
+  "common_fields": [
+    "dataset",
+    "metric",
+    "statistic",
+    "split",
+    "raw_value",
+    "raw_unit"
+  ],
+  "budget_fields": [
+    "labels"
+  ],
+  "workflow_items": [
+    {
+      "id": "q",
+      "question": "Which estimates can be compared descriptively?"
+    }
+  ],
+  "documents": [
+    {
+      "source_document_id": "s1",
+      "study_id": "study-1",
+      "paragraphs": [
+        {
+          "paragraph_id": "A.1",
+          "text": "Image classification using classifier on test-X, random split, k=20 labels. mean accuracy 80 %."
+        }
+      ]
+    },
+    {
+      "source_document_id": "s2",
+      "study_id": "study-2",
+      "paragraphs": [
+        {
+          "paragraph_id": "B.1",
+          "text": "Image classification using classifier on test-X, random split, k=20 labels. mean accuracy 0.76 fraction."
+        }
+      ]
+    },
+    {
+      "source_document_id": "s3",
+      "study_id": "study-3",
+      "paragraphs": [
+        {
+          "paragraph_id": "C.1",
+          "text": "Image classification using classifier on test-Y, random split, k=20 labels. mean accuracy 91 %."
+        }
+      ]
+    },
+    {
+      "source_document_id": "s4",
+      "study_id": "study-4",
+      "paragraphs": [
+        {
+          "paragraph_id": "D.1",
+          "text": "Image classification using classifier on test-X, random split, k=20 labels. median accuracy 80 %."
+        }
+      ]
+    },
+    {
+      "source_document_id": "s5",
+      "study_id": "study-1",
+      "paragraphs": [
+        {
+          "paragraph_id": "E.1",
+          "text": "Image classification using classifier on test-X, random split, k=20 labels. mean accuracy 80 %."
+        }
+      ]
+    }
+  ]
+}
