@@ -1,0 +1,20 @@
+{
+  "records": 4,
+  "copies": 3,
+  "restored": 4,
+  "aliases": [
+    "M",
+    "N"
+  ],
+  "joint": [
+    "M",
+    "N",
+    "S"
+  ],
+  "attachment": [
+    "S"
+  ],
+  "review": [
+    "U"
+  ]
+}

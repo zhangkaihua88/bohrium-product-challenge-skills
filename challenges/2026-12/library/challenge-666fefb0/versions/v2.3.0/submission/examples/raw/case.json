@@ -1,0 +1,25 @@
+{
+  "case_id": "demo",
+  "records": [
+    {
+      "id": "M",
+      "path": "a.txt",
+      "alias": "旧藏号"
+    },
+    {
+      "id": "N",
+      "path": "b.txt",
+      "alias": "旧藏号"
+    },
+    {
+      "id": "S",
+      "path": "s.csv",
+      "alias": "附表",
+      "parent_id": "M"
+    },
+    {
+      "id": "U",
+      "path": "c.txt"
+    }
+  ]
+}
