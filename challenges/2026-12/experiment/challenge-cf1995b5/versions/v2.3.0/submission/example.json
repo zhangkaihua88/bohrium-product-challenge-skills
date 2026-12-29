@@ -1,0 +1,15 @@
+{
+  "case_id":"Raster-Q",
+  "goal":"合成的制图核对。检测栅格导出器能否在细线检测图上保持线宽。原始 CAD 线宽为真值。",
+  "basis":{
+    "manual":"工作站 P 与审阅席 H 各一，P 的归档算法仅在 terms.minutes_per_print 的分辨率点校过，H 审图要接在 P 导出后。每批含一张标准图。P 需准备，随后逐张导出，H 一次复查整批。时间按 terms 计。",
+    "target":"独立工程图数量至少达到 terms.minimum。标准图误差超过 0.02 mm 则停止。每张工程图取预标线宽的绝对误差，最大值不超过 0.1 mm 才通过。",
+    "quote":"合成前瞻价格见 terms，导出逐张计费，复查按整批计费。优先覆盖图数，再高 dpi，再早交付。",
+    "calendar":"calendar.windows 为原始可用档，更新后追加 calendar.blocked 禁约。单位分钟，左闭右开，先后操作可无缝交接。"
+  },
+  "terms":{"minutes_per_print":{"300":1,"600":2},"prep_minutes":2,"review_minutes":4,"minimum":3,"price_per_print":"1.20","price_per_review":"4","cap":"10"},
+  "domains":{"n":[2,3,4,5],"dpi":[150,300,600]},
+  "calendar":{"windows":{"P":[[0,20]],"H":[[6,16]]},"blocked":{"P":[[7,10]]}},
+  "plans":[{"id":"wide.1","n":5,"dpi":300},{"id":"sharp.2","n":4,"dpi":600},{"id":"draft.3","n":3,"dpi":150}],
+  "output_contract":["case_id","status","audit","revision","steps","risk","evidence","uncertainty","changes"]
+}
