@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 0 100 54">
+ <rect id="shell" x="12" y="2" width="96" height="50" rx="7" fill="#17465e"/>
+ <path d="M23 9H97" fill="none" stroke="#6bd5cd" stroke-width="3"/>
+ <text id="name" x="60" y="37" text-anchor="middle" font-family="Arial" font-size="23" font-weight="bold" fill="#ffffff">I/O</text>
+</svg>

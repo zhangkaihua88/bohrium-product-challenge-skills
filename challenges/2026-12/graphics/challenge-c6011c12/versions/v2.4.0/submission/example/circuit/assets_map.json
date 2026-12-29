@@ -1,0 +1,4 @@
+{
+  "stage_to_asset":{"Relay":"io","Timing":"freq"},
+  "assets":{"io":"switch.svg","freq":"clock.svg"}
+}
