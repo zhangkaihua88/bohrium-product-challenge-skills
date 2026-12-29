@@ -1,0 +1,47 @@
+{
+  "topic": "薄膜红外成像的峰值能否直接比较？（合成示例）",
+  "nodes": [
+    ["imA","method","A#p1","infrared imaging"],
+    ["filmA","sample","A#p1","film F"],
+    ["hiA","result","A#p2","8 mV"],
+    ["hiA2","result","A#p3","9 mV"],
+    ["noise","metric","A#p4","noise"],
+    ["imB","method","B#p1","infrared imaging"],
+    ["filmB","sample","B#p1","film F"],
+    ["hiB","result","B#p2","4 mV"],
+    ["res","metric","B#p3","Insulation resistance"]
+  ],
+  "aliases": [
+    ["imA","A#p1","IR","作者括注全称"],
+    ["imB","B#p2","Infrared imaging","只差句首大小写"],
+    ["res","B#p3","IR","局部定义为另一物理量"]
+  ],
+  "align": [
+    ["merge","imA","imB","两篇指同一成像方法概念，不代表同一设备或实验"],
+    ["separate","filmA","filmB","样品编号仅限篇内，实验温度也不同"],
+    ["separate","imA","res","缩写 IR 分别为成像方法和绝缘电阻，定义不同"]
+  ],
+  "edges": [
+    ["a1","imA","applied_to","filmA","A#p1","We used infrared imaging (IR) on film F at 300 K.","direct",{"condition":"300 K"}],
+    ["a2","imA","measures","hiA","A#p2","IR measured a peak of 8 mV on film F at 300 K.","direct",{"condition":"300 K","sample":"film F","value":"8 mV","metric":"peak"}],
+    ["a3","imA","measures","hiA2","A#p3","IR measured a peak of 9 mV on film F at 300 K.","direct",{"condition":"300 K","sample":"film F","value":"9 mV","metric":"peak"}],
+    ["a4","imA","reduces","noise","A#p4","A prior study suggested that IR might reduce noise.","cited",{"modality":"might","attributed_to":"A prior study"}],
+    ["b1","imB","applied_to","filmB","B#p1","We applied infrared imaging to film F at 320 K.","direct",{"condition":"320 K"}],
+    ["b2","imB","measures","hiB","B#p2","Infrared imaging measured a peak of 4 mV on film F at 320 K.","direct",{"condition":"320 K","sample":"film F","value":"4 mV","metric":"peak"}],
+    ["b3","res","measured_on","filmB","B#p3","Insulation resistance (IR) was not measured for film F.","negated",{}]
+  ],
+  "conflicts": [
+    ["conflict","a2","a3","同文同温同名样品正文与表注数值相异，待查原表和勘误"],
+    ["different_scope","a2","b2","样品独立且温度不同，禁止求均值或排名"]
+  ],
+  "queries": [
+    {"question":"各篇如何测量薄膜峰值？","relation":"measures"},
+    {"question":"两文明确共用哪些方法术语？","kind":"shared","type":"method"},
+    {"question":"IR 能否唯一解析？","kind":"resolve","term":"IR"},
+    {"question":"哪些数值冲突需要回查？","kind":"conflicts","decision":"conflict"},
+    {"question":"本文是否直接证实红外成像降噪？","from":"imA","relation":"reduces","mode":"direct"},
+    {"question":"乙文有哪些明确未执行的测量？","source_id":"B","mode":"negated"}
+  ],
+  "uncertainty":["缺少原始读数和勘误，无法判定甲文的峰值。乙文并未实测绝缘电阻。"],
+  "changes":["首建，逐篇标注。统一成像方法，保留独立薄膜和两条相互冲突的读数。"]
+}

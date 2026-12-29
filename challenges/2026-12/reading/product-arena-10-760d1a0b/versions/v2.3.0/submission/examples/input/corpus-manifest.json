@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {
+      "source_id": "A",
+      "title": "Synthetic film test A",
+      "file": "primary-material.json"
+    },
+    {
+      "source_id": "B",
+      "title": "Synthetic film test B",
+      "file": "secondary-material.json"
+    }
+  ]
+}

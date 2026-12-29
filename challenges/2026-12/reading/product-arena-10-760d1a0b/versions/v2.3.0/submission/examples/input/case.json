@@ -1,0 +1,18 @@
+{
+  "case_id": "demo-only",
+  "output_contract": {
+    "required": [
+      "topic",
+      "nodes",
+      "edges",
+      "evidence",
+      "alignment",
+      "conflicts",
+      "query_results",
+      "status",
+      "uncertainty",
+      "sources",
+      "change_log"
+    ]
+  }
+}
